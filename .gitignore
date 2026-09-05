@@ -1,0 +1,49 @@
+# ── Secrets ─────────────────────────────────────────────────────────
+# API keys, credentials — NEVER commit these. Once in git history they
+# are compromised even if deleted later.
+.env
+.env.*
+*.key
+secrets/
+
+# ── Data ────────────────────────────────────────────────────────────
+# Raw landing zone, pinned snapshots, parquet, fetched PDFs. Git is for
+# CODE, not data. Large files bloat the repo permanently.
+data/
+raw/
+snapshots/
+*.parquet
+*.csv
+*.pdf
+*.sqlite
+*.duckdb
+
+# ── Model / analysis artifacts ──────────────────────────────────────
+models/
+artifacts/
+outputs/
+*.joblib
+*.pkl
+
+# ── Python ──────────────────────────────────────────────────────────
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# ── Node / web frontend (MapLibre + deck.gl) ────────────────────────
+node_modules/
+dist/
+build/
+.next/
+.vite/
+
+# ── OS / editor ─────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.log
