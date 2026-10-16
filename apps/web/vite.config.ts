@@ -1,13 +1,57 @@
+import { createReadStream, statSync } from 'node:fs'
+import type { ServerResponse } from 'node:http'
+import { extname, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
+import type { Connect, Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 // Dev and preview servers bind to 127.0.0.1 only, never all interfaces.
 const local = { host: '127.0.0.1', port: 5173, strictPort: true }
 
+// The pipeline writes public data snapshots here (gitignored); deployed builds use a CDN instead.
+const DATA_ROOT = fileURLToPath(new URL('../../data/public', import.meta.url))
+const CONTENT_TYPES: Record<string, string> = {
+  '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+  '.bin': 'application/octet-stream',
+}
+
+/** Serves data/public/ at /data/ on the local dev and preview servers. */
+function localData(): Plugin {
+  const serve: Connect.NextHandleFunction = (req, res: ServerResponse, next) => {
+    const relative = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\/+/, '')
+    const path = resolve(DATA_ROOT, relative)
+    if (!path.startsWith(DATA_ROOT + sep)) {
+      res.statusCode = 403 // outside the data folder
+      res.end()
+      return
+    }
+    let size: number
+    try {
+      const stat = statSync(path)
+      if (!stat.isFile()) return next()
+      size = stat.size
+    } catch {
+      res.statusCode = 404
+      res.end()
+      return
+    }
+    res.setHeader('Content-Type', CONTENT_TYPES[extname(path)] ?? 'application/octet-stream')
+    res.setHeader('Content-Length', size)
+    createReadStream(path).pipe(res)
+  }
+  return {
+    name: 'ghostwatch-local-data',
+    configureServer: (server) => void server.middlewares.use('/data', serve),
+    configurePreviewServer: (server) => void server.middlewares.use('/data', serve),
+  }
+}
+
 export default defineConfig({
   // The router plugin must run before the React plugin.
-  plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react()],
+  plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), localData()],
   server: local,
   preview: local,
   test: {

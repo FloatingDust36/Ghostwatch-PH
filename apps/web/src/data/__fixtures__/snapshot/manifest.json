@@ -1,0 +1,111 @@
+{
+  "format_version": 1,
+  "kind": "mock",
+  "snapshot_id": "mock-2026-10-16",
+  "generated_at": "2026-10-16T00:00:00Z",
+  "counts": {
+    "projects": 520,
+    "mapped": 460,
+    "unmapped": 60
+  },
+  "chunk_size": 500,
+  "sources": [
+    {
+      "name": "GhostWatch mock generator: fictional projects, contractors, and risk results",
+      "url": null,
+      "license": null,
+      "retrieved_at": "2026-10-16T00:00:00Z"
+    },
+    {
+      "name": "Distributions measured on DPWH Transparency data (bettergovph snapshot)",
+      "url": "https://huggingface.co/datasets/bettergovph/dpwh-transparency-data",
+      "license": "CC0-1.0",
+      "retrieved_at": "2026-10-16"
+    },
+    {
+      "name": "Philippine Barangay Boundaries (PSGC © PSA; boundaries © NAMRIA)",
+      "url": "https://github.com/bendlikeabamboo/barangay-boundaries-repository",
+      "license": "MIT",
+      "retrieved_at": "2026-10-16"
+    }
+  ],
+  "lookups": {
+    "category_groups": [
+      "Buildings and Facilities",
+      "Roads",
+      "Flood Control and Drainage",
+      "Bridges",
+      "Water Provision and Storage",
+      "Other"
+    ],
+    "regions": [
+      "Region III",
+      "National Capital Region",
+      "Central Office"
+    ],
+    "signals": [
+      "few_bidders",
+      "near_ceiling",
+      "fast_finish",
+      "near_duplicate",
+      "concentration",
+      "doc_mismatch"
+    ],
+    "bands": [
+      "Nothing unusual",
+      "A few signals",
+      "Worth a closer look"
+    ]
+  },
+  "points": {
+    "file": "points.bin",
+    "bytes": 10400,
+    "columns": [
+      {
+        "name": "lng",
+        "type": "float32",
+        "offset": 0
+      },
+      {
+        "name": "lat",
+        "type": "float32",
+        "offset": 2080
+      },
+      {
+        "name": "award",
+        "type": "float32",
+        "offset": 4160
+      },
+      {
+        "name": "signals",
+        "type": "uint16",
+        "offset": 6240
+      },
+      {
+        "name": "municipality",
+        "type": "uint16",
+        "offset": 7280
+      },
+      {
+        "name": "score",
+        "type": "uint8",
+        "offset": 8320
+      },
+      {
+        "name": "band",
+        "type": "uint8",
+        "offset": 8840
+      },
+      {
+        "name": "category_group",
+        "type": "uint8",
+        "offset": 9360
+      },
+      {
+        "name": "region",
+        "type": "uint8",
+        "offset": 9880
+      }
+    ]
+  }
+}

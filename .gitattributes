@@ -1,0 +1,3 @@
+# Generated fixture snapshots are compared byte for byte; never convert their line endings.
+apps/web/src/data/__fixtures__/** -text
+*.bin binary

@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "GhostWatch PH batch pipeline: ingestion, scoring, document intelligence, fusion."
 requires-python = ">=3.12"
 dependencies = [
+    "duckdb>=1.5.6",
     "ghostwatch-core",
+    "numpy>=2.5.4",
+    "shapely>=2.2.0",
 ]
 
 [build-system]
