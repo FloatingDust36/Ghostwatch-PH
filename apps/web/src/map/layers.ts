@@ -7,6 +7,8 @@ import { COLUMNS_FROM_ZOOM, hexRadiusMeters } from './view'
 /** The projects that have a location, as indexes into the full points arrays. */
 export interface MappedPoints {
   index: Uint32Array
+  /** The reverse: a project's position in `index` (its column), or -1 if it has no location. */
+  column: Int32Array
   points: Points
   /** The national average of bandWeight: what a hex is compared against. */
   average: number
@@ -14,15 +16,17 @@ export interface MappedPoints {
 
 export function mappedPoints(points: Points): MappedPoints {
   const index = new Uint32Array(points.count)
+  const column = new Int32Array(points.count).fill(-1)
   let n = 0
   let total = 0
   for (let i = 0; i < points.count; i++) {
     if (!Number.isNaN(points.lng[i]) && !Number.isNaN(points.lat[i])) {
+      column[i] = n
       index[n++] = i
       total += bandWeight(points.band[i])
     }
   }
-  return { index: index.slice(0, n), points, average: n ? total / n : 0 }
+  return { index: index.slice(0, n), column, points, average: n ? total / n : 0 }
 }
 
 /** Column height in meters: a floor so every project shows, then rising with the risk score. */
@@ -68,11 +72,14 @@ export function projectLayers({
   zoom,
   colors,
   theme,
+  selected = null,
 }: {
   mapped: MappedPoints
   zoom: number
   colors: MapColors
   theme: string
+  /** The open project (a project index), kept highlighted while its card is open. */
+  selected?: number | null
 }) {
   const { points, index, average } = mapped
   const position = (i: number, { target }: { target: number[] }) => {
@@ -91,6 +98,7 @@ export function projectLayers({
         radius,
         coverage: 0.88,
         extruded: true,
+        pickable: true, // clicking a hex zooms into it
         gpuAggregation: false, // custom per-hex values below need CPU aggregation
         getElevationValue: (projects: number[]) => hexHeight(projects, points.band),
         elevationRange: [0, radius * 8],
@@ -122,6 +130,9 @@ export function projectLayers({
       pickable: true,
       autoHighlight: true,
       highlightColor: colors.highlight,
+      // While a card is open its column stays highlighted (hovering others is paused).
+      highlightedObjectIndex:
+        selected !== null && mapped.column[selected] >= 0 ? mapped.column[selected] : undefined,
       material: { ambient: 0.55, diffuse: 0.6, shininess: 24 },
       updateTriggers: { getFillColor: theme },
     }),

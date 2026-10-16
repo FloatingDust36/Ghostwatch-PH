@@ -28,6 +28,7 @@ describe('mappedPoints', () => {
       ]),
     )
     expect([...mapped.index]).toEqual([0, 2])
+    expect([...mapped.column]).toEqual([0, -1, 1]) // project -> its column, or -1 if unmapped
     expect(mapped.average).toBeCloseTo((bandWeight(2) + bandWeight(0)) / 2)
   })
 })

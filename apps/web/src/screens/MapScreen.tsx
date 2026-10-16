@@ -8,7 +8,13 @@ import { Notice } from '../components/Notice'
 import { StatusPanel } from '../components/StatusPanel'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { TopBar } from '../components/TopBar'
-import { DataFormatError, loadPublicData, retryPublicData, type PublicData } from '../data'
+import {
+  DataFormatError,
+  loadPublicData,
+  NOT_SCORED,
+  retryPublicData,
+  type PublicData,
+} from '../data'
 import { CenterPin } from '../map/CenterPin'
 import { mappedPoints } from '../map/layers'
 import { BarangayIndex, describePlace, type PlaceLookup } from '../map/places'
@@ -28,6 +34,8 @@ import { markWelcomeDone, shouldShowWelcome } from '../state/welcome'
 import type { Theme } from '../theme/theme'
 import { useTheme } from '../theme/useTheme'
 import styles from './MapScreen.module.css'
+import { ProjectCard } from './ProjectCard'
+import { projectPlace, useOpenProject } from './useOpenProject'
 import { Welcome } from './Welcome'
 
 export function MapScreen() {
@@ -74,8 +82,10 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const mapped = useMemo(() => mappedPoints(data.points), [data])
   const search = useSearch({ from: '/' })
   const navigate = useNavigate({ from: '/' })
-  // Read the shared link once; after that the map owns the view and writes it back.
+  // Read the shared link once; after that the map owns the view (and the open project) and
+  // writes them back. Re-reading would reopen a card the moment it writes its own ID.
   const [initialView] = useState(() => viewFromSearch(search))
+  const [initialProject] = useState(search.project)
   const [view, setView] = useState<View | null>(null)
   const [moving, setMoving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -121,8 +131,19 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   )
   const zoom = view?.zoom ?? initialView?.zoom ?? 5
 
+  const { open, returnTo, show, close } = useOpenProject({
+    data,
+    map,
+    mapped,
+    linkedProject: initialProject,
+    linkHasView: initialView !== undefined,
+    onNotice: setNotice,
+  })
+  const openBand = open ? data.points.band[open.index] : null
+
   return (
-    <>
+    // While a card is open, the basemap fades so the columns and the card stand out.
+    <div className={styles.content} data-focus={open !== null}>
       <ProjectMap
         mapped={mapped}
         theme={theme}
@@ -131,8 +152,29 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         onViewChange={onViewChange}
         onNotice={setNotice}
         locateSignal={locateSignal}
+        selected={open?.index ?? null}
+        onPickProject={show}
+        onPickNothing={close}
       />
-      <CenterPin lifted={moving} place={place} />
+      {/* The card names the place while it is open, so the pin steps aside. */}
+      {!open && <CenterPin lifted={moving} place={place} />}
+      <AnimatePresence custom={returnTo}>
+        {open && (
+          <ProjectCard
+            key={open.index}
+            project={open.project}
+            band={openBand === NOT_SCORED ? null : openBand}
+            bandLabel={
+              openBand === NOT_SCORED || openBand === null
+                ? 'Not yet scored'
+                : data.manifest.lookups.bands[openBand]
+            }
+            place={projectPlace(data, lookup, open.index, open.project)}
+            from={open.from}
+            onClose={close}
+          />
+        )}
+      </AnimatePresence>
       <TopBar mock={data.manifest.kind === 'mock'}>
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
       </TopBar>
@@ -152,7 +194,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           />
         )}
       </AnimatePresence>
-    </>
+    </div>
   )
 }
 

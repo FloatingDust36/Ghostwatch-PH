@@ -8,6 +8,21 @@
   --icon-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
+.content {
+  position: absolute;
+  inset: 0;
+}
+
+/* Focus fade (design.md): the basemap dims while a card is open; deck.gl's columns, drawn on
+   their own canvas, stay at full strength. */
+.content :global(.maplibregl-canvas) {
+  transition: opacity 400ms;
+}
+
+.content[data-focus='true'] :global(.maplibregl-canvas) {
+  opacity: 0.55;
+}
+
 /* MapLibre's credit line sits bottom-left, clear of the legend; it must stay visible. */
 .screen :global(.maplibregl-ctrl-bottom-right) {
   left: 0;

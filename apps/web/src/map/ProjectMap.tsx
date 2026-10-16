@@ -1,5 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 
+import type { PickingInfo } from '@deck.gl/core'
 import { MapboxOverlay, type MapboxOverlayProps } from '@deck.gl/mapbox'
 import * as maplibre from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -7,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, {
   NavigationControl,
   useControl,
+  useMap,
   type ViewStateChangeEvent,
 } from 'react-map-gl/maplibre'
 import type { Theme } from '../theme/theme'
@@ -62,6 +64,9 @@ export function ProjectMap({
   onViewChange,
   onNotice,
   locateSignal,
+  selected,
+  onPickProject,
+  onPickNothing,
 }: {
   mapped: MappedPoints
   theme: Theme
@@ -71,14 +76,35 @@ export function ProjectMap({
   onNotice: (message: string) => void
   /** Increase to start "my location" from outside the map. */
   locateSignal: number
+  /** The open project (a project index), or null. */
+  selected: number | null
+  /** A column was clicked: the project index and where on screen it was. */
+  onPickProject: (index: number, at: { x: number; y: number }) => void
+  /** The map was clicked away from any project. */
+  onPickNothing: () => void
 }) {
   const [zoom, setZoom] = useState(initialView?.zoom ?? 5)
+  const { [MAP_ID]: mapRef } = useMap()
   // The theme is already applied to the page here, so the tokens read are the new theme's.
   const colors = useMemo(() => readMapColors(theme), [theme])
   const layers = useMemo(
-    () => projectLayers({ mapped, zoom, colors, theme }),
-    [mapped, zoom, colors, theme],
+    () => projectLayers({ mapped, zoom, colors, theme, selected }),
+    [mapped, zoom, colors, theme, selected],
   )
+
+  const pick = (info: PickingInfo) => {
+    // The columns' data is a typed array, which deck.gl doesn't return as info.object; its
+    // position (info.index) leads back to the project.
+    if (info.layer?.id === 'project-columns' && info.index >= 0) {
+      onPickProject(mapped.index[info.index], { x: info.x, y: info.y })
+    } else if (info.layer?.id === 'project-hexes' && info.coordinate) {
+      // A grouped area: zoom in until its projects show as single columns.
+      const [lng, lat] = info.coordinate
+      mapRef?.easeTo({ center: [lng, lat], zoom: COLUMNS_FROM_ZOOM + 1.5, duration: 900 })
+    } else {
+      onPickNothing()
+    }
+  }
 
   // Whether anything has moved the map yet (a picked town, my location, a drag). The basemap can
   // finish loading after that, and its startup fit must not undo it.
@@ -146,6 +172,7 @@ export function ProjectMap({
       <MyLocation onNotice={onNotice} startSignal={locateSignal} />
       <DeckOverlay
         layers={layers}
+        onClick={pick}
         getCursor={({ isHovering, isDragging }) =>
           isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab'
         }
