@@ -43,9 +43,6 @@ build/
 .next/
 .vite/
 
-# ── Personal notes (the developer's own, not committed) ─────────────
-personal/
-
 # ── Agent setup & project docs (kept local, not committed) ─────────
 # Agent instructions, settings, and the design docs they point into.
 # Not tracked by git — back these up separately.

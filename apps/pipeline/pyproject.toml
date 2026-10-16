@@ -1,0 +1,15 @@
+[project]
+name = "ghostwatch-pipeline"
+version = "0.1.0"
+description = "GhostWatch PH batch pipeline: ingestion, scoring, document intelligence, fusion."
+requires-python = ">=3.12"
+dependencies = [
+    "ghostwatch-core",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+ghostwatch-core = { workspace = true }
