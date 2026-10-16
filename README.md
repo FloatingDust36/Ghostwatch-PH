@@ -12,16 +12,6 @@ public 3D risk map. **It produces leads for human review — it never asserts gu
 > Course final project — Software Development. The 2025 flood-control scandal is the catalyst case;
 > the system is deliberately not limited to it.
 
-## Documents
-
-| Document | What it is |
-| --- | --- |
-| [PROJECT_BRIEF.md](PROJECT_BRIEF.md) | Positioning, architecture (L0–L6), evaluation plan, data sources, phasing |
-| [FEATURES.md](FEATURES.md) | Full feature specification (core + supporting) |
-| [SPIKE_FINDINGS.md](SPIKE_FINDINGS.md) | Data feasibility study — what the real dataset contains |
-
-The formal **SRS** and **SDD** deliverables are maintained separately as `.docx`.
-
 ## Architecture at a glance
 
 Two pipelines that converge, then human-facing surfaces:
@@ -36,7 +26,7 @@ numbers.
 
 ## Status
 
-Design complete; entering development. See `PROJECT_BRIEF.md` §5 for the phase plan.
+Design complete; entering development.
 
 ## Data & ethics
 
