@@ -1,0 +1,11 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* MapLibre's credit line sits bottom-left, clear of the legend; it must stay visible. */
+.screen :global(.maplibregl-ctrl-bottom-right) {
+  left: 0;
+  right: auto;
+}

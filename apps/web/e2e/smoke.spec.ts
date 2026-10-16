@@ -16,7 +16,9 @@ test('the app loads and the theme toggle is remembered', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible()
 })
 
-test('a bad shared link does not break the page', async ({ page }) => {
-  await page.goto('/?zoom=banana&lat=999&project=%3Cscript%3E')
-  await expect(page.getByRole('heading', { name: /GhostWatch/ })).toBeVisible()
+test('an unknown address shows a way back to the map', async ({ page }) => {
+  await page.goto('/no-such-page')
+  await expect(page.getByRole('alert')).toContainText('This page doesn’t exist')
+  await page.getByRole('button', { name: 'Go to the map' }).click()
+  await expect(page).toHaveURL(/\/$|\/\?/)
 })

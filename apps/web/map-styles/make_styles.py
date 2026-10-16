@@ -3,6 +3,7 @@
 Writes to ../public/map-styles/:
     bright-quiet.json   light mode: Bright with the clutter removed
     bright-dark.json    dark mode: the same, recolored to the app's dark palette
+Both show only the Philippines: other countries are painted over in the sea color.
 
 Run from apps/web: pnpm map-styles
 """
@@ -15,6 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 UPSTREAM = HERE / "bright-upstream.json"  # https://tiles.openfreemap.org/styles/bright, pinned
+MASK = HERE / "ph-mask.geojson"  # everything outside the Philippines (built by make_mask.py)
 OUT = HERE.parent / "public" / "map-styles"
 
 # Clutter that doesn't help anyone find a project: shop/transit icons, one-way arrows, road shields.
@@ -139,12 +141,32 @@ def darken(style):
     return style
 
 
+def only_philippines(style):
+    """Paint everything outside the Philippines in the style's own sea color, above all layers."""
+    style = copy.deepcopy(style)
+    water = next(layer for layer in style["layers"] if layer["id"] == "water")
+    style["sources"]["outside-philippines"] = {
+        "type": "geojson",
+        "data": json.loads(MASK.read_text(encoding="utf-8")),
+    }
+    style["layers"].append(
+        {
+            "id": "outside-philippines",
+            "type": "fill",
+            "source": "outside-philippines",
+            "paint": {"fill-color": water["paint"]["fill-color"], "fill-antialias": False},
+        }
+    )
+    return style
+
+
 def main():
     upstream = json.loads(UPSTREAM.read_text(encoding="utf-8"))
     light = quiet(upstream)
     light["name"] = "GhostWatch Bright Quiet (derived from OpenFreeMap Bright)"
     dark = darken(light)
     dark["name"] = "GhostWatch Bright Dark (derived from OpenFreeMap Bright)"
+    light, dark = only_philippines(light), only_philippines(dark)
     OUT.mkdir(parents=True, exist_ok=True)
     for name, style in (("bright-quiet.json", light), ("bright-dark.json", dark)):
         (OUT / name).write_text(json.dumps(style, ensure_ascii=False), encoding="utf-8")
