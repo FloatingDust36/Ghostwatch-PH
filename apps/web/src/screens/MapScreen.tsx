@@ -186,6 +186,12 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             }
             place={projectPlace(data, lookup, open.index, open.project)}
             offMap={offMapPlace(data, lookup, open.index, open.project)}
+            mock={data.manifest.kind === 'mock'}
+            onOpenRelated={(contractId) =>
+              void data.indexOf(contractId).then((index) => {
+                if (index !== undefined) show(index, null, 'fly')
+              })
+            }
             from={open.from}
             onClose={close}
           />

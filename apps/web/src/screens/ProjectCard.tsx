@@ -3,6 +3,7 @@ import { useEffect, useId, useRef } from 'react'
 import { OffMapCallout } from '../components/OffMap'
 import type { Project } from '../data'
 import { contractorName, pesoExact, pesoShort, statusText } from '../format/record'
+import { CardDetails } from './CardDetails'
 import styles from './ProjectCard.module.css'
 
 export interface ScreenPoint {
@@ -43,6 +44,8 @@ export function ProjectCard({
   place,
   offMap = null,
   from,
+  mock = false,
+  onOpenRelated = () => {},
   onClose,
 }: {
   /** The full record, or null while it loads. */
@@ -55,6 +58,10 @@ export function ProjectCard({
   offMap?: { kind: 'barangay' | 'town'; name: string } | null
   /** The clicked column on screen, for the grow animation; null when opened from a link. */
   from: ScreenPoint | null
+  /** Running on mock data: document links are placeholders, not real files. */
+  mock?: boolean
+  /** Open another project named in a signal (a near-duplicate). */
+  onOpenRelated?: (contractId: string) => void
   onClose: () => void
 }) {
   const id = useId()
@@ -119,6 +126,7 @@ export function ProjectCard({
               <dd>{statusText(project.status, project.progress)}</dd>
             </div>
           </dl>
+          <CardDetails project={project} mock={mock} onOpenRelated={onOpenRelated} />
         </>
       ) : (
         <div className={styles.loading} aria-label="Loading the project">

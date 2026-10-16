@@ -9,6 +9,10 @@ if (process.platform === 'win32') gpu.push('--use-angle=d3d11')
 
 export default defineConfig({
   testDir: './e2e',
+  // Every test loads the full 3D map (248k projects) on the GPU. Playwright's default runs many
+  // browsers at once, and on a laptop's shared graphics chip they starved each other: the first
+  // test of each file timed out. Two at a time keeps runs reliable.
+  workers: 2,
   // Map data arrives in pieces (records, borders, descriptions); on a busy machine that can take
   // longer than the default 5 s, which made checks fail for reasons unrelated to the app.
   expect: { timeout: 10_000 },

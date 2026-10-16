@@ -12,6 +12,9 @@ const project = {
   award_amount: 17382116.29,
   contractor_raw: 'SILPEL BUILDERS (900565)',
   latitude: 6.7,
+  // Present on every real record, so the card's sections can rely on them.
+  bidders: [],
+  risk: null,
 } as unknown as Project
 
 function setup(overrides: Partial<Parameters<typeof ProjectCard>[0]> = {}) {

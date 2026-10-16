@@ -71,6 +71,33 @@ test('a project picked from search flies there and lands centered', async ({ pag
   await expect(card(page)).toBeVisible()
 })
 
+test('the card opens its full record a section at a time', async ({ page }) => {
+  await page.goto(MALOLOS)
+  await waitForMap(page)
+  // A project with signals, found in the data itself.
+  const id = await page.evaluate(async () => {
+    const records = await (await fetch('/data/mock/details/0000.json')).json()
+    return records.find((r: { risk: { signals: unknown[] } | null }) => r.risk?.signals.length)
+      .contract_id
+  })
+  await page.goto(`${MALOLOS}&project=${id}`)
+  await waitForMap(page)
+  await expect(card(page)).toContainText(id)
+
+  await card(page)
+    .getByRole('button', { name: /What we noticed/ })
+    .click()
+  await expect(card(page).getByRole('listitem').first()).toBeVisible()
+  await card(page)
+    .getByRole('button', { name: /Timeline/ })
+    .click()
+  await expect(card(page)).toContainText('Advertised')
+  await card(page)
+    .getByRole('button', { name: /Bidders/ })
+    .click()
+  await expect(card(page)).toContainText('Won')
+})
+
 test('a shared link reopens the same project', async ({ page }) => {
   await page.goto(`${MALOLOS}&project=MOCK-000123`)
   await waitForMap(page)
