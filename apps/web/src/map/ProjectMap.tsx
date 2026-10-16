@@ -4,10 +4,15 @@ import { MapboxOverlay, type MapboxOverlayProps } from '@deck.gl/mapbox'
 import * as maplibre from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useMemo, useState } from 'react'
-import Map, { useControl, type ViewStateChangeEvent } from 'react-map-gl/maplibre'
+import Map, {
+  NavigationControl,
+  useControl,
+  type ViewStateChangeEvent,
+} from 'react-map-gl/maplibre'
 import type { Theme } from '../theme/theme'
 import { readMapColors } from './colors'
 import { projectLayers, type MappedPoints } from './layers'
+import { MyLocation } from './MyLocation'
 import {
   COLUMNS_FROM_ZOOM,
   hexRadiusMeters,
@@ -52,12 +57,16 @@ export function ProjectMap({
   mapped,
   theme,
   initialView,
+  onMoveStart,
   onViewChange,
+  onNotice,
 }: {
   mapped: MappedPoints
   theme: Theme
   initialView: View | undefined
+  onMoveStart: () => void
   onViewChange: (view: View) => void
+  onNotice: (message: string) => void
 }) {
   const [zoom, setZoom] = useState(initialView?.zoom ?? 5)
   // The theme is already applied to the page here, so the tokens read are the new theme's.
@@ -85,19 +94,31 @@ export function ProjectMap({
       maxBounds={MAX_BOUNDS}
       mapStyle={STYLES[theme]}
       onLoad={(event) => {
+        const map = event.target
         // Fit the country again now that the tilt is known: fitting flat and then tilting
         // leaves it small, with empty sea above.
         if (!initialView) {
-          event.target.fitBounds(PHILIPPINES, { ...OPENING_TILT, padding: 16, duration: 0 })
+          map.fitBounds(PHILIPPINES, { ...OPENING_TILT, padding: 16, duration: 0 })
         }
-        setZoom(event.target.getZoom())
+        setZoom(map.getZoom())
+        const center = map.getCenter()
+        onViewChange({
+          longitude: center.lng,
+          latitude: center.lat,
+          zoom: map.getZoom(),
+          pitch: map.getPitch(),
+          bearing: map.getBearing(),
+        })
       }}
+      onMoveStart={onMoveStart}
       onMove={track}
       onMoveEnd={(event) => onViewChange(event.viewState)}
       maxPitch={70}
       attributionControl={{ compact: true }}
       style={{ position: 'absolute', inset: 0 }}
     >
+      <NavigationControl position="top-right" visualizePitch />
+      <MyLocation onNotice={onNotice} />
       <DeckOverlay
         layers={layers}
         getCursor={({ isHovering, isDragging }) =>

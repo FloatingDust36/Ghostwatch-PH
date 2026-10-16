@@ -58,6 +58,39 @@ def test_written_snapshot_reads_back(result, tmp_path):
     assert last[i % fmt.CHUNK_SIZE]["contract_id"] == records[i]["contract_id"]
 
 
+def test_barangay_outlines_line_up_with_barangays(result, tmp_path):
+    out = tmp_path / "snapshot"
+    manifest = fmt.write(result.snapshot, out)
+    assert manifest["barangay_outlines"] == "barangay-outlines.json"
+    outlines = json.loads((out / "barangay-outlines.json").read_text(encoding="utf-8"))
+    barangays = json.loads((out / "barangays.json").read_text(encoding="utf-8"))
+    assert len(outlines) == len(barangays)
+    for outline, barangay in zip(outlines, barangays, strict=True):
+        west, south, east, north = outline["bbox"]
+        lng, lat = barangay["center"]
+        assert west <= lng <= east and south <= lat <= north
+        ring = outline["polygons"][0][0]
+        assert ring[0] == ring[-1]  # closed
+
+
+def test_places_include_the_country_outline(result):
+    country = result.snapshot.places["country"]
+    west, south, east, north = country["bbox"]
+    for barangay in result.snapshot.barangays:
+        lng, lat = barangay["center"]
+        assert west <= lng <= east and south <= lat <= north
+
+
+def test_outline_keeps_holes_and_parts():
+    import shapely
+
+    donut = shapely.box(0, 0, 10, 10).difference(shapely.box(4, 4, 6, 6))
+    two = shapely.MultiPolygon([shapely.box(0, 0, 1, 1), shapely.box(2, 2, 3, 3)])
+    assert len(fmt.outline(donut)["polygons"][0]) == 2  # outer ring + hole
+    assert len(fmt.outline(two)["polygons"]) == 2
+    assert fmt.outline(two)["bbox"] == [0, 0, 3, 3]
+
+
 def test_refuses_to_replace_a_folder_that_is_not_a_snapshot(result, tmp_path):
     (tmp_path / "keep.txt").write_text("not a snapshot")
     with pytest.raises(FileExistsError):

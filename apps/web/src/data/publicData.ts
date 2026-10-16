@@ -2,6 +2,7 @@ import {
   FORMAT_VERSION,
   manifestSchema,
   type Barangay,
+  type BarangayOutline,
   type Manifest,
   type Places,
   type Points,
@@ -26,6 +27,8 @@ export interface PublicData {
   ids(): Promise<readonly string[]>
   descriptions(): Promise<readonly string[]>
   barangays(): Promise<readonly Barangay[]>
+  /** Barangay borders in barangays() order, or null if this snapshot has none. */
+  barangayOutlines(): Promise<readonly BarangayOutline[] | null>
 }
 
 export class DataFormatError extends Error {}
@@ -145,5 +148,9 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
     ids,
     descriptions: once(async () => lines(await source.text('descriptions.txt'))),
     barangays: once(async () => JSON.parse(await source.text('barangays.json')) as Barangay[]),
+    barangayOutlines: once(async () => {
+      const file = manifest.barangay_outlines
+      return file ? (JSON.parse(await source.text(file)) as BarangayOutline[]) : null
+    }),
   }
 }

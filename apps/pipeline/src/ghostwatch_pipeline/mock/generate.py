@@ -153,10 +153,15 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
     year = np.array([int(y) for y in _draw(rng, profile["infra_year"], n)])
 
     by_region = geo.barangays_in_region()
+    # Central Office projects can be anywhere DPWH works; regions it has no projects in (BARMM)
+    # never appear in the profile, so they get none.
+    anywhere = np.concatenate(
+        [pool for r, pool in sorted(by_region.items()) if region_names[r] in profile["region"]]
+    )
     barangay = np.empty(n, dtype=int)
     for r in range(len(region_names)):
         members = np.flatnonzero(region == r)
-        pool = by_region.get(r, np.arange(len(geo.barangays)))  # Central Office: anywhere
+        pool = by_region.get(r, anywhere)
         barangay[members] = rng.choice(pool, size=len(members))
     town = np.array([geo.barangays[b].parent for b in barangay])
 
@@ -500,6 +505,8 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
             {"name": t.name, "province": t.parent, "psgc": t.psgc, **extent(t)} for t in geo.towns
         ],
     }
+    if geo.country is not None:
+        places["country"] = fmt.outline(geo.country)
     barangays = [
         {"name": b.name, "municipality": b.parent, "psgc": b.psgc, "center": list(b.center)}
         for b in geo.barangays
@@ -534,6 +541,7 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
         records=records,
         places=places,
         barangays=barangays,
+        barangay_outlines=[fmt.outline(shape) for shape in geo.shapes],
     )
     return Result(snapshot, _stats(records, points))
 

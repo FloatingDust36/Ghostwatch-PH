@@ -57,7 +57,10 @@ def squares() -> Geography:
                     )
                 )
                 shapes.append(shape)
-    return Geography(regions, provinces, towns, barangays, shapes)
+    # Land: each town's strip, slightly wider than its squares, so the gaps between squares are
+    # land (as in the real data) and everything else is sea.
+    country = shapely.union_all([shapely.box(*t.bbox).buffer(0.002) for t in towns])
+    return Geography(regions, provinces, towns, barangays, shapes, country=country)
 
 
 def squares_profile() -> dict:

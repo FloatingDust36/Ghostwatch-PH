@@ -15,7 +15,7 @@ from ghostwatch_pipeline.mock.geography import dpwh_region, load
         ("Mimaropa Region", "Palawan", "Region IV-B"),
         ("Region VI (Western Visayas)", "Negros Occidental", "Negros Island Region"),
         ("Region VII (Central Visayas)", "Siquijor", "Negros Island Region"),
-        ("Bangsamoro Autonomous Region In Muslim Mindanao (BARMM)", "Maguindanao", None),
+        ("Bangsamoro Autonomous Region In Muslim Mindanao (BARMM)", "Maguindanao", "BARMM"),
     ],
 )  # fmt: skip
 def test_boundary_regions_use_dpwh_names(boundary, province, expected):

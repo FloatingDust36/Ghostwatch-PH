@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Marker, useControl, useMap } from 'react-map-gl/maplibre'
+import { insidePhilippinesArea, locationProblem } from './location'
+import styles from './MyLocation.module.css'
+
+/**
+ * "My location": a map control that shows your position as a dot and follows it. The position
+ * comes from the browser and stays on the device; nothing is sent anywhere.
+ */
+export function MyLocation({ onNotice }: { onNotice: (message: string) => void }) {
+  const { current: map } = useMap()
+  const [following, setFollowing] = useState(false)
+  const [position, setPosition] = useState<{ lng: number; lat: number } | null>(null)
+  const watch = useRef<number | null>(null)
+  const centered = useRef(false)
+
+  // A MapLibre control whose contents React renders, so it stacks with the other controls.
+  const container = useMemo(() => {
+    const div = document.createElement('div')
+    div.className = 'maplibregl-ctrl maplibregl-ctrl-group'
+    return div
+  }, [])
+  useControl(() => ({ onAdd: () => container, onRemove: () => container.remove() }), {
+    position: 'top-right',
+  })
+
+  const stop = useCallback(() => {
+    if (watch.current !== null) navigator.geolocation.clearWatch(watch.current)
+    watch.current = null
+    setFollowing(false)
+    setPosition(null)
+  }, [])
+
+  useEffect(() => stop, [stop]) // stop watching when the map goes away
+
+  const start = () => {
+    if (!('geolocation' in navigator)) {
+      onNotice('This browser can’t share its location.')
+      return
+    }
+    setFollowing(true)
+    centered.current = false
+    watch.current = navigator.geolocation.watchPosition(
+      ({ coords }) => {
+        const here = { lng: coords.longitude, lat: coords.latitude }
+        if (!insidePhilippinesArea(here.lng, here.lat)) {
+          onNotice('You seem to be outside the Philippines, so the map stays here.')
+          stop()
+          return
+        }
+        setPosition(here)
+        if (!centered.current && map) {
+          centered.current = true
+          const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          map.flyTo({
+            center: [here.lng, here.lat],
+            zoom: Math.max(map.getZoom(), 15),
+            duration: still ? 0 : 1600,
+          })
+        }
+      },
+      (error) => {
+        onNotice(locationProblem(error.code))
+        stop()
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 10_000 },
+    )
+  }
+
+  return (
+    <>
+      {createPortal(
+        <button
+          type="button"
+          className={styles.button}
+          data-following={following}
+          aria-pressed={following}
+          aria-label={following ? 'Stop showing my location' : 'Show my location'}
+          title={following ? 'Stop showing my location' : 'Show my location'}
+          onClick={following ? stop : start}
+        >
+          <span className={styles.icon} aria-hidden />
+        </button>,
+        container,
+      )}
+      {position && (
+        <Marker longitude={position.lng} latitude={position.lat} anchor="center">
+          <span className={styles.dot} role="img" aria-label="Your location" />
+        </Marker>
+      )}
+    </>
+  )
+}

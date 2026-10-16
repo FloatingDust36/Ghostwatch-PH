@@ -83,6 +83,18 @@ describe('openPublicData', () => {
     expect(await data.descriptions()).toHaveLength(data.points.count)
   })
 
+  it('loads barangay borders in the same order as the barangays', async () => {
+    const data = await openPublicData(fixtureSource())
+    const [barangays, outlines] = await Promise.all([data.barangays(), data.barangayOutlines()])
+    expect(outlines).toHaveLength(barangays.length)
+  })
+
+  it('has no borders when the snapshot leaves them out', async () => {
+    const manifest = await manifestWith((m) => delete m.barangay_outlines)
+    const data = await openPublicData(fixtureSource({ 'manifest.json': manifest }))
+    expect(await data.barangayOutlines()).toBeNull()
+  })
+
   it('rejects an index outside the data', async () => {
     const data = await openPublicData(fixtureSource())
     await expect(data.project(-1)).rejects.toThrow(RangeError)

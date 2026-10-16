@@ -48,6 +48,7 @@ export const manifestSchema = z.object({
     bytes: z.number(),
     columns: z.array(z.object({ name: z.string(), type: columnType, offset: z.number() })),
   }),
+  barangay_outlines: z.string().optional(),
 })
 export type Manifest = z.infer<typeof manifestSchema>
 
@@ -72,6 +73,8 @@ export interface Places {
   regions: { name: string; center: LngLat; bbox: BBox }[]
   provinces: { name: string; region: number; psgc: string; center: LngLat; bbox: BBox }[]
   municipalities: { name: string; province: number; psgc: string; center: LngLat; bbox: BBox }[]
+  /** The country's land, to tell a gap between simplified barangay borders from the sea. */
+  country?: BarangayOutline
 }
 
 export interface Barangay {
@@ -79,6 +82,12 @@ export interface Barangay {
   municipality: number
   psgc: string
   center: LngLat
+}
+
+/** A barangay's border: polygons, each a list of rings (outer first, then holes). */
+export interface BarangayOutline {
+  bbox: BBox
+  polygons: LngLat[][][]
 }
 
 export type Signal =

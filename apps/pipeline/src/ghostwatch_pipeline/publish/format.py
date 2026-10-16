@@ -75,6 +75,24 @@ class Snapshot:
     records: list[dict]  # full project records, in index order
     places: dict
     barangays: list[dict]
+    barangay_outlines: list[dict] | None = None  # same order as barangays; optional
+
+
+def outline(shape) -> dict:
+    """A barangay border in the barangay-outlines.json form, from a shapely (Multi)Polygon."""
+    polygons = [shape] if shape.geom_type == "Polygon" else list(getattr(shape, "geoms", []))
+
+    def ring(coords) -> list[list[float]]:
+        return [[round(x, 5), round(y, 5)] for x, y in coords]
+
+    return {
+        "bbox": [round(v, 5) for v in shape.bounds],
+        "polygons": [
+            [ring(p.exterior.coords), *(ring(hole.coords) for hole in p.interiors)]
+            for p in polygons
+            if p.geom_type == "Polygon"
+        ],
+    }
 
 
 def _dumps(value) -> str:
@@ -118,6 +136,12 @@ def write(snapshot: Snapshot, out: Path) -> dict:
         },
     }
 
+    outlines = snapshot.barangay_outlines
+    if outlines is not None:
+        if len(outlines) != len(snapshot.barangays):
+            raise ValueError(f"{len(outlines)} outlines for {len(snapshot.barangays)} barangays")
+        manifest["barangay_outlines"] = "barangay-outlines.json"
+
     if out.exists():
         if not (out / "manifest.json").exists():
             raise FileExistsError(f"{out} exists but is not a snapshot folder; not replacing it")
@@ -136,6 +160,8 @@ def write(snapshot: Snapshot, out: Path) -> dict:
     write_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     write_text("places.json", _dumps(snapshot.places))
     write_text("barangays.json", _dumps(snapshot.barangays))
+    if outlines is not None:
+        write_text("barangay-outlines.json", _dumps(outlines))
     write_text("ids.txt", "".join(r["contract_id"] + "\n" for r in snapshot.records))
     write_text(
         "descriptions.txt", "".join(_one_line(r["description"]) + "\n" for r in snapshot.records)

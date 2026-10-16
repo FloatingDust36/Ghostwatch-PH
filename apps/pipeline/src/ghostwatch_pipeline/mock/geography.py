@@ -11,20 +11,21 @@ from pathlib import Path
 import numpy as np
 import shapely
 
+COUNTRY_SIMPLIFY = 0.002  # degrees (~200 m): plenty for telling land from sea under the pin
+
 # Created in 2024, after the 2023 boundaries; DPWH already reports these provinces under it.
 NEGROS_ISLAND_REGION = {"Negros Occidental", "Negros Oriental", "Siquijor"}
 DPWH_REGION_NAMES = {
     "National Capital Region (NCR)": "National Capital Region",
     "Cordillera Administrative Region (CAR)": "Cordillera Administrative Region",
     "Mimaropa Region": "Region IV-B",
+    # DPWH has no projects here (BARMM builds its own), but places in it still need names.
+    "Bangsamoro Autonomous Region In Muslim Mindanao (BARMM)": "BARMM",
 }
-EXCLUDED_REGIONS = {"Bangsamoro Autonomous Region In Muslim Mindanao (BARMM)"}  # no DPWH projects
 
 
-def dpwh_region(boundary_region: str, province: str) -> str | None:
-    """The DPWH name for a boundary region, or None if DPWH has no projects there."""
-    if boundary_region in EXCLUDED_REGIONS:
-        return None
+def dpwh_region(boundary_region: str, province: str) -> str:
+    """The name DPWH uses for a boundary region."""
     if province in NEGROS_ISLAND_REGION:
         return "Negros Island Region"
     if boundary_region in DPWH_REGION_NAMES:
@@ -48,6 +49,9 @@ class Geography:
     towns: list[Area]
     barangays: list[Area]
     shapes: list = field(repr=False)  # barangay polygons, same order as barangays
+    # The land of the whole country. The published barangay borders are simplified so much that
+    # small city barangays leave gaps between them; this tells a gap (land) from the sea.
+    country: object | None = field(default=None, repr=False)
 
     def barangays_in_region(self) -> dict[int, np.ndarray]:
         town_region = [self.provinces[t.parent].parent for t in self.towns]
@@ -110,7 +114,7 @@ def load(folder: Path) -> Geography:
     for feature in sorted(features, key=lambda f: f["properties"]["ADM4_PCODE"]):
         p = feature["properties"]
         region_name = dpwh_region(p["ADM1_EN"], p["ADM2_EN"])
-        if region_name is None or feature["geometry"] is None:
+        if feature["geometry"] is None:
             continue
         shape = shapely.geometry.shape(feature["geometry"])
         if shape.is_empty:
@@ -148,4 +152,14 @@ def load(folder: Path) -> Geography:
     _merge_extent(towns, barangays)
     _merge_extent(provinces, towns)
     _merge_extent(regions, provinces)
-    return Geography(regions, provinces, towns, barangays, shapes)
+    return Geography(regions, provinces, towns, barangays, shapes, country=_country(folder))
+
+
+def _country(folder: Path):
+    """The country's land: the 17 regions joined (regions are large, so no gaps inside)."""
+    path = folder / "regions.geojson"
+    if not path.exists():
+        return None  # optional: without it, the app can't tell a gap from the sea
+    features = json.loads(path.read_text(encoding="utf-8"))["features"]
+    land = shapely.union_all([shapely.geometry.shape(f["geometry"]).buffer(0) for f in features])
+    return land.simplify(COUNTRY_SIMPLIFY)
