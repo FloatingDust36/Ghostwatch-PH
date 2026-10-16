@@ -17,6 +17,14 @@ export const MAX_BOUNDS: [number, number, number, number] = [109, -1, 135, 26]
 /** The tilt every view opens with (as in the design explorations), so heights read at once. */
 export const OPENING_TILT = { pitch: 55, bearing: -18 }
 
+/** The map's id, for reaching it with react-map-gl's useMap() from outside the map. */
+export const MAP_ID = 'projects'
+
+/** Flight to a chosen town (design.md motion: 2600 ms), none when motion is reduced. */
+export function flightDuration(): number {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 2600
+}
+
 /** Below this zoom, projects are grouped into hex-bins; at or above it, one column each. */
 export const COLUMNS_FROM_ZOOM = 9
 

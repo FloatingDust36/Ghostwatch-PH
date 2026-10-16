@@ -3,7 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { MapboxOverlay, type MapboxOverlayProps } from '@deck.gl/mapbox'
 import * as maplibre from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, {
   NavigationControl,
   useControl,
@@ -16,6 +16,7 @@ import { MyLocation } from './MyLocation'
 import {
   COLUMNS_FROM_ZOOM,
   hexRadiusMeters,
+  MAP_ID,
   MAX_BOUNDS,
   OPENING_TILT,
   PHILIPPINES,
@@ -60,6 +61,7 @@ export function ProjectMap({
   onMoveStart,
   onViewChange,
   onNotice,
+  locateSignal,
 }: {
   mapped: MappedPoints
   theme: Theme
@@ -67,6 +69,8 @@ export function ProjectMap({
   onMoveStart: () => void
   onViewChange: (view: View) => void
   onNotice: (message: string) => void
+  /** Increase to start "my location" from outside the map. */
+  locateSignal: number
 }) {
   const [zoom, setZoom] = useState(initialView?.zoom ?? 5)
   // The theme is already applied to the page here, so the tokens read are the new theme's.
@@ -76,13 +80,25 @@ export function ProjectMap({
     [mapped, zoom, colors, theme],
   )
 
+  // Whether anything has moved the map yet (a picked town, my location, a drag). The basemap can
+  // finish loading after that, and its startup fit must not undo it.
+  const moved = useRef(false)
+
   const track = (event: ViewStateChangeEvent) => {
     const next = event.viewState.zoom
     if (zoomBucket(next) !== zoomBucket(zoom)) setZoom(next)
   }
 
+  // The pin lifts only when the spot it marks is being changed: a drag, or a flight (which has no
+  // originalEvent). Zooming and rotating keep the center where it is, so the pin stays put.
+  const moveStart = (event: { originalEvent?: unknown }) => {
+    moved.current = true
+    if (!event.originalEvent) onMoveStart()
+  }
+
   return (
     <Map
+      id={MAP_ID}
       mapLib={maplibre} // the configured copy, never a second one react-map-gl loads itself
       initialViewState={
         initialView ?? {
@@ -96,8 +112,8 @@ export function ProjectMap({
       onLoad={(event) => {
         const map = event.target
         // Fit the country again now that the tilt is known: fitting flat and then tilting
-        // leaves it small, with empty sea above.
-        if (!initialView) {
+        // leaves it small, with empty sea above. Skipped if the map has already been moved.
+        if (!initialView && !moved.current) {
           map.fitBounds(PHILIPPINES, { ...OPENING_TILT, padding: 16, duration: 0 })
         }
         setZoom(map.getZoom())
@@ -110,15 +126,24 @@ export function ProjectMap({
           bearing: map.getBearing(),
         })
       }}
-      onMoveStart={onMoveStart}
+      onMoveStart={moveStart}
+      onDragStart={onMoveStart}
       onMove={track}
       onMoveEnd={(event) => onViewChange(event.viewState)}
+      // Zoom around the center, so zooming never moves the spot the pin marks.
+      scrollZoom={{ around: 'center' }}
+      touchZoomRotate={{ around: 'center' }}
+      doubleClickZoom={false}
+      onDblClick={(event) => {
+        const map = event.target
+        map.easeTo({ zoom: map.getZoom() + (event.originalEvent.shiftKey ? -1 : 1) })
+      }}
       maxPitch={70}
       attributionControl={{ compact: true }}
       style={{ position: 'absolute', inset: 0 }}
     >
       <NavigationControl position="top-right" visualizePitch />
-      <MyLocation onNotice={onNotice} />
+      <MyLocation onNotice={onNotice} startSignal={locateSignal} />
       <DeckOverlay
         layers={layers}
         getCursor={({ isHovering, isDragging }) =>

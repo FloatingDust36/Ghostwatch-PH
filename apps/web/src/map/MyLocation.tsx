@@ -8,7 +8,14 @@ import styles from './MyLocation.module.css'
  * "My location": a map control that shows your position as a dot and follows it. The position
  * comes from the browser and stays on the device; nothing is sent anywhere.
  */
-export function MyLocation({ onNotice }: { onNotice: (message: string) => void }) {
+export function MyLocation({
+  onNotice,
+  startSignal = 0,
+}: {
+  onNotice: (message: string) => void
+  /** Increase to start following from outside (e.g. the welcome's "Use my location"). */
+  startSignal?: number
+}) {
   const { current: map } = useMap()
   const [following, setFollowing] = useState(false)
   const [position, setPosition] = useState<{ lng: number; lat: number } | null>(null)
@@ -67,6 +74,15 @@ export function MyLocation({ onNotice }: { onNotice: (message: string) => void }
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 10_000 },
     )
   }
+
+  // Keep the latest start() for the signal below, without re-running it on every render.
+  const startRef = useRef(start)
+  useEffect(() => {
+    startRef.current = start
+  })
+  useEffect(() => {
+    if (startSignal > 0) startRef.current()
+  }, [startSignal])
 
   return (
     <>

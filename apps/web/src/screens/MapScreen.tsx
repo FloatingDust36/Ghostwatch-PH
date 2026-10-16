@@ -1,5 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
+import { AnimatePresence, MotionConfig } from 'motion/react'
 import { Suspense, use, useCallback, useEffect, useMemo, useState } from 'react'
+import { MapProvider, useMap } from 'react-map-gl/maplibre'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Legend } from '../components/Legend'
 import { Notice } from '../components/Notice'
@@ -10,11 +12,23 @@ import { DataFormatError, loadPublicData, retryPublicData, type PublicData } fro
 import { CenterPin } from '../map/CenterPin'
 import { mappedPoints } from '../map/layers'
 import { BarangayIndex, describePlace, type PlaceLookup } from '../map/places'
+import { currentPosition } from '../map/location'
 import { ProjectMap } from '../map/ProjectMap'
-import { COLUMNS_FROM_ZOOM, searchFromView, viewFromSearch, type View } from '../map/view'
+import type { TownMatch } from '../map/towns'
+import {
+  COLUMNS_FROM_ZOOM,
+  flightDuration,
+  MAP_ID,
+  OPENING_TILT,
+  searchFromView,
+  viewFromSearch,
+  type View,
+} from '../map/view'
+import { markWelcomeDone, shouldShowWelcome } from '../state/welcome'
 import type { Theme } from '../theme/theme'
 import { useTheme } from '../theme/useTheme'
 import styles from './MapScreen.module.css'
+import { Welcome } from './Welcome'
 
 export function MapScreen() {
   const { theme, toggle } = useTheme()
@@ -43,7 +57,12 @@ export function MapScreen() {
         )}
       >
         <Suspense fallback={<StatusPanel title="Loading the map…" busy />}>
-          <MapContent theme={theme} onToggleTheme={toggle} />
+          {/* Animations honour the system's reduced-motion setting. */}
+          <MotionConfig reducedMotion="user">
+            <MapProvider>
+              <MapContent theme={theme} onToggleTheme={toggle} />
+            </MapProvider>
+          </MotionConfig>
         </Suspense>
       </ErrorBoundary>
     </main>
@@ -60,7 +79,30 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const [view, setView] = useState<View | null>(null)
   const [moving, setMoving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [welcome, setWelcome] = useState(() => shouldShowWelcome(initialView !== undefined))
+  const [locateSignal, setLocateSignal] = useState(0)
   const lookup = usePlaceLookup(data)
+  const { [MAP_ID]: map } = useMap()
+
+  const closeWelcome = useCallback(() => {
+    markWelcomeDone()
+    setWelcome(false)
+  }, [])
+  const pickTown = (town: TownMatch) => {
+    closeWelcome()
+    const [west, south, east, north] = data.places.municipalities[town.index].bbox
+    map?.fitBounds([west, south, east, north], {
+      ...OPENING_TILT,
+      padding: 60,
+      maxZoom: 14,
+      duration: flightDuration(),
+    })
+  }
+  const locateMe = async () => {
+    await currentPosition() // rejects with a message the welcome shows; then search instead
+    closeWelcome()
+    setLocateSignal((n) => n + 1) // "my location" flies there and keeps following
+  }
 
   const onViewChange = useCallback(
     (next: View) => {
@@ -88,6 +130,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         onMoveStart={onMoveStart}
         onViewChange={onViewChange}
         onNotice={setNotice}
+        locateSignal={locateSignal}
       />
       <CenterPin lifted={moving} place={place} />
       <TopBar mock={data.manifest.kind === 'mock'}>
@@ -99,6 +142,16 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         unmapped={data.manifest.counts.unmapped}
       />
       <Notice message={notice} onDone={clearNotice} />
+      <AnimatePresence>
+        {welcome && (
+          <Welcome
+            places={data.places}
+            onPickTown={pickTown}
+            onLocate={locateMe}
+            onSkip={closeWelcome}
+          />
+        )}
+      </AnimatePresence>
     </>
   )
 }

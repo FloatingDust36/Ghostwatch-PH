@@ -19,6 +19,30 @@ test('the pin names the place at the center of the map', async ({ page }) => {
   await expect(pinLabel(page)).not.toContainText('coast')
 })
 
+test('zooming keeps the pin on the same spot', async ({ page }) => {
+  await page.goto(MALOLOS)
+  await waitForMap(page)
+  await expect(pinLabel(page)).toContainText('Malolos City')
+  await page.mouse.move(300, 250) // well away from the center
+  await page.mouse.wheel(0, -400)
+  await expect(page).not.toHaveURL(/zoom=13\.5&/)
+  await expect(page).toHaveURL(/lat=14\.8433&lng=120\.8114&/)
+  await expect(pinLabel(page)).not.toBeEmpty() // the pin did not lift for a zoom
+})
+
+test('dragging lifts the pin and hides the name until it lands', async ({ page }) => {
+  await page.goto(MALOLOS)
+  await waitForMap(page)
+  await expect(pinLabel(page)).not.toBeEmpty()
+  await page.mouse.move(640, 500)
+  await page.mouse.down()
+  await page.mouse.move(700, 450, { steps: 6 })
+  await expect(pinLabel(page)).toBeHidden() // emptied and hidden while lifted
+  await page.mouse.up()
+  await expect(pinLabel(page)).toBeVisible()
+  await expect(pinLabel(page)).not.toBeEmpty()
+})
+
 test('the compass faces north and flattens the map', async ({ page }) => {
   await page.goto(MALOLOS)
   await waitForMap(page)
