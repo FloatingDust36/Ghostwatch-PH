@@ -34,8 +34,9 @@ import { markWelcomeDone, shouldShowWelcome } from '../state/welcome'
 import type { Theme } from '../theme/theme'
 import { useTheme } from '../theme/useTheme'
 import styles from './MapScreen.module.css'
+import { SearchBox } from '../search/SearchBox'
 import { ProjectCard } from './ProjectCard'
-import { projectPlace, useOpenProject } from './useOpenProject'
+import { offMapPlace, projectPlace, useOpenProject } from './useOpenProject'
 import { Welcome } from './Welcome'
 
 export function MapScreen() {
@@ -98,15 +99,28 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     markWelcomeDone()
     setWelcome(false)
   }, [])
-  const pickTown = (town: TownMatch) => {
-    closeWelcome()
-    const [west, south, east, north] = data.places.municipalities[town.index].bbox
+  const flyToTown = (index: number) => {
+    const [west, south, east, north] = data.places.municipalities[index].bbox
     map?.fitBounds([west, south, east, north], {
       ...OPENING_TILT,
       padding: 60,
       maxZoom: 14,
       duration: flightDuration(),
     })
+  }
+  const flyToBarangay = (index: number) => {
+    const barangay = lookup?.barangays[index]
+    if (!barangay) return
+    map?.flyTo({
+      center: barangay.center,
+      zoom: 15,
+      pitch: OPENING_TILT.pitch,
+      duration: flightDuration(),
+    })
+  }
+  const pickTown = (town: TownMatch) => {
+    closeWelcome()
+    flyToTown(town.index)
   }
   const locateMe = async () => {
     await currentPosition() // rejects with a message the welcome shows; then search instead
@@ -137,6 +151,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     mapped,
     linkedProject: initialProject,
     linkHasView: initialView !== undefined,
+    lookup,
     onNotice: setNotice,
   })
   const openBand = open ? data.points.band[open.index] : null
@@ -170,12 +185,30 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
                 : data.manifest.lookups.bands[openBand]
             }
             place={projectPlace(data, lookup, open.index, open.project)}
+            offMap={offMapPlace(data, lookup, open.index, open.project)}
             from={open.from}
             onClose={close}
           />
         )}
       </AnimatePresence>
-      <TopBar mock={data.manifest.kind === 'mock'}>
+      <TopBar
+        mock={data.manifest.kind === 'mock'}
+        search={
+          <SearchBox
+            data={data}
+            lookup={lookup}
+            onPickTown={(index) => {
+              close()
+              flyToTown(index)
+            }}
+            onPickBarangay={(index) => {
+              close()
+              flyToBarangay(index)
+            }}
+            onPickProject={(index) => show(index, null, 'fly')}
+          />
+        }
+      >
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
       </TopBar>
       <Legend

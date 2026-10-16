@@ -1,5 +1,6 @@
 import { motion, type Variants } from 'motion/react'
 import { useEffect, useId, useRef } from 'react'
+import { OffMapCallout } from '../components/OffMap'
 import type { Project } from '../data'
 import { contractorName, pesoExact, pesoShort, statusText } from '../format/record'
 import styles from './ProjectCard.module.css'
@@ -40,6 +41,7 @@ export function ProjectCard({
   band,
   bandLabel,
   place,
+  offMap = null,
   from,
   onClose,
 }: {
@@ -49,6 +51,8 @@ export function ProjectCard({
   band: number | null
   bandLabel: string
   place: string
+  /** For a project without coordinates: the barangay or town the map shows instead. */
+  offMap?: { kind: 'barangay' | 'town'; name: string } | null
   /** The clicked column on screen, for the grow animation; null when opened from a link. */
   from: ScreenPoint | null
   onClose: () => void
@@ -100,11 +104,7 @@ export function ProjectCard({
             {project.description}
           </h2>
           <p className={styles.place}>{place}</p>
-          {project.latitude === null && (
-            <p className={styles.unmapped}>
-              This project has no location on record, so it isn’t on the map.
-            </p>
-          )}
+          {project.latitude === null && <OffMapCallout shows={offMap} />}
           <dl className={styles.facts}>
             <div className={styles.wide}>
               <dt>Contractor</dt>

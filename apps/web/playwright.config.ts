@@ -9,6 +9,9 @@ if (process.platform === 'win32') gpu.push('--use-angle=d3d11')
 
 export default defineConfig({
   testDir: './e2e',
+  // Map data arrives in pieces (records, borders, descriptions); on a busy machine that can take
+  // longer than the default 5 s, which made checks fail for reasons unrelated to the app.
+  expect: { timeout: 10_000 },
   use: { baseURL, launchOptions: { args: gpu } },
   // Uses the installed Microsoft Edge, so no separate browser download is needed.
   projects: [{ name: 'edge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }],

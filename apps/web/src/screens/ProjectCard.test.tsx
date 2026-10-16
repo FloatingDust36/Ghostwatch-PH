@@ -50,8 +50,32 @@ describe('ProjectCard', () => {
   })
 
   it('notes when a project has no location', () => {
-    setup({ project: { ...project, latitude: null } })
-    expect(screen.getByText(/no location on record/)).toBeInTheDocument()
+    setup({ project: { ...project, latitude: null }, offMap: null })
+    const note = screen.getByRole('note')
+    expect(note).toHaveTextContent('Not on the map.')
+    expect(note).toHaveTextContent('no location on record')
+  })
+
+  it('names the barangay the map shows instead', () => {
+    setup({
+      project: { ...project, latitude: null },
+      offMap: { kind: 'barangay', name: 'Brgy. Sinawilan' },
+    })
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Not on the map. Its exact spot isn’t recorded. The map shows Brgy. Sinawilan, the barangay its record names.',
+    )
+  })
+
+  it('names the town when only the town is known', () => {
+    setup({ project: { ...project, latitude: null }, offMap: { kind: 'town', name: 'Digos City' } })
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'The map shows Digos City, the town its record names.',
+    )
+  })
+
+  it('has no note for a project on the map', () => {
+    setup()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
   it('shows the band at once and placeholders while the record loads', () => {

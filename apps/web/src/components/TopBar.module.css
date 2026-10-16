@@ -44,10 +44,38 @@
   background: var(--raised);
   padding: 3px 9px;
   border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.search {
+  flex: 0 1 360px;
+  margin-left: auto;
 }
 
 .actions {
   margin-left: auto;
   display: flex;
   gap: var(--space-3);
+}
+
+.search + .actions {
+  margin-left: 0;
+}
+
+/* Phones: the logo without the wordmark, so the search box has room. The "Mock data" tag stays:
+   a screenshot of mock results must always say they are mock. */
+@media (max-width: 720px) {
+  .word {
+    display: none;
+  }
+
+  .brand {
+    gap: var(--space-2);
+    padding: 7px;
+  }
+
+  .search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 }

@@ -173,6 +173,8 @@ export function ProjectMap({
       <DeckOverlay
         layers={layers}
         onClick={pick}
+        // Zoomed out, columns are only a few pixels wide: a click this close still selects one.
+        pickingRadius={6}
         getCursor={({ isHovering, isDragging }) =>
           isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab'
         }
