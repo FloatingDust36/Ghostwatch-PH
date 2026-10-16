@@ -8,6 +8,7 @@ dependencies = []
 
 [tool.uv.workspace]
 members = ["apps/*", "packages/*"]
+exclude = ["apps/web"]  # the React app; managed by pnpm, not uv
 
 [dependency-groups]
 dev = [

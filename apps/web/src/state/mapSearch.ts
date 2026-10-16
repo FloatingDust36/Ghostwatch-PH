@@ -1,0 +1,29 @@
+import { z } from 'zod'
+
+/**
+ * The map's URL state, which makes links shareable. Anyone can edit a URL by hand, so every value
+ * is checked: an invalid or out-of-range value is dropped (and its default used), never trusted.
+ * Filters are added with the filter screen.
+ */
+const bounded = (min: number, max: number) =>
+  z.number().min(min).max(max).optional().catch(undefined)
+
+// The router parses digit-only values as numbers, so a project ID may arrive as one.
+const projectId = z
+  .preprocess(
+    (value) => (typeof value === 'number' ? String(value) : value),
+    z.string().regex(/^[A-Za-z0-9-]{1,40}$/),
+  )
+  .optional()
+  .catch(undefined)
+
+export const mapSearchSchema = z.object({
+  lat: bounded(-90, 90),
+  lng: bounded(-180, 180),
+  zoom: bounded(0, 22),
+  pitch: bounded(0, 85),
+  bearing: bounded(-180, 180),
+  project: projectId,
+})
+
+export type MapSearch = z.infer<typeof mapSearchSchema>

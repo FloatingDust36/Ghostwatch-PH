@@ -1,0 +1,8 @@
+dist
+node_modules
+pnpm-lock.yaml
+src/routeTree.gen.ts
+public/map-styles
+map-styles/bright-upstream.json
+test-results
+playwright-report

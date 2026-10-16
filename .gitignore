@@ -9,7 +9,8 @@ secrets/
 # ── Data ────────────────────────────────────────────────────────────
 # Raw landing zone, pinned snapshots, parquet, fetched PDFs. Git is for
 # CODE, not data. Large files bloat the repo permanently.
-data/
+# Anchored to the repo root, so source folders named "data" are not ignored.
+/data/
 raw/
 snapshots/
 *.parquet
@@ -42,6 +43,10 @@ dist/
 build/
 .next/
 .vite/
+*.tsbuildinfo
+test-results/
+playwright-report/
+playwright/.cache/
 
 # ── Agent setup & project docs (kept local, not committed) ─────────
 # Agent instructions, settings, and the design docs they point into.

@@ -1,0 +1,155 @@
+"""Build GhostWatch's basemap styles from a pinned copy of OpenFreeMap's Bright style.
+
+Writes to ../public/map-styles/:
+    bright-quiet.json   light mode: Bright with the clutter removed
+    bright-dark.json    dark mode: the same, recolored to the app's dark palette
+
+Run from apps/web: pnpm map-styles
+"""
+
+import colorsys
+import copy
+import json
+import re
+from pathlib import Path
+
+HERE = Path(__file__).parent
+UPSTREAM = HERE / "bright-upstream.json"  # https://tiles.openfreemap.org/styles/bright, pinned
+OUT = HERE.parent / "public" / "map-styles"
+
+# Clutter that doesn't help anyone find a project: shop/transit icons, one-way arrows, road shields.
+REMOVE = {
+    "poi_r1",
+    "poi_r7",
+    "poi_r20",
+    "poi_transit",
+    "road_oneway",
+    "road_oneway_opposite",
+    "highway-shield-non-us",
+    "highway-shield-us-interstate",
+    "road_shield_us",
+}
+# Colored land-use patches, toned down to soft hints.
+MUTE = {"landuse-commercial", "landuse-industrial", "landuse-hospital", "landuse-school"}
+MUTE_SATURATION = 0.35
+# Street names appear only when zoomed in close.
+LABEL_MINZOOM = {"highway-name-major": 13.5, "highway-name-minor": 16.5, "highway-name-path": 17}
+
+# Dark palette (docs/design.md)
+DARK_BG = "#121b2b"
+DARK_WATER = "#1c3a5e"
+DARK_HALO = "rgba(18,27,43,0.85)"
+ROAD = re.compile(r"road|highway|street|bridge|tunnel|motorway|path|track")
+
+
+def parse(color):
+    """Parse a style color into (hue, lightness, saturation, alpha), all 0-1; None if not a color."""
+    color = color.strip()
+    if color.startswith("#"):
+        hexa = color[1:]
+        if len(hexa) in (3, 4):
+            hexa = "".join(ch * 2 for ch in hexa)
+        r, g, b = (int(hexa[i : i + 2], 16) / 255 for i in (0, 2, 4))
+        alpha = int(hexa[6:8], 16) / 255 if len(hexa) == 8 else 1.0
+        return colorsys.rgb_to_hls(r, g, b) + (alpha,)
+    match = re.match(r"(rgba?|hsla?)\(([^)]*)\)", color)
+    if not match:
+        return None
+    kind, parts = match.group(1), [p.strip() for p in match.group(2).split(",")]
+    alpha = float(parts[3]) if len(parts) == 4 else 1.0
+    if kind.startswith("rgb"):
+        r, g, b = (float(p) / 255 for p in parts[:3])
+        return colorsys.rgb_to_hls(r, g, b) + (alpha,)
+    hue = float(parts[0]) / 360
+    sat, lum = float(parts[1].rstrip("%")) / 100, float(parts[2].rstrip("%")) / 100
+    return (hue, lum, sat, alpha)
+
+
+def fmt(hue, lum, sat, alpha):
+    return f"hsla({hue * 360:.0f},{sat * 100:.0f}%,{lum * 100:.0f}%,{alpha:.2f})"
+
+
+def map_colors(value, fn):
+    """Apply fn to every color string inside a paint value, including inside expressions."""
+    if isinstance(value, str):
+        parsed = parse(value)
+        return fmt(*fn(*parsed)) if parsed else value
+    if isinstance(value, list):
+        return [map_colors(v, fn) for v in value]
+    return value
+
+
+def quiet(style):
+    style = copy.deepcopy(style)
+    style["layers"] = [layer for layer in style["layers"] if layer["id"] not in REMOVE]
+    for layer in style["layers"]:
+        if layer["id"] in MUTE:
+            paint = layer["paint"]
+            paint["fill-color"] = map_colors(
+                paint["fill-color"],
+                lambda hue, lum, sat, alpha: (hue, lum, sat * MUTE_SATURATION, alpha),
+            )
+        if layer["id"] in LABEL_MINZOOM:
+            layer["minzoom"] = LABEL_MINZOOM[layer["id"]]
+    return style
+
+
+def dark_color(role):
+    def fn(hue, lum, sat, alpha):
+        if sat < 0.15:  # neutrals: pull toward the app's navy greys
+            hue, sat = 218 / 360, 0.22
+        else:
+            sat *= 0.75
+        if role == "text":
+            lum = 0.86 - lum * 0.4
+        elif role == "road":
+            if sat > 0.3:  # colored main roads: dim and muted, like streetlights at night
+                lum, sat = 0.30, sat * 0.6
+            else:
+                lum = max(0.13 + (1 - lum) * 0.62, 0.27)
+        elif role == "casing":
+            lum = 0.17
+        else:
+            lum = 0.13 + (1 - lum) * 0.62
+        return hue, lum, sat, alpha
+
+    return fn
+
+
+def darken(style):
+    style = copy.deepcopy(style)
+    for layer in style["layers"]:
+        layer_id, paint = layer["id"], layer.get("paint", {})
+        for key, value in list(paint.items()):
+            if not key.endswith("color"):
+                continue
+            if layer["type"] == "background":
+                paint[key] = DARK_BG
+            elif layer_id.startswith("water") and layer["type"] == "fill":
+                paint[key] = DARK_WATER
+            elif key == "text-halo-color":
+                paint[key] = DARK_HALO
+            elif key in ("text-color", "icon-color"):
+                paint[key] = map_colors(value, dark_color("text"))
+            elif layer["type"] == "line" and ROAD.search(layer_id):
+                role = "casing" if "casing" in layer_id else "road"
+                paint[key] = map_colors(value, dark_color(role))
+            else:
+                paint[key] = map_colors(value, dark_color("fill"))
+    return style
+
+
+def main():
+    upstream = json.loads(UPSTREAM.read_text(encoding="utf-8"))
+    light = quiet(upstream)
+    light["name"] = "GhostWatch Bright Quiet (derived from OpenFreeMap Bright)"
+    dark = darken(light)
+    dark["name"] = "GhostWatch Bright Dark (derived from OpenFreeMap Bright)"
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, style in (("bright-quiet.json", light), ("bright-dark.json", dark)):
+        (OUT / name).write_text(json.dumps(style, ensure_ascii=False), encoding="utf-8")
+        print(f"{name}: {len(style['layers'])} layers (upstream: {len(upstream['layers'])})")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,23 @@
+/* The raised "tile" surface and its pressed state (design.md: Shape and depth). */
+
+.tile {
+  background: var(--surface);
+  border: var(--border) solid var(--edge);
+  box-shadow: var(--ledge);
+  transition:
+    background-color var(--duration-theme),
+    border-color var(--duration-theme),
+    box-shadow var(--duration-theme),
+    color var(--duration-theme);
+}
+
+.press {
+  transition:
+    transform var(--duration-press),
+    box-shadow var(--duration-press);
+}
+
+.press:active {
+  transform: translateY(var(--press-depth));
+  box-shadow: var(--ledge-pressed);
+}

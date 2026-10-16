@@ -1,0 +1,83 @@
+/* Design tokens. Source of truth: docs/design.md. Components use these, never raw values. */
+
+:root {
+  color-scheme: light;
+
+  /* Color: light */
+  --text: #1f2633;
+  --muted: #5f6878;
+  --faint: #6c7482;
+  --surface: #fffdf8;
+  --raised: #f5f0e4;
+  --edge: #e6dcc6;
+  --accent: #1d4ea3;
+  --accent-edge: #133a7d;
+  --on-accent: #ffffff;
+  --sun: #f2b705;
+  --sun-ink: #5c4200;
+
+  /* Risk bands: Nothing unusual, A few signals, Worth a closer look */
+  --b0: #e6dcc6;
+  --b1: #f2a51a;
+  --b2: #c8321f;
+
+  /* Type */
+  --font: 'Nunito Variable', system-ui, sans-serif;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 23px;
+  --text-2xl: 28px;
+  --weight-body: 600;
+  --weight-label: 700;
+  --weight-strong: 800;
+  --leading-body: 1.45;
+  --leading-title: 1.2;
+
+  /* Shape */
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+  --border: 2px;
+  --ledge: 0 4px 0 var(--edge);
+  --ledge-pressed: 0 1px 0 var(--edge);
+  --ledge-accent: 0 4px 0 var(--accent-edge);
+  --ledge-accent-pressed: 0 1px 0 var(--accent-edge);
+  --press-depth: 3px;
+
+  /* Space (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-7: 28px;
+  --gutter: 16px;
+
+  /* Motion (CSS transitions; Motion for React springs live in TypeScript) */
+  --duration-press: 120ms;
+  --duration-theme: 400ms;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --text: #eef1f6;
+  --muted: #a9b2c2;
+  --faint: #8592a6;
+  --surface: #121b2b;
+  --raised: #1b2638;
+  --edge: #2a3750;
+  --accent: #6f9eff;
+  --accent-edge: #4170cc;
+  --on-accent: #0b1424;
+  --sun: #ffc93c;
+  --sun-ink: #2a1f00;
+
+  --b0: #3d4a60;
+  --b1: #f0b23a;
+  --b2: #ff6f59;
+}

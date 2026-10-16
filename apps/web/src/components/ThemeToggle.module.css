@@ -1,0 +1,15 @@
+.button {
+  composes: tile press from '../styles/tile.module.css';
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text);
+}
+
+.button svg {
+  width: 22px;
+  height: 22px;
+}
