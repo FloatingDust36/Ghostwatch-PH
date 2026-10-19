@@ -7,6 +7,7 @@ DATA = REPO_ROOT / "data"
 RAW = DATA / "raw"
 REFERENCE = DATA / "reference"
 PUBLIC = DATA / "public"
+SNAPSHOTS = DATA / "snapshots"  # the project ledger's numbered builds (A1)
 
 HF_SNAPSHOT = RAW / "huggingface" / "2026-10-16" / "dpwh_transparency_data_all_details.parquet"
 # Official places (ADR 0016): NAMRIA's shapes via HDX, PSA's codes (one PSGC release).
