@@ -11,7 +11,14 @@ from pathlib import Path
 
 import numpy as np
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
+# The levels whose borders are published, and the file each goes in (borders/).
+BORDER_FILES = {
+    "region": "regions.json",
+    "province": "provinces.json",
+    "municipality": "municipalities.json",
+    "barangay": "barangays.json",
+}
 CHUNK_SIZE = 500
 
 CATEGORY_GROUPS = [
@@ -29,26 +36,35 @@ SIGNALS = [
     "near_duplicate",
     "concentration",
     "doc_mismatch",
+    "location_mismatch",
 ]
 BANDS = ["Nothing unusual", "A few signals", "Worth a closer look"]
 
 NOT_SCORED = 255  # score and band sentinel
 NO_REGION = 255
+NO_PROVINCE = 255
 NO_MUNICIPALITY = 65535
+NO_BARANGAY = 65535
 SCORE_SCALE = 250  # score byte 0–250 maps to 0.0–1.0
 
-# Column order is the byte order in points.bin: 4-byte columns first keeps every offset aligned.
-POINT_COLUMNS = [
-    ("lng", "float32"),
-    ("lat", "float32"),
+# Column order is the byte order in each file: 4-byte columns first keeps every offset aligned.
+PROJECT_COLUMNS = [
     ("award", "float32"),
     ("signals", "uint16"),
-    ("municipality", "uint16"),
     ("score", "uint8"),
     ("band", "uint8"),
     ("category_group", "uint8"),
+]
+SITE_COLUMNS = [
+    ("lng", "float32"),
+    ("lat", "float32"),
+    ("project", "uint32"),
+    ("barangay", "uint16"),
+    ("municipality", "uint16"),
+    ("province", "uint8"),
     ("region", "uint8"),
 ]
+TABLES = {"projects": PROJECT_COLUMNS, "sites": SITE_COLUMNS}
 
 
 def category_group(category: str | None) -> str:
@@ -71,11 +87,20 @@ class Snapshot:
     generated_at: str
     sources: list[dict]
     regions: list[str]  # lookups.regions; places.json regions share this order
-    points: dict[str, np.ndarray]
+    projects: dict[str, np.ndarray]  # one row per project, in index order
+    sites: dict[str, np.ndarray]  # one row per site, ordered by project
     records: list[dict]  # full project records, in index order
     places: dict
     barangays: list[dict]
     barangay_outlines: list[dict] | None = None  # same order as barangays; optional
+    # Full-detail town outlines, same order as places.json municipalities (None: no outline),
+    # each with its barangays at full detail.
+    municipality_outlines: list[dict | None] | None = None
+    # Region and province outlines (as simplified together), same order as places.json.
+    region_outlines: list[dict | None] | None = None
+    province_outlines: list[dict | None] | None = None
+    # The lines between the units of each level (BORDER_FILES keys), as [lng, lat] lists.
+    borders: dict[str, list] | None = None
 
 
 def outline(shape) -> dict:
@@ -103,24 +128,42 @@ def _one_line(text: str | None) -> str:
     return " ".join((text or "").split())
 
 
+def _blocks(table: str, values_by_name: dict[str, np.ndarray], rows: int):
+    """The table's columns as little-endian blocks with their offsets, and the total size."""
+    blocks, offset = [], 0
+    for name, dtype in TABLES[table]:
+        values = np.asarray(values_by_name[name], dtype=np.dtype(dtype).newbyteorder("<"))
+        if values.shape != (rows,):
+            raise ValueError(f"{table} column {name} has shape {values.shape}, expected {rows}")
+        blocks.append((name, dtype, offset, values))
+        offset += -(-values.nbytes // 4) * 4  # pad each block to a multiple of 4 bytes
+    return blocks, offset
+
+
 def write(snapshot: Snapshot, out: Path) -> dict:
     """Write a complete snapshot folder, replacing an earlier build of the same snapshot."""
     count = len(snapshot.records)
-    columns, offset = [], 0
-    for name, dtype in POINT_COLUMNS:
-        values = np.asarray(snapshot.points[name], dtype=np.dtype(dtype).newbyteorder("<"))
-        if values.shape != (count,):
-            raise ValueError(f"points column {name} has shape {values.shape}, expected {count}")
-        columns.append((name, dtype, offset, values))
-        offset += -(-values.nbytes // 4) * 4  # pad each block to a multiple of 4 bytes
+    project_of = np.asarray(snapshot.sites["project"], dtype=np.int64)
+    if len(project_of) and (np.any(np.diff(project_of) < 0) or project_of.max() >= count):
+        raise ValueError("sites must be ordered by project and name existing projects")
+    tables = {
+        "projects": _blocks("projects", snapshot.projects, count),
+        "sites": _blocks("sites", snapshot.sites, len(project_of)),
+    }
 
-    mapped = int(np.count_nonzero(~np.isnan(snapshot.points["lng"])))
+    on_map = ~np.isnan(np.asarray(snapshot.sites["lng"], dtype=np.float64))
+    mapped = len(np.unique(project_of[on_map]))
     manifest = {
         "format_version": FORMAT_VERSION,
         "kind": snapshot.kind,
         "snapshot_id": snapshot.snapshot_id,
         "generated_at": snapshot.generated_at,
-        "counts": {"projects": count, "mapped": mapped, "unmapped": count - mapped},
+        "counts": {
+            "projects": count,
+            "sites": len(project_of),
+            "mapped": mapped,
+            "unmapped": count - mapped,
+        },
         "chunk_size": CHUNK_SIZE,
         "sources": snapshot.sources,
         "lookups": {
@@ -129,10 +172,13 @@ def write(snapshot: Snapshot, out: Path) -> dict:
             "signals": SIGNALS,
             "bands": BANDS,
         },
-        "points": {
-            "file": "points.bin",
-            "bytes": offset,
-            "columns": [{"name": n, "type": t, "offset": o} for n, t, o, _ in columns],
+        **{
+            table: {
+                "file": f"{table}.bin",
+                "bytes": size,
+                "columns": [{"name": n, "type": t, "offset": o} for n, t, o, _ in blocks],
+            }
+            for table, (blocks, size) in tables.items()
         },
     }
 
@@ -141,6 +187,26 @@ def write(snapshot: Snapshot, out: Path) -> dict:
         if len(outlines) != len(snapshot.barangays):
             raise ValueError(f"{len(outlines)} outlines for {len(snapshot.barangays)} barangays")
         manifest["barangay_outlines"] = "barangay-outlines.json"
+    towns = snapshot.municipality_outlines
+    if towns is not None:
+        if len(towns) != len(snapshot.places["municipalities"]):
+            raise ValueError(f"{len(towns)} municipality outlines for the places' municipalities")
+        manifest["municipality_outlines"] = "municipality-outlines"
+    areas = {
+        "region_outlines": (snapshot.region_outlines, "regions", "region-outlines"),
+        "province_outlines": (snapshot.province_outlines, "provinces", "province-outlines"),
+    }
+    for key, (shapes, level, folder) in areas.items():
+        if shapes is not None:
+            if len(shapes) != len(snapshot.places[level]):
+                raise ValueError(f"{len(shapes)} {key} for the places' {level}")
+            manifest[key] = folder
+    if snapshot.borders is not None:
+        if set(snapshot.borders) != set(BORDER_FILES):
+            raise ValueError(
+                f"borders for {sorted(snapshot.borders)}, expected {list(BORDER_FILES)}"
+            )
+        manifest["borders"] = {level: f"borders/{name}" for level, name in BORDER_FILES.items()}
 
     if out.exists():
         if not (out / "manifest.json").exists():
@@ -148,11 +214,12 @@ def write(snapshot: Snapshot, out: Path) -> dict:
         shutil.rmtree(out)
     (out / "details").mkdir(parents=True)
 
-    with open(out / "points.bin", "wb") as f:
-        for _, _, block_offset, values in columns:
-            f.seek(block_offset)
-            f.write(values.tobytes())
-        f.truncate(offset)
+    for table, (blocks, size) in tables.items():
+        with open(out / f"{table}.bin", "wb") as f:
+            for _, _, block_offset, values in blocks:
+                f.seek(block_offset)
+                f.write(values.tobytes())
+            f.truncate(size)
 
     def write_text(name: str, text: str) -> None:
         (out / name).write_text(text, encoding="utf-8", newline="\n")
@@ -162,6 +229,21 @@ def write(snapshot: Snapshot, out: Path) -> dict:
     write_text("barangays.json", _dumps(snapshot.barangays))
     if outlines is not None:
         write_text("barangay-outlines.json", _dumps(outlines))
+    if towns is not None:
+        (out / "municipality-outlines").mkdir()
+        for k, town in enumerate(towns):
+            if town is not None:
+                write_text(f"municipality-outlines/{k:04d}.json", _dumps(town))
+    for shapes, _, folder in areas.values():
+        if shapes is not None:
+            (out / folder).mkdir()
+            for k, shape in enumerate(shapes):
+                if shape is not None:
+                    write_text(f"{folder}/{k:04d}.json", _dumps(shape))
+    if snapshot.borders is not None:
+        (out / "borders").mkdir()
+        for level, name in BORDER_FILES.items():
+            write_text(f"borders/{name}", _dumps({"lines": snapshot.borders[level]}))
     write_text("ids.txt", "".join(r["contract_id"] + "\n" for r in snapshot.records))
     write_text(
         "descriptions.txt", "".join(_one_line(r["description"]) + "\n" for r in snapshot.records)
@@ -172,14 +254,14 @@ def write(snapshot: Snapshot, out: Path) -> dict:
     return manifest
 
 
-def read_points(folder: Path) -> dict[str, np.ndarray]:
-    """Read points.bin back, as the web app does. Used by tests."""
+def read_table(folder: Path, table: str) -> dict[str, np.ndarray]:
+    """Read projects.bin or sites.bin back, as the web app does. Used by tests."""
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    raw = (folder / "points.bin").read_bytes()
-    count = manifest["counts"]["projects"]
+    raw = (folder / manifest[table]["file"]).read_bytes()
+    count = manifest["counts"][table]
     return {
         c["name"]: np.frombuffer(
             raw, dtype=np.dtype(c["type"]).newbyteorder("<"), count=count, offset=c["offset"]
         )
-        for c in manifest["points"]["columns"]
+        for c in manifest[table]["columns"]
     }

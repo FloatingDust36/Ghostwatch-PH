@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Places } from '../data'
-import { normalize, searchTowns, suggestedTowns } from './towns'
+import { normalize, searchMunicipalities, suggestedMunicipalities } from './municipalities'
 
 const at = {
   center: [0, 0] as [number, number],
   bbox: [0, 0, 1, 1] as [number, number, number, number],
 }
 const places: Places = {
-  regions: [{ name: 'Region III', ...at }],
+  regions: [{ name: 'Region III', label: 'Central Luzon (Region III)', ...at }],
   provinces: [
     { name: 'Bulacan', region: 0, psgc: '', ...at },
     { name: 'Metropolitan Manila Fourth District', region: 0, psgc: '', ...at },
@@ -28,33 +28,39 @@ describe('normalize', () => {
   })
 })
 
-describe('searchTowns', () => {
-  it('finds a town by the name people use', () => {
-    expect(searchTowns(places, 'malolos').map((t) => t.name)).toEqual(['Malolos City'])
+describe('searchMunicipalities', () => {
+  it('finds a city by the name people use', () => {
+    expect(searchMunicipalities(places, 'malolos').map((t) => t.name)).toEqual(['Malolos City'])
   })
 
   it('finds names typed without the ñ', () => {
-    expect(searchTowns(places, 'las pinas')[0]).toMatchObject({
+    expect(searchMunicipalities(places, 'las pinas')[0]).toMatchObject({
       name: 'Las Piñas City',
       province: 'Metro Manila',
     })
   })
 
   it('puts names that start with the query first', () => {
-    expect(searchTowns(places, 'mal').map((t) => t.name)).toEqual(['Malabon City', 'Malolos City'])
+    expect(searchMunicipalities(places, 'mal').map((t) => t.name)).toEqual([
+      'Malabon City',
+      'Malolos City',
+    ])
   })
 
-  it('finds every town in a province', () => {
-    expect(searchTowns(places, 'bulacan').map((t) => t.name)).toEqual(['Hagonoy', 'Malolos City'])
+  it('finds every city and municipality in a province', () => {
+    expect(searchMunicipalities(places, 'bulacan').map((t) => t.name)).toEqual([
+      'Hagonoy',
+      'Malolos City',
+    ])
   })
 
   it('returns nothing for an empty query', () => {
-    expect(searchTowns(places, '  ')).toEqual([])
+    expect(searchMunicipalities(places, '  ')).toEqual([])
   })
 })
 
-describe('suggestedTowns', () => {
+describe('suggestedMunicipalities', () => {
   it('offers the well-known cities this snapshot has', () => {
-    expect(suggestedTowns(places).map((t) => t.name)).toEqual(['Quezon City'])
+    expect(suggestedMunicipalities(places).map((t) => t.name)).toEqual(['Quezon City'])
   })
 })

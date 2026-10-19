@@ -15,6 +15,9 @@
   --on-accent: #ffffff;
   --sun: #f2b705;
   --sun-ink: #5c4200;
+  /* The veil over the map outside the place in focus: washes out in light, darkens in dark. */
+  --veil: #ffffff;
+  --veil-opacity: 0.8;
 
   /* Risk bands: Nothing unusual, A few signals, Worth a closer look */
   --b0: #e6dcc6;
@@ -76,6 +79,8 @@
   --on-accent: #0b1424;
   --sun: #ffc93c;
   --sun-ink: #2a1f00;
+  --veil: #03060c;
+  --veil-opacity: 0.8;
 
   --b0: #3d4a60;
   --b1: #f0b23a;

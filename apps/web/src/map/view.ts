@@ -1,3 +1,4 @@
+import type { MapRef } from 'react-map-gl/maplibre'
 import type { MapSearch } from '../state/mapSearch'
 
 export interface View {
@@ -11,7 +12,7 @@ export interface View {
 /** The whole Philippines, [west, south, east, north]: the national view fits this. */
 export const PHILIPPINES: [number, number, number, number] = [116.9, 4.6, 126.6, 21.1]
 
-/** How far the camera may go, [west, south, east, north]: the Philippines plus some sea. */
+/** The Philippines plus some sea, [west, south, east, north]: where "my location" counts as here. */
 export const MAX_BOUNDS: [number, number, number, number] = [109, -1, 135, 26]
 
 /** The tilt every view opens with (as in the design explorations), so heights read at once. */
@@ -20,13 +21,106 @@ export const OPENING_TILT = { pitch: 55, bearing: -18 }
 /** The map's id, for reaching it with react-map-gl's useMap() from outside the map. */
 export const MAP_ID = 'projects'
 
-/** Flight to a chosen town (design.md motion: 2600 ms), none when motion is reduced. */
+/** Flight to a chosen city or municipality (design.md motion: 2600 ms), none when motion is reduced. */
 export function flightDuration(): number {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 2600
 }
 
-/** Below this zoom, projects are grouped into hex-bins; at or above it, one column each. */
-export const COLUMNS_FROM_ZOOM = 9
+/*
+ * GhostWatch's zoom scale. 0 is the whole Philippines just fitting the screen, whatever the device;
+ * each step up is twice as close, to MAX_ZOOM (a single street). The levels (levels.ts), the zoom
+ * bar, and shared links all use it, so a zoom means the same share of the country on a phone and
+ * on a wide monitor. MapLibre's own zoom is this plus the screen's countryZoom.
+ */
+export const MAX_ZOOM = 15
+
+/** Space kept around the country at zoom 0, in pixels. */
+const COUNTRY_PADDING = 16
+const TILE_SIZE = 512 // MapLibre's world is 512 pixels across at its zoom 0
+
+const mercatorY = (lat: number) =>
+  (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360
+
+/**
+ * The MapLibre zoom at which the whole country fits a screen this size, seen from above at the
+ * opening angle (as MapLibre's cameraForBounds would fit it).
+ */
+export function countryZoom(width: number, height: number): number {
+  const [west, south, east, north] = PHILIPPINES
+  const across = (east - west) / 360
+  const down = mercatorY(south) - mercatorY(north)
+  const angle = (Math.abs(OPENING_TILT.bearing) * Math.PI) / 180
+  const wide = across * Math.cos(angle) + down * Math.sin(angle)
+  const tall = across * Math.sin(angle) + down * Math.cos(angle)
+  const fit = Math.min(
+    (width - 2 * COUNTRY_PADDING) / (TILE_SIZE * wide),
+    (height - 2 * COUNTRY_PADDING) / (TILE_SIZE * tall),
+  )
+  return Math.log2(fit)
+}
+
+/** The center of the national view: the middle of the country's box, as a fit centers it. */
+export function nationalCenter(): { longitude: number; latitude: number } {
+  const [west, south, east, north] = PHILIPPINES
+  const y = (mercatorY(south) + mercatorY(north)) / 2
+  const latitude = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI
+  return { longitude: (west + east) / 2, latitude }
+}
+
+interface Sized {
+  getContainer(): HTMLElement
+}
+const countryZoomOf = (map: Sized) => {
+  const container = map.getContainer()
+  return countryZoom(container.clientWidth, container.clientHeight)
+}
+
+/** MapLibre's zoom for a GhostWatch zoom on this map. */
+export const mapZoom = (map: Sized, zoom: number) => countryZoomOf(map) + zoom
+
+/** The GhostWatch zoom for MapLibre's zoom on this map. */
+export const appZoom = (map: Sized, zoom: number) => zoom - countryZoomOf(map)
+
+/**
+ * Below this zoom, projects are grouped into hex-bins; at or above it (the barangay level), one
+ * column each. Single columns are 40 m wide: any further out, they'd be thinner than a pixel.
+ */
+export const COLUMNS_FROM_ZOOM = 8
+
+type Padding = number | { top: number; bottom: number; left: number; right: number }
+
+const TILT_ZOOM_GAIN = 0.5
+
+/**
+ * Fly to a city or municipality so it fills the screen. Fitted as if the map were flat, then tilted: a fit at the
+ * tilt itself leaves the place small, with miles of map beyond it.
+ */
+export function flyToArea(
+  map: MapRef,
+  bbox: [number, number, number, number],
+  padding: Padding = 24,
+  maxZoom = 9,
+  /** Called once the flight has landed (not when it starts, nor when an earlier one is cut short). */
+  onArrive?: () => void,
+) {
+  const camera = map.cameraForBounds(bbox, { padding, pitch: 0, bearing: OPENING_TILT.bearing })
+  if (!camera?.center) return
+  const duration = flightDuration()
+  const fit = (camera.zoom ?? Infinity) + TILT_ZOOM_GAIN
+  // Starting this flight stops any earlier one, which reports its end from wherever it was; so
+  // listen only after it has started.
+  map.flyTo({
+    center: camera.center,
+    // Tilted, the place is foreshortened top to bottom, so it fits a little closer than flat.
+    // Then down to a whole step (design.md "Zoom scale"), so all of the place still fits.
+    zoom: mapZoom(map, Math.floor(appZoom(map, Math.min(fit, mapZoom(map, maxZoom))) + 1e-6)),
+    ...OPENING_TILT,
+    duration,
+  })
+  if (!onArrive) return
+  if (duration === 0) onArrive()
+  else map.getMap().once('moveend', onArrive)
+}
 
 /** The view stored in a shared link, or undefined if the link has none (or an incomplete one). */
 export function viewFromSearch(search: MapSearch): View | undefined {
@@ -59,8 +153,10 @@ export function searchFromView(
 
 /** Hex-bin size for a zoom level: about the same size on screen at every zoom. */
 export function hexRadiusMeters(zoom: number): number {
-  if (zoom < 6) return 16000
-  if (zoom < 7) return 8000
-  if (zoom < 8) return 4000
-  return 2000
+  if (zoom < 1) return 16000
+  if (zoom < 2) return 8000
+  if (zoom < 3) return 4000
+  if (zoom < 5) return 2000
+  if (zoom < 6.5) return 1000
+  return 500
 }

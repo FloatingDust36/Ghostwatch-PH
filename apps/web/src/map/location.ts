@@ -21,7 +21,11 @@ export function currentPosition(): Promise<{ lng: number; lat: number }> {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (!insidePhilippinesArea(coords.longitude, coords.latitude)) {
-          reject(new Error('You seem to be outside the Philippines. Search for a town instead.'))
+          reject(
+            new Error(
+              'You seem to be outside the Philippines. Search for a city or municipality instead.',
+            ),
+          )
         } else {
           resolve({ lng: coords.longitude, lat: coords.latitude })
         }

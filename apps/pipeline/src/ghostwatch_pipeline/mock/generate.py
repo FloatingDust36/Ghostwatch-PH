@@ -2,6 +2,9 @@
 
 Distributions come from profile.json (measured on the real snapshot); geography from the real
 barangay boundaries; every name, ID, document link, and risk result is fictional.
+
+Where a project is built comes from its sites, and the office that handles it is kept apart
+(ADR 0015): a contract can have several sites, several parts at one spot, or none at all.
 """
 
 import datetime as dt
@@ -14,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from ghostwatch_pipeline.mock import names
-from ghostwatch_pipeline.mock.geography import Geography
+from ghostwatch_pipeline.mock.geography import REGION_LABELS, Geography
 from ghostwatch_pipeline.publish import format as fmt
 
 PROFILE = Path(__file__).with_name("profile.json")
@@ -72,6 +75,45 @@ WORKS = {
         "REPAIR OF PUBLIC FACILITY",
     ],
 }
+TYPES_OF_WORK = {  # a component's typeOfWork, in DPWH's style
+    "Roads": [
+        "Construction of Concrete Road",
+        "Rehabilitation of Concrete Road",
+        "Construction of Drainage Structure along Road",
+        "Construction of Road Slope Protection Structure",
+        "Asphalt Overlay of Road",
+    ],
+    "Buildings and Facilities": [
+        "Construction of Multi-Purpose Building",
+        "Construction of School Building",
+        "Repair of School Building",
+        "Construction of Covered Court",
+        "Construction of Health Station",
+    ],
+    "Flood Control and Drainage": [
+        "Construction of Flood Mitigation Structure",
+        "Construction of Revetment",
+        "Construction of Drainage Structure",
+        "Construction of Dike",
+        "Desilting of Drainage Canal",
+    ],
+    "Bridges": [
+        "Construction of Concrete Bridge",
+        "Retrofitting of Bridge",
+        "Rehabilitation of Bridge",
+        "Widening of Bridge",
+    ],
+    "Water Provision and Storage": [
+        "Construction of Rain Water Collector",
+        "Construction of Water System",
+        "Installation of Water Supply System",
+    ],
+    "Other": [
+        "Construction of Multi-Purpose Facility",
+        "Repair of Public Facility",
+        "Construction of Concrete Road",
+    ],
+}
 TYPICAL_DAYS = {  # median construction time by category group
     "Roads": 180,
     "Buildings and Facilities": 150,
@@ -88,6 +130,14 @@ FAST_FINISH_RATE = 0.035
 NEAR_DUPLICATE_RATE = 0.025
 NEAR_DUPLICATE_MIN = 0.85  # similarity below this is not a near-duplicate
 DOC_MISMATCH_RATE = 0.015
+# Planted: projects whose sites in one town carry another province's label (the real snapshot's
+# labels and map points name different regions for 0.9% of projects).
+LABEL_MISMATCH_RATE = 0.01
+# A multi-site contract's other sites: same town as the first, else the same province, and
+# rarely another province of the same region.
+SAME_TOWN_RATE = 0.6
+OTHER_PROVINCE_RATE = 0.02
+MAX_EXTRA_COMPONENTS = 8  # the profile's "12" means 12 or more
 # Concentration: one contractor's share of an office's awarded projects.
 CONCENTRATION_SHARE = 0.25
 CONCENTRATION_MIN_PROJECTS = 30
@@ -99,6 +149,7 @@ SIGNAL_WEIGHTS = {
     "near_duplicate": 1.3,
     "concentration": 0.8,
     "doc_mismatch": 1.9,
+    "location_mismatch": 0.7,
 }
 SCORE_INTERCEPT = -2.2
 SCORE_NOISE = 0.4
@@ -115,10 +166,18 @@ def load_profile(path: Path = PROFILE) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+_DRAW_TABLES: dict[int, tuple[dict, list[str], np.ndarray]] = {}
+
+
 def _draw(rng: np.random.Generator, distribution: dict[str, int], size: int) -> list[str]:
-    keys = list(distribution)
-    weights = np.array(list(distribution.values()), dtype=float)
-    return [keys[i] for i in rng.choice(len(keys), size=size, p=weights / weights.sum())]
+    # The same distributions are drawn from once per project; build each table once.
+    table = _DRAW_TABLES.get(id(distribution))
+    if table is None or table[0] is not distribution:
+        weights = np.array(list(distribution.values()), dtype=float)
+        table = (distribution, list(distribution), weights / weights.sum())
+        _DRAW_TABLES[id(distribution)] = table
+    _, keys, p = table
+    return [keys[i] for i in rng.choice(len(keys), size=size, p=p)]
 
 
 def _plain_town(name: str) -> str:
@@ -140,64 +199,106 @@ def _days(rng: np.random.Generator, low: int, high: int) -> dt.timedelta:
 def generate(profile: dict, geo: Geography, count: int | None = None, seed: int = SEED) -> Result:
     rng = np.random.default_rng(seed)
     n = count or profile["projects"]
-    region_names = [r.name for r in geo.regions] + [CENTRAL_OFFICE]
-    missing = set(profile["region"]) - set(region_names)
+    region_names = [r.name for r in geo.regions]  # where projects are built, north to south
+    office_names = list(profile["office_region"])  # who handles them, including Central Office
+    missing = set(office_names) - set(region_names) - {CENTRAL_OFFICE}
     if missing:
         raise ValueError(f"profile regions with no geography: {sorted(missing)}")
 
-    # --- What and where ---------------------------------------------------------------------
-    region = np.array([region_names.index(r) for r in _draw(rng, profile["region"], n)])
+    # --- What, who handles it, and where it is built ----------------------------------------
+    office_region = np.array(
+        [office_names.index(r) for r in _draw(rng, profile["office_region"], n)]
+    )
     category = _draw(rng, profile["category"], n)
     group = [fmt.category_group(c) for c in category]
     status = _draw(rng, profile["status"], n)
     year = np.array([int(y) for y in _draw(rng, profile["infra_year"], n)])
+    in_procurement = np.array([s == PROCUREMENT for s in status])
+
+    # The first site's region, given the office: offices also build in neighboring regions
+    # (BARMM, Negros Island Region), and the head office builds everywhere.
+    site_regions: dict[str, dict[str, int]] = defaultdict(dict)
+    for row in profile["site_region"]:
+        if row["site"] in region_names:
+            site_regions[row["office"]][row["site"]] = row["count"]
+    first_region = np.empty(n, dtype=int)
+    for o, name in enumerate(office_names):
+        members = np.flatnonzero(office_region == o)
+        fallback = {name: 1} if name in region_names else dict.fromkeys(region_names, 1)
+        drawn = _draw(rng, site_regions.get(name) or fallback, len(members))
+        first_region[members] = [region_names.index(r) for r in drawn]
 
     by_region = geo.barangays_in_region()
-    # Central Office projects can be anywhere DPWH works; regions it has no projects in (BARMM)
-    # never appear in the profile, so they get none.
-    anywhere = np.concatenate(
-        [pool for r, pool in sorted(by_region.items()) if region_names[r] in profile["region"]]
-    )
-    barangay = np.empty(n, dtype=int)
+    base = np.empty(n, dtype=int)  # the first site's barangay; for procurement, the planned one
     for r in range(len(region_names)):
-        members = np.flatnonzero(region == r)
-        pool = by_region.get(r, anywhere)
-        barangay[members] = rng.choice(pool, size=len(members))
-    town = np.array([geo.barangays[b].parent for b in barangay])
+        members = np.flatnonzero(first_region == r)
+        if len(members):
+            base[members] = rng.choice(by_region[r], size=len(members))
+    town = np.array([geo.barangays[b].parent for b in base])
 
-    mapped = rng.random(n) < profile["rates"]["coordinates"]
-    lnglat = np.full((n, 2), np.nan)
-    lnglat[mapped] = geo.sample_points(barangay[mapped], rng)
+    by_town: dict[int, list[int]] = defaultdict(list)
+    by_province: dict[int, list[int]] = defaultdict(list)
+    for k, b in enumerate(geo.barangays):
+        by_town[b.parent].append(k)
+        by_province[geo.towns[b.parent].parent].append(k)
+
+    def nearby(b0: int) -> int:
+        """Another site of the same contract: usually the same town or province."""
+        t0 = geo.barangays[b0].parent
+        p0 = geo.towns[t0].parent
+        roll = rng.random()
+        if roll < SAME_TOWN_RATE:
+            pool = by_town[t0]
+        elif roll < 1 - OTHER_PROVINCE_RATE:
+            pool = by_province[p0]
+        else:
+            pool = by_region[geo.provinces[p0].parent]
+        return int(rng.choice(pool))
+
+    components = np.array([int(k) for k in _draw(rng, profile["components_per_project"], n)])
+    many = components == 12
+    components[many] += rng.integers(0, MAX_EXTRA_COMPONENTS + 1, int(many.sum()))
+    components[in_procurement] = 0  # not yet bid: nothing says where it will be built
+    one_spot = rng.random(n) < profile["sites"]["one_spot"]
+    pinned = rng.random(n) < profile["sites"]["pinned"]
+
+    # Another province with a town of the same name, for planted label mix-ups (President Roxas
+    # is a town in both Capiz and Cotabato).
+    provinces_by_town_name: dict[str, set[int]] = defaultdict(set)
+    for t in geo.towns:
+        provinces_by_town_name[_plain_town(t.name)].add(t.parent)
 
     # --- Offices and contractors ------------------------------------------------------------
-    deos_by_region: dict[str, list[tuple[str, int]]] = defaultdict(list)
-    for row in profile["deo"]:
-        deos_by_region[row["region"]].append((row["deo"], row["count"]))
+    offices_by_region: dict[str, list[tuple[str, int]]] = defaultdict(list)
+    for row in profile["offices"]:
+        offices_by_region[row["region"]].append((row["office"], row["count"]))
 
-    deo_cache: dict[tuple[int, int], tuple[list[str], np.ndarray]] = {}
+    office_cache: dict[tuple[int, int], tuple[list[str], np.ndarray]] = {}
 
-    def deo_for(i: int) -> str:
-        key = (int(region[i]), int(town[i]))
-        if key not in deo_cache:
-            options = deos_by_region[region_names[key[0]]]
+    def office_for(i: int) -> str:
+        """A district office near the first site, or any of the office region's (or the head
+        office's units) when none is named for that province or town."""
+        key = (int(office_region[i]), int(town[i]))
+        if key not in office_cache:
+            options = offices_by_region[office_names[key[0]]]
             t = geo.towns[key[1]]
             prefixes = (geo.provinces[t.parent].name.lower(), _plain_town(t.name).lower())
             local = [o for o in options if o[0].lower().startswith(prefixes)] or options
             weights = np.array([c for _, c in local], dtype=float)
-            deo_cache[key] = ([d for d, _ in local], weights / weights.sum())
-        choices, weights = deo_cache[key]
+            office_cache[key] = ([d for d, _ in local], weights / weights.sum())
+        choices, weights = office_cache[key]
         return choices[rng.choice(len(choices), p=weights)]
 
-    deo = [deo_for(i) for i in range(n)]
+    office = [office_for(i) for i in range(n)]
 
     firms = names.contractors(max(n // 60, 50), rng)
-    deo_firms: dict[str, tuple[np.ndarray, np.ndarray]] = {}
-    for office in sorted(set(deo)):
+    office_firms: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    for name in sorted(set(office)):
         size = min(int(rng.integers(20, 61)), len(firms))
         pool = rng.choice(len(firms), size=size, replace=False)
         ranks = np.arange(1, len(pool) + 1)
         weights = 1.0 / ranks ** rng.uniform(0.3, 1.25)  # some offices concentrated, most not
-        deo_firms[office] = (pool, weights / weights.sum())
+        office_firms[name] = (pool, weights / weights.sum())
 
     # --- Money ------------------------------------------------------------------------------
     budget = np.round(np.clip(rng.lognormal(np.log(9.6e6), 1.40, n), 2e5, 2e9), 2)
@@ -225,36 +326,143 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
                 funds_by_year[y][source] = c
 
     records: list[dict] = []
+    site_rows: dict[str, list[int]] = {
+        "project": [],
+        "barangay": [],
+        "municipality": [],
+        "province": [],
+        "region": [],
+    }
+    to_pin: list[tuple[int, int, int, int]] = []  # (site row, project, site, barangay)
+    mismatches: dict[int, dict] = {}  # planted label mix-ups, as location_mismatch signals
     durations = np.full(n, np.nan)  # actual days from start to completion, completed only
     fast = np.zeros(n, dtype=bool)
     winners: list[int | None] = []
     for i in range(n):
         cid = f"MOCK-{i + 1:06d}"
         g = group[i]
-        b, t = geo.barangays[barangay[i]], geo.towns[town[i]]
+        b, t = geo.barangays[base[i]], geo.towns[town[i]]
         province = geo.provinces[t.parent]
-        procurement = status[i] == PROCUREMENT
+        procurement = bool(in_procurement[i])
+
+        # Distinct spots, each with its number of components.
+        if components[i] == 0:
+            spots: list[tuple[int, int]] = []
+        elif components[i] == 1 or one_spot[i]:
+            spots = [(int(base[i]), int(components[i]))]  # one build, possibly several parts
+        else:
+            spots = [(int(base[i]), 1)] + [
+                (nearby(int(base[i])), 1) for _ in range(components[i] - 1)
+            ]
 
         work = str(rng.choice(WORKS[g]))
         if rng.random() < 0.10:
             work += f" PHASE {['II', 'III', 'IV'][int(rng.integers(0, 3))]}"
         place_roll = rng.random()
-        if place_roll < 0.45:
+        if len(spots) > 1:
+            place = f" ({len(spots)} SITES), {province.name.upper()}"
+        elif place_roll < 0.45:
             place = f", BRGY. {b.name.split(' (')[0].upper()}, {_plain_town(t.name)}, "
             place += province.name.upper()
-            named = "barangay"
         elif place_roll < 0.75:
-            place, named = f", {_plain_town(t.name)}, {province.name.upper()}", "town"
+            place = f", {_plain_town(t.name)}, {province.name.upper()}"
         else:
-            place, named = "", None
+            place = ""
         description = (work + place)[:255]
 
-        if mapped[i]:
-            location_method = "coordinates"
+        # Sites. Unpinned components can't be told apart, so those naming the same town (or,
+        # naming none, the same province) are one site.
+        if pinned[i]:
+            level: str | None = "barangay"
         else:
-            location_method = "text" if named else "none"
-        knows_town = mapped[i] or named is not None
-        knows_barangay = mapped[i] or named == "barangay"
+            roll = rng.random()
+            level = "barangay" if roll < 0.45 else "town" if roll < 0.75 else None
+        merged: dict[object, list[int]] = {}  # key -> [barangay, components, spots]
+        for spot_barangay, parts in spots:
+            spot_town = geo.barangays[spot_barangay].parent
+            if pinned[i]:
+                key: object = len(merged)
+            elif level:
+                key = ("town", spot_town)
+            else:
+                key = ("province", geo.towns[spot_town].parent)
+            entry = merged.setdefault(key, [spot_barangay, 0, 0])
+            entry[1] += parts
+            entry[2] += 1
+
+        sites: list[dict] = []
+        site_towns: list[int] = []
+        for site_barangay, parts, spot_count in merged.values():
+            sb = geo.barangays[site_barangay]
+            st = geo.towns[sb.parent]
+            sp = geo.provinces[st.parent]
+            knows_town = bool(pinned[i]) or level is not None
+            knows_barangay = bool(pinned[i]) or (level == "barangay" and spot_count == 1)
+            town_name = st.name.split(" (")[0]
+            if knows_barangay:
+                where = f" at Brgy. {sb.name.split(' (')[0]}, {town_name}, {sp.name}"
+            elif knows_town:
+                where = f", {town_name}, {sp.name}"
+            else:
+                where = ""
+            kinds = TYPES_OF_WORK[g]
+            picks = rng.choice(len(kinds), size=parts, replace=parts > len(kinds))
+            row = len(site_rows["project"])
+            site_rows["project"].append(i)
+            site_rows["barangay"].append(site_barangay if knows_barangay else fmt.NO_BARANGAY)
+            site_rows["municipality"].append(sb.parent if knows_town else fmt.NO_MUNICIPALITY)
+            site_rows["province"].append(st.parent)
+            site_rows["region"].append(sp.parent)
+            if pinned[i]:
+                to_pin.append((row, i, len(sites), site_barangay))
+            site_towns.append(sb.parent)
+            sites.append(
+                {
+                    "region": region_names[sp.parent],
+                    "province": sp.name.upper(),
+                    "latitude": None,
+                    "longitude": None,
+                    "psgc_barangay": sb.psgc if knows_barangay else None,
+                    "psgc_municipality": st.psgc if knows_town else None,
+                    "psgc_province": sp.psgc,
+                    "components": [
+                        {
+                            "description": f"{kinds[k]} - {work.capitalize()}{where}"[:255],
+                            "type_of_work": kinds[k],
+                        }
+                        for k in picks
+                    ],
+                }
+            )
+
+        # A planted mix-up: one town's sites labelled with another province, preferably one that
+        # has a town of the same name. The map point, and the place the sites count in, stay true.
+        if pinned[i] and sites and rng.random() < LABEL_MISMATCH_RATE:
+            target = site_towns[int(rng.integers(len(sites)))]
+            true_province = geo.towns[target].parent
+            twins = provinces_by_town_name[_plain_town(geo.towns[target].name)] - {true_province}
+            candidates = sorted(twins) or [
+                p for p in range(len(geo.provinces)) if p != true_province
+            ]
+            if candidates:
+                wrong = geo.provinces[candidates[int(rng.integers(len(candidates)))]]
+                hit = [j for j, st in enumerate(site_towns) if st == target]
+                for j in hit:
+                    sites[j]["province"] = wrong.name.upper()
+                    sites[j]["region"] = region_names[wrong.parent]
+                mismatches[i] = {
+                    "code": "location_mismatch",
+                    "sites": hit,
+                    "field": "province",
+                    "labelled": wrong.name,
+                    "found": geo.provinces[true_province].name,
+                    "by": "map point",
+                }
+
+        if not sites:
+            location_method = "none"
+        else:
+            location_method = "coordinates" if pinned[i] else "text"
 
         # Dates
         if year[i] >= SNAPSHOT_DATE.year:
@@ -298,7 +506,7 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
         bidders = []
         winner = None
         if not procurement:
-            pool, weights = deo_firms[deo[i]]
+            pool, weights = office_firms[office[i]]
             winner = int(pool[rng.choice(len(pool), p=weights)])
             losers = [int(x) for x in rng.choice(len(firms), size=bidder_count[i], replace=False)]
             entrants = [winner] + [x for x in losers if x != winner][: max(bidder_count[i] - 1, 0)]
@@ -351,14 +559,10 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
                 if winner is None
                 else f"{firms[winner][0]} ({firms[winner][1]})",
                 "contractor_id": None if winner is None else firms[winner][1],
-                "region": region_names[region[i]],
-                "deo": deo[i],
-                "latitude": None if not mapped[i] else float(lnglat[i, 1]),
-                "longitude": None if not mapped[i] else float(lnglat[i, 0]),
-                "psgc_barangay": b.psgc if knows_barangay else None,
-                "psgc_municipality": t.psgc if knows_town else None,
-                "psgc_province": province.psgc if knows_town else None,
+                "office_region": office_names[office_region[i]],
+                "office": office[i],
                 "location_method": location_method,
+                "sites": sites,
                 **documents,
                 "has_images": bool(has_images),
                 "total_images": int(1 + rng.poisson(11)) if has_images else 0,
@@ -371,6 +575,17 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
             }
         )
 
+    # Map points for the pinned sites, each inside its barangay.
+    site_count = len(site_rows["project"])
+    site_lng = np.full(site_count, np.nan)
+    site_lat = np.full(site_count, np.nan)
+    if to_pin:
+        found = geo.sample_points(np.array([b for *_, b in to_pin]), rng)
+        for (row, i, j, _), (lng, lat) in zip(to_pin, found, strict=True):
+            site_lng[row], site_lat[row] = lng, lat
+            records[i]["sites"][j]["longitude"] = float(lng)
+            records[i]["sites"][j]["latitude"] = float(lat)
+
     # --- Signals ----------------------------------------------------------------------------
     signals: list[list[dict]] = [[] for _ in range(n)]
     scored = np.array([s != PROCUREMENT for s in status])
@@ -382,24 +597,26 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
         if share >= 0.99:
             signals[i].append({"code": "near_ceiling", "award_to_abc": round(float(share), 4)})
 
+    # Peers: same category group and the region where the (first site of the) project is built.
     peer_days: dict[tuple[str, int], list[float]] = defaultdict(list)
     for i in np.flatnonzero(~np.isnan(durations)):
-        peer_days[(group[i], int(region[i]))].append(durations[i])
+        peer_days[(group[i], int(first_region[i]))].append(durations[i])
+    medians = {key: float(np.median(days)) for key, days in peer_days.items()}
     for i in np.flatnonzero(~np.isnan(durations)):
-        median = float(np.median(peer_days[(group[i], int(region[i]))]))
+        median = medians[(group[i], int(first_region[i]))]
         if durations[i] < 0.3 * median:
             signals[i].append(
                 {
                     "code": "fast_finish",
                     "days": int(durations[i]),
                     "peer_median_days": round(median),
-                    "peers": f"{group[i]}, {region_names[region[i]]}",
+                    "peers": f"{group[i]}, {region_names[first_region[i]]}",
                 }
             )
 
     seen: dict[tuple[str, str], list[int]] = defaultdict(list)
     for i in np.flatnonzero(scored):
-        key = (deo[i], group[i])
+        key = (office[i], group[i])
         if seen[key] and rng.random() < NEAR_DUPLICATE_RATE:
             j = seen[key][int(rng.integers(0, len(seen[key])))]
             base = records[j]["description"]
@@ -423,8 +640,8 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
     wins: dict[str, dict[int, list[int]]] = defaultdict(lambda: defaultdict(list))
     for i, w in enumerate(winners):
         if w is not None:
-            wins[deo[i]][w].append(i)
-    for office, by_firm in wins.items():
+            wins[office[i]][w].append(i)
+    for area, by_firm in wins.items():
         total = sum(len(v) for v in by_firm.values())
         if total < CONCENTRATION_MIN_PROJECTS:
             continue
@@ -438,7 +655,7 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
                     {
                         "code": "concentration",
                         "share": round(share, 2),
-                        "area": office,
+                        "area": area,
                         "period": f"{years[0]}–{years[-1]}",
                     }
                 )
@@ -455,6 +672,10 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
                     "document": "notice_of_award",
                 }
             )
+
+    for i, mismatch in mismatches.items():
+        if scored[i]:
+            signals[i].append(mismatch)
 
     # --- Scores -----------------------------------------------------------------------------
     score = np.full(n, np.nan)
@@ -476,28 +697,34 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
             "signals": signals[i],
         }
 
-    # --- Points and places ------------------------------------------------------------------
-    knows_town = np.array([r["psgc_municipality"] is not None for r in records])
-    points = {
-        "lng": lnglat[:, 0].astype(np.float32),
-        "lat": lnglat[:, 1].astype(np.float32),
+    # --- Tables and places ------------------------------------------------------------------
+    projects = {
         "award": np.array(
             [np.nan if r["award_amount"] is None else r["award_amount"] for r in records],
             dtype=np.float32,
         ),
         "signals": bits,
-        "municipality": np.where(knows_town, town, fmt.NO_MUNICIPALITY).astype(np.uint16),
         "score": np.array([fmt.encode_score(None if np.isnan(s) else s) for s in score], np.uint8),
         "band": band,
         "category_group": np.array([fmt.CATEGORY_GROUPS.index(g) for g in group], np.uint8),
-        "region": region.astype(np.uint8),
+    }
+    site_table = {
+        "lng": site_lng.astype(np.float32),
+        "lat": site_lat.astype(np.float32),
+        "project": np.array(site_rows["project"], dtype=np.uint32),
+        "barangay": np.array(site_rows["barangay"], dtype=np.uint16),
+        "municipality": np.array(site_rows["municipality"], dtype=np.uint16),
+        "province": np.array(site_rows["province"], dtype=np.uint8),
+        "region": np.array(site_rows["region"], dtype=np.uint8),
     }
 
     def extent(area) -> dict:
         return {"center": list(area.center), "bbox": list(area.bbox)}
 
     places = {
-        "regions": [{"name": r.name, **extent(r)} for r in geo.regions],
+        "regions": [
+            {"name": r.name, "label": REGION_LABELS[r.name], **extent(r)} for r in geo.regions
+        ],
         "provinces": [
             {"name": p.name, "region": p.parent, "psgc": p.psgc, **extent(p)} for p in geo.provinces
         ],
@@ -530,23 +757,61 @@ def generate(profile: dict, geo: Geography, count: int | None = None, seed: int 
                 "retrieved_at": profile["source"]["retrieved_at"],
             },
             {
-                "name": "Philippine Barangay Boundaries (PSGC © PSA; boundaries © NAMRIA)",
-                "url": "https://github.com/bendlikeabamboo/barangay-boundaries-repository",
-                "license": "MIT",
-                "retrieved_at": "2026-10-16",
+                "name": "Philippines Subnational Administrative Boundaries "
+                "(NAMRIA and PSA, published by OCHA)",
+                "url": "https://data.humdata.org/dataset/cod-ab-phl",
+                "license": "CC BY-IGO 3.0",
+                "retrieved_at": "2026-10-17",
+            },
+            {
+                "name": "Philippine Standard Geographic Code, 3rd quarter 2026 (PSA)",
+                "url": "https://psa.gov.ph/classification/psgc",
+                "license": "Acknowledgement of the PSA as the source",
+                "retrieved_at": "2026-10-17",
             },
         ],
         regions=region_names,
-        points=points,
+        projects=projects,
+        sites=site_table,
         records=records,
         places=places,
         barangays=barangays,
         barangay_outlines=[fmt.outline(shape) for shape in geo.shapes],
+        municipality_outlines=_municipality_outlines(geo),
+        region_outlines=[None if s is None else fmt.outline(s) for s in geo.area_shapes("region")],
+        province_outlines=[
+            None if s is None else fmt.outline(s) for s in geo.area_shapes("province")
+        ],
+        borders=geo.borders(),
     )
-    return Result(snapshot, _stats(records, points))
+    return Result(snapshot, _stats(records, projects, site_table))
 
 
-def _stats(records: list[dict], points: dict[str, np.ndarray]) -> dict:
+def _municipality_outlines(geo: Geography) -> list[dict | None] | None:
+    """Each town's full-detail outline, with its barangays at full detail when they're known."""
+    if geo.town_shapes is None:
+        return None
+    members: dict[int, list[int]] = {}
+    for b, barangay in enumerate(geo.barangays):
+        members.setdefault(barangay.parent, []).append(b)
+    detail = geo.barangay_detail
+    outlines = []
+    for t, shape in enumerate(geo.town_shapes):
+        if shape is None:
+            outlines.append(None)
+            continue
+        entry = fmt.outline(shape)
+        if detail is not None:
+            entry["barangays"] = [
+                {"barangay": b, **fmt.outline(detail[b])}
+                for b in members.get(t, [])
+                if detail[b] is not None and not detail[b].is_empty
+            ]
+        outlines.append(entry)
+    return outlines
+
+
+def _stats(records: list[dict], points: dict[str, np.ndarray], sites: dict) -> dict:
     n = len(records)
 
     def share(test) -> float:
@@ -555,7 +820,10 @@ def _stats(records: list[dict], points: dict[str, np.ndarray]) -> dict:
     scored = points["band"] != fmt.NOT_SCORED
     return {
         "projects": n,
-        "mapped": share(lambda r: r["latitude"] is not None),
+        "sites": len(sites["project"]),
+        "mapped": share(lambda r: r["location_method"] == "coordinates"),
+        "several_sites": share(lambda r: len(r["sites"]) > 1),
+        "no_sites": share(lambda r: not r["sites"]),
         "award_missing": share(lambda r: r["award_amount"] is None),
         "award_date_missing": share(lambda r: r["date_of_award"] is None),
         "contractor_missing": share(lambda r: r["contractor_raw"] is None),

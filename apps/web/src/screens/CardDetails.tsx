@@ -94,6 +94,55 @@ function Signals({
   )
 }
 
+/** "Pampanga 1st DEO, Region III" or "Flood Control Management Cluster, DPWH Central Office". */
+function handledBy(project: Project): string {
+  if (!project.office && !project.office_region) return NOT_RECORDED
+  const region =
+    project.office_region === 'Central Office' ? 'DPWH Central Office' : project.office_region
+  return [project.office, region].filter(Boolean).join(', ')
+}
+
+/** One of the project's sites, as the card lists it. */
+export interface SiteItem {
+  /** The site's row in the sites table. */
+  row: number
+  place: string
+  /** What is built there: its components' types of work. */
+  work: string
+  onMap: boolean
+}
+
+function Sites({
+  sites,
+  current,
+  onShowSite,
+}: {
+  sites: SiteItem[]
+  current: number | null
+  onShowSite: (row: number) => void
+}) {
+  return (
+    <ul className={styles.sites}>
+      {sites.map((site) => (
+        <li key={site.row} data-current={site.row === current}>
+          {site.onMap ? (
+            <button type="button" onClick={() => onShowSite(site.row)}>
+              <strong>{site.place}</strong>
+              <span>{site.work}</span>
+            </button>
+          ) : (
+            <span>
+              <strong>{site.place}</strong>
+              <span>{site.work}</span>
+              <small>Not pinned on the map</small>
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function FullRecord({ project }: { project: Project }) {
   const ratio =
     project.award_amount != null && project.abc ? project.award_amount / project.abc : null
@@ -103,8 +152,7 @@ function FullRecord({ project }: { project: Project }) {
     ['Contract amount vs ceiling', ratio === null ? NOT_RECORDED : `${(ratio * 100).toFixed(1)}%`],
     ['Budget', pesoExact(project.budget)],
     ['Progress', project.progress == null ? NOT_RECORDED : `${Math.round(project.progress)}%`],
-    ['District office', project.deo || NOT_RECORDED],
-    ['Region', project.region || NOT_RECORDED],
+    ['Handled by', handledBy(project)],
     ['Program', project.program_name ?? NOT_RECORDED],
     ['Source of funds', project.source_of_funds ?? NOT_RECORDED],
     ['Year', String(project.infra_year)],
@@ -208,10 +256,17 @@ export function CardDetails({
   project,
   mock,
   onOpenRelated,
+  sites = [],
+  currentSite = null,
+  onShowSite = () => {},
 }: {
   project: Project
   mock: boolean
   onOpenRelated: (contractId: string) => void
+  /** The project's sites; listed when there is more than one. */
+  sites?: SiteItem[]
+  currentSite?: number | null
+  onShowSite?: (row: number) => void
 }) {
   const signals = project.risk?.signals ?? []
   const documents = DOCUMENTS.filter((doc) => project[`${doc}_url`]).length
@@ -226,6 +281,11 @@ export function CardDetails({
       ) : (
         <Disclosure label="What we noticed" count={signals.length} primary>
           <Signals project={project} onOpenRelated={onOpenRelated} />
+        </Disclosure>
+      )}
+      {sites.length > 1 && (
+        <Disclosure label="Sites" count={sites.length}>
+          <Sites sites={sites} current={currentSite} onShowSite={onShowSite} />
         </Disclosure>
       )}
       <Disclosure label="Full record">

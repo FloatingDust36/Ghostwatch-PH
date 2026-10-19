@@ -7,6 +7,8 @@ dependencies = [
     "duckdb>=1.5.6",
     "ghostwatch-core",
     "numpy>=2.5.4",
+    "openpyxl>=3.1.5",
+    "pyogrio>=0.13.0",
     "shapely>=2.2.0",
 ]
 

@@ -34,6 +34,7 @@
 .screen :global(.maplibregl-ctrl-top-right) {
   top: 76px;
   right: calc(var(--gutter) - 10px);
+  z-index: 4; /* above the "not pinned" badges, which sit above the columns */
 }
 
 .screen :global(.maplibregl-ctrl-group) {

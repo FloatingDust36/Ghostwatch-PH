@@ -1,6 +1,70 @@
 import type { Barangay, Places } from '../data'
-import { provinceName, townName } from '../map/places'
-import { normalize } from '../map/towns'
+import { municipalityName, provinceName } from '../map/places'
+import { normalize } from '../map/municipalities'
+
+export interface AreaMatch {
+  index: number // into places.regions or places.provinces
+  name: string // "Central Luzon (Region III)", "Bulacan"
+  where: string // "Philippines", "Central Luzon (Region III)"
+}
+
+/** Other names people search a region by. */
+const REGION_ALIASES: Record<string, string[]> = {
+  'National Capital Region': ['Metro Manila'],
+}
+
+/** How well a name matches: 0 exact, 1 starts with it, 2 a word starts with it; or null. */
+function nameScore(name: string, q: string): number | null {
+  const n = normalize(name)
+  if (n === q) return 0
+  if (n.startsWith(q)) return 1
+  if (n.split(' ').some((word) => word.startsWith(q))) return 2
+  return null
+}
+
+/** Regions whose label, DPWH name, or other names match what was typed. */
+export function searchRegions(places: Places, query: string, limit = 2): AreaMatch[] {
+  const q = normalize(query)
+  if (q.length < 2) return []
+  return places.regions
+    .flatMap((region, index) => {
+      const names = [region.label, region.name, ...(REGION_ALIASES[region.name] ?? [])]
+      const scores = names.map((n) => nameScore(n, q)).filter((s) => s !== null)
+      return scores.length ? [{ index, score: Math.min(...scores) }] : []
+    })
+    .sort((a, b) => a.score - b.score || a.index - b.index)
+    .slice(0, limit)
+    .map(({ index }) => ({ index, name: places.regions[index].label, where: 'Philippines' }))
+}
+
+/**
+ * Provinces whose name matches what was typed. Only real provinces: not Metro Manila's four
+ * districts (Metro Manila is found as its region) nor the places' stand-ins with no PSA code.
+ */
+export function searchProvinces(places: Places, query: string, limit = 2): AreaMatch[] {
+  const q = normalize(query)
+  if (q.length < 2) return []
+  return places.provinces
+    .flatMap((province, index) => {
+      if (!province.psgc || province.name.startsWith('Metropolitan Manila')) return []
+      const score = nameScore(province.name, q)
+      return score === null ? [] : [{ index, score }]
+    })
+    .sort(
+      (a, b) =>
+        a.score - b.score ||
+        places.provinces[a.index].name.localeCompare(places.provinces[b.index].name),
+    )
+    .slice(0, limit)
+    .map(({ index }) => {
+      const province = places.provinces[index]
+      return {
+        index,
+        name: provinceName(province.name),
+        where: places.regions[province.region]?.label ?? '',
+      }
+    })
+}
 
 export interface BarangayMatch {
   index: number // into barangays
@@ -35,7 +99,7 @@ export function searchBarangays(
       return {
         index,
         name: `Brgy. ${b.name}`,
-        where: `${townName(town.name)}, ${provinceName(province?.name ?? '')}`,
+        where: `${municipalityName(town.name)}, ${provinceName(province?.name ?? '')}`,
       }
     })
 }

@@ -1,7 +1,8 @@
-"""Philippine administrative geography from the PSGC barangay boundaries (BetterGov dataset 23).
+"""Philippine administrative geography from the official places (ADR 0016): NAMRIA's barangay
+shapes with PSA's codes and names, as built by ghostwatch_pipeline.places.
 
-Towns, provinces, and regions are built from the barangays themselves, so every level shares the
-same codes and nests exactly. Region names are converted to the ones DPWH uses.
+Towns, provinces, and regions are built from the barangays themselves, so every level nests
+exactly. Region names are converted to the ones DPWH uses.
 """
 
 import json
@@ -9,28 +10,47 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+import pyogrio
 import shapely
 
-COUNTRY_SIMPLIFY = 0.002  # degrees (~200 m): plenty for telling land from sea under the pin
-
-# Created in 2024, after the 2023 boundaries; DPWH already reports these provinces under it.
-NEGROS_ISLAND_REGION = {"Negros Occidental", "Negros Oriental", "Siquijor"}
-DPWH_REGION_NAMES = {
+BARMM = "Bangsamoro Autonomous Region in Muslim Mindanao"
+DPWH_REGION_NAMES = {  # PSA's region names that DPWH writes differently
     "National Capital Region (NCR)": "National Capital Region",
     "Cordillera Administrative Region (CAR)": "Cordillera Administrative Region",
-    "Mimaropa Region": "Region IV-B",
-    # DPWH has no projects here (BARMM builds its own), but places in it still need names.
-    "Bangsamoro Autonomous Region In Muslim Mindanao (BARMM)": "BARMM",
+    "MIMAROPA Region": "Region IV-B",
+    "Bangsamoro Autonomous Region In Muslim Mindanao (BARMM)": BARMM,
 }
+# DPWH's region names, north to south, with the names people read.
+REGION_LABELS = {
+    "National Capital Region": "National Capital Region (NCR)",
+    "Cordillera Administrative Region": "Cordillera Administrative Region (CAR)",
+    "Region I": "Ilocos Region (Region I)",
+    "Region II": "Cagayan Valley (Region II)",
+    "Region III": "Central Luzon (Region III)",
+    "Region IV-A": "CALABARZON (Region IV-A)",
+    "Region IV-B": "MIMAROPA Region",  # renamed in 2016 (RA 10879); DPWH still writes IV-B
+    "Region V": "Bicol Region (Region V)",
+    "Region VI": "Western Visayas (Region VI)",
+    "Negros Island Region": "Negros Island Region (NIR)",
+    "Region VII": "Central Visayas (Region VII)",
+    "Region VIII": "Eastern Visayas (Region VIII)",
+    "Region IX": "Zamboanga Peninsula (Region IX)",
+    "Region X": "Northern Mindanao (Region X)",
+    "Region XI": "Davao Region (Region XI)",
+    "Region XII": "SOCCSKSARGEN (Region XII)",
+    "Region XIII": "Caraga (Region XIII)",
+    BARMM: "Bangsamoro (BARMM)",
+}
+REGION_ORDER = list(REGION_LABELS)
+# The levels whose borders the map draws, largest first (apps/web/src/map/levels.ts).
+LEVELS = ("region", "province", "municipality", "barangay")
 
 
-def dpwh_region(boundary_region: str, province: str) -> str:
-    """The name DPWH uses for a boundary region."""
-    if province in NEGROS_ISLAND_REGION:
-        return "Negros Island Region"
-    if boundary_region in DPWH_REGION_NAMES:
-        return DPWH_REGION_NAMES[boundary_region]
-    return boundary_region.split(" (")[0]  # "Region I (Ilocos Region)" -> "Region I"
+def dpwh_region(psa_region: str) -> str:
+    """The name DPWH uses for a PSA region."""
+    if psa_region in DPWH_REGION_NAMES:
+        return DPWH_REGION_NAMES[psa_region]
+    return psa_region.split(" (")[0]  # "Region I (Ilocos Region)" -> "Region I"
 
 
 @dataclass
@@ -49,9 +69,91 @@ class Geography:
     towns: list[Area]
     barangays: list[Area]
     shapes: list = field(repr=False)  # barangay polygons, same order as barangays
-    # The land of the whole country. The published barangay borders are simplified so much that
-    # small city barangays leave gaps between them; this tells a gap (land) from the sea.
+    # The land of the whole country, to tell land from sea (a spot between barangay borders).
     country: object | None = field(default=None, repr=False)
+    # Each town's outline at full detail, same order as towns (None where there is none).
+    town_shapes: list | None = field(default=None, repr=False)
+    # Each barangay's shape at full detail, same order as barangays (None where there is none).
+    barangay_detail: list | None = field(default=None, repr=False)
+
+    def unit_of(self, level: str) -> np.ndarray:
+        """For each barangay, the index of the region, province, town, or barangay it is in."""
+        town = np.array([b.parent for b in self.barangays], dtype=np.int64)
+        if level == "barangay":
+            return np.arange(len(self.barangays))
+        if level == "municipality":
+            return town
+        province = np.array([t.parent for t in self.towns], dtype=np.int64)[town]
+        if level == "province":
+            return province
+        return np.array([p.parent for p in self.provinces], dtype=np.int64)[province]
+
+    def borders(self) -> dict[str, list[list[list[float]]]]:
+        """Every unit's outline at each level (LEVELS), as lists of [lng, lat] points.
+
+        Taken from the barangays' shared borders, which were simplified together, so a border two
+        barangays share is the same segments in both. A segment found in exactly two barangays is
+        a border between them; it is a town border too if the two are in different towns, and so
+        on up. A segment in one barangay only is its edge with the sea (or with land no barangay
+        covers): it belongs to every level, so each unit is a closed shape even where its edge is
+        all coastline, as islands are. Every level's lines lie exactly on the finer ones'.
+        """
+        shapes = np.array(self.shapes, dtype=object)
+        parts, owner = shapely.get_parts(shapes, return_index=True)
+        polygon = shapely.get_type_id(parts) == 3
+        rings, ring_part = shapely.get_rings(parts[polygon], return_index=True)
+        ring_owner = owner[polygon][ring_part]
+        coords, ring = shapely.get_coordinates(rings, return_index=True)
+        same_ring = ring[1:] == ring[:-1]
+        a, b = coords[:-1][same_ring], coords[1:][same_ring]
+        seg_owner = ring_owner[ring[:-1][same_ring]]
+        # The same segment, whichever way each ring runs along it.
+        flip = (a[:, 0] > b[:, 0]) | ((a[:, 0] == b[:, 0]) & (a[:, 1] > b[:, 1]))
+        low, high = np.where(flip[:, None], b, a), np.where(flip[:, None], a, b)
+        keys = np.round(np.hstack([low, high]), 7)
+        _, first, inverse, counts = np.unique(
+            keys, axis=0, return_index=True, return_inverse=True, return_counts=True
+        )
+        inverse = inverse.ravel()
+        order = np.argsort(inverse, kind="stable")
+        starts = np.concatenate([[0], np.cumsum(counts)[:-1]])
+        pair = counts == 2
+        side_a = seg_owner[order[starts[pair]]]
+        side_b = seg_owner[order[starts[pair] + 1]]
+        shared = keys[first[pair]].reshape(-1, 2, 2)
+        edge = keys[first[counts == 1]].reshape(-1, 2, 2)  # the coast, in every level
+        segments = np.concatenate([shared, edge])
+
+        lines = {}
+        for level in LEVELS:
+            unit = self.unit_of(level)
+            between = np.concatenate([unit[side_a] != unit[side_b], np.ones(len(edge), bool)])
+            if not between.any():
+                lines[level] = []
+                continue
+            merged = shapely.line_merge(
+                shapely.multilinestrings(shapely.linestrings(segments[between]))
+            )
+            lines[level] = [
+                [[round(x, 5), round(y, 5)] for x, y in line.coords]
+                for line in shapely.get_parts(merged)
+                if not line.is_empty
+            ]
+        return lines
+
+    def area_shapes(self, level: str) -> list:
+        """Each region's or province's shape: its barangays (as simplified together) joined."""
+        unit = self.unit_of(level)
+        count = len(self.regions if level == "region" else self.provinces)
+        shapes = np.array(self.shapes, dtype=object)
+        joined = []
+        for k in range(count):
+            members = shapes[unit == k]
+            try:
+                joined.append(shapely.coverage_union_all(members) if len(members) else None)
+            except shapely.errors.GEOSException:  # a coverage with overlaps: join the slow way
+                joined.append(shapely.union_all(members))
+        return joined
 
     def barangays_in_region(self) -> dict[int, np.ndarray]:
         town_region = [self.provinces[t.parent].parent for t in self.towns]
@@ -111,37 +213,32 @@ def load(folder: Path) -> Geography:
             index[(level, key)] = len(target) - 1
         return index[(level, key)]
 
-    for feature in sorted(features, key=lambda f: f["properties"]["ADM4_PCODE"]):
+    def order(f: dict) -> tuple:
+        p = f["properties"]
+        return (p["town_psgc"], p["psgc"] or "~", p["name"])
+
+    for feature in sorted(features, key=order):
         p = feature["properties"]
-        region_name = dpwh_region(p["ADM1_EN"], p["ADM2_EN"])
         if feature["geometry"] is None:
             continue
         shape = shapely.geometry.shape(feature["geometry"])
         if shape.is_empty:
             continue
-        # 10-digit PSGC: 2 region, 3 province, 2 town, 3 barangay digits.
-        psgc = str(p.get("psgc_code") or "")
-        if len(psgc) != 10:
-            psgc = ""
-        region = add(regions, "region", region_name, Area(region_name, "", -1))
+        region_name = dpwh_region(p["region"])
+        region = add(regions, "region", p["region_psgc"], Area(region_name, p["region_psgc"], -1))
         province = add(
             provinces,
             "province",
-            p["ADM2_PCODE"],
-            Area(p["ADM2_EN"], psgc[:5] + "00000" if psgc else "", region),
+            p["province_key"],
+            Area(p["province"], p["province_psgc"], region),
         )
-        town = add(
-            towns,
-            "town",
-            p["ADM3_PCODE"],
-            Area(p["ADM3_EN"], psgc[:7] + "000" if psgc else "", province),
-        )
+        town = add(towns, "town", p["town_psgc"], Area(p["town"], p["town_psgc"], province))
         shapely.prepare(shape)
         point = shape.representative_point()
         barangays.append(
             Area(
-                p["ADM4_EN"],
-                psgc,
+                p["name"],
+                p["psgc"],
                 town,
                 (round(point.x, 5), round(point.y, 5)),
                 tuple(round(v, 6) for v in shape.bounds),
@@ -149,17 +246,58 @@ def load(folder: Path) -> Geography:
         )
         shapes.append(shape)
 
+    # Regions north to south, the order people expect in lists.
+    unknown = {r.name for r in regions} - set(REGION_ORDER)
+    if unknown:
+        raise ValueError(f"regions with no label: {sorted(unknown)}")
+    order = sorted(range(len(regions)), key=lambda r: REGION_ORDER.index(regions[r].name))
+    new_index = {old: new for new, old in enumerate(order)}
+    regions = [regions[r] for r in order]
+    for province in provinces:
+        province.parent = new_index[province.parent]
+
     _merge_extent(towns, barangays)
     _merge_extent(provinces, towns)
     _merge_extent(regions, provinces)
-    return Geography(regions, provinces, towns, barangays, shapes, country=_country(folder))
+    return Geography(
+        regions,
+        provinces,
+        towns,
+        barangays,
+        shapes,
+        country=_country(folder),
+        town_shapes=_town_shapes(folder, towns),
+        barangay_detail=_barangay_detail(folder, towns, barangays),
+    )
+
+
+def _barangay_detail(folder: Path, towns: list[Area], barangays: list[Area]) -> list | None:
+    """Full-detail barangay shapes (built with the places), in barangays order."""
+    path = folder / "barangays-detail.fgb"
+    if not path.exists():
+        return None
+    meta, _, wkb, fields = pyogrio.raw.read(path, columns=["name", "psgc", "town_psgc"])
+    columns = dict(zip(meta["fields"], fields, strict=True))
+    keys = zip(columns["town_psgc"], columns["psgc"], columns["name"], strict=True)
+    by_key = dict(zip(keys, shapely.from_wkb(wkb), strict=True))
+    return [by_key.get((towns[b.parent].psgc, b.psgc, b.name)) for b in barangays]
+
+
+def _town_shapes(folder: Path, towns: list[Area]) -> list | None:
+    """Full-detail town outlines (built with the places), in towns order."""
+    path = folder / "towns.geojson"
+    if not path.exists():
+        return None
+    by_psgc = {
+        f["properties"]["town_psgc"]: shapely.geometry.shape(f["geometry"])
+        for f in json.loads(path.read_text(encoding="utf-8"))["features"]
+    }
+    return [by_psgc.get(town.psgc) for town in towns]
 
 
 def _country(folder: Path):
-    """The country's land: the 17 regions joined (regions are large, so no gaps inside)."""
-    path = folder / "regions.geojson"
+    """The country's land (built with the places), to tell land from sea."""
+    path = folder / "country.geojson"
     if not path.exists():
         return None  # optional: without it, the app can't tell a gap from the sea
-    features = json.loads(path.read_text(encoding="utf-8"))["features"]
-    land = shapely.union_all([shapely.geometry.shape(f["geometry"]).buffer(0) for f in features])
-    return land.simplify(COUNTRY_SIMPLIFY)
+    return shapely.geometry.shape(json.loads(path.read_text(encoding="utf-8"))["geometry"])

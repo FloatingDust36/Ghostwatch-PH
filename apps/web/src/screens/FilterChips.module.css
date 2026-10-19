@@ -1,0 +1,66 @@
+/* Under the top bar, right-aligned, left of the map controls. */
+.chips {
+  position: absolute;
+  top: 78px;
+  right: 76px;
+  left: calc(var(--gutter) + 380px + var(--space-4)); /* clear of an open card */
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.chips > li {
+  flex: none;
+  pointer-events: auto;
+}
+
+.chip,
+.clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  white-space: nowrap;
+  box-shadow: 0 2px 0 var(--accent-edge);
+}
+
+.chip {
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.chip svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.clear {
+  padding: 6px var(--space-3);
+  border: var(--border) solid var(--edge);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 0 var(--edge);
+}
+
+@media (max-width: 720px) {
+  .chips {
+    left: 8px;
+    right: 64px;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+}

@@ -2,7 +2,7 @@
  * Searches project descriptions off the main thread, so typing never stutters. Loads
  * descriptions.txt once (one line per project, in project-index order).
  */
-import { normalize } from '../map/towns'
+import { normalize } from '../map/municipalities'
 import { searchDescriptions } from './search'
 
 export type Request =

@@ -1,4 +1,5 @@
-import type { Barangay, BarangayOutline, Places } from '../data'
+import type { Barangay, Outline, Places } from '../data'
+import { levelAt } from './levels'
 
 /** What the center pin says: e.g. "Brgy. Cofradia" / "Malolos City, Bulacan". */
 export interface PlaceName {
@@ -13,9 +14,9 @@ const CELL = 0.05 // degrees, about 5.5 km: each grid cell lists the borders tha
 /** Which barangay border contains a point, checking only the few borders near it. */
 export class BarangayIndex {
   private readonly cells = new Map<string, number[]>()
-  private readonly outlines: readonly BarangayOutline[]
+  private readonly outlines: readonly Outline[]
 
-  constructor(outlines: readonly BarangayOutline[]) {
+  constructor(outlines: readonly Outline[]) {
     this.outlines = outlines
     outlines.forEach((outline, i) => {
       const [west, south, east, north] = outline.bbox
@@ -52,7 +53,7 @@ export function insideRing(lng: number, lat: number, ring: readonly [number, num
   return inside
 }
 
-export function insideOutline(lng: number, lat: number, outline: BarangayOutline): boolean {
+export function insideOutline(lng: number, lat: number, outline: Outline): boolean {
   return outline.polygons.some(
     ([outer, ...holes]) =>
       insideRing(lng, lat, outer) && !holes.some((hole) => insideRing(lng, lat, hole)),
@@ -72,8 +73,8 @@ export function nearestBarangay(barangays: readonly Barangay[], lng: number, lat
   return best
 }
 
-/** "City of Malolos (Capital)" -> "Malolos City"; "Quezon City" stays as it is. */
-export function townName(name: string): string {
+/** A city's or municipality's name as people say it: "City of Malolos" -> "Malolos City". */
+export function municipalityName(name: string): string {
   const plain = name.replace(/\s*\(.*\)\s*$/, '')
   return plain.startsWith('City of ') ? `${plain.slice('City of '.length)} City` : plain
 }
@@ -83,6 +84,22 @@ export function provinceName(name: string): string {
   return name.startsWith('Metropolitan Manila') ? 'Metro Manila' : name
 }
 
+/**
+ * A city outside any province (all of NCR, and highly urbanized and independent component
+ * cities): the places list it in its geographic province, but PSA codes it on its own.
+ */
+export function isIndependentCity(places: Places, municipality: number): boolean {
+  const town = places.municipalities[municipality]
+  const province = places.provinces[town.province]
+  return !province.psgc || town.psgc.slice(0, 5) !== province.psgc.slice(0, 5)
+}
+
+/** A region's readable name ("Central Luzon (Region III)"), falling back to DPWH's. */
+export function regionName(places: Places, region: number): string {
+  const r = places.regions[region]
+  return r ? (r.label ?? r.name) : 'Philippines'
+}
+
 export interface PlaceLookup {
   places: Places
   barangays: readonly Barangay[]
@@ -90,7 +107,27 @@ export interface PlaceLookup {
   index: BarangayIndex | null
 }
 
-/** The name for a spot, at the level of detail that suits the zoom. */
+/**
+ * The barangay at a spot: the one whose border contains it, or the nearest on land (a gap
+ * between simplified borders). Undefined at sea.
+ */
+export function barangayAt(
+  { places, barangays, index }: PlaceLookup,
+  lng: number,
+  lat: number,
+): number | undefined {
+  const inside = index ? index.find(lng, lat) : undefined
+  if (inside !== undefined) return inside
+  const onLand =
+    index === null || (places.country ? insideOutline(lng, lat, places.country) : false)
+  return onLand ? nearestBarangay(barangays, lng, lat) : undefined
+}
+
+/**
+ * The name for a spot, at the level the zoom is on (levels.ts): the barangay, the city or
+ * municipality, the province (or the city itself, if it's in no province), the region, or the
+ * country.
+ */
 export function describePlace(
   { places, barangays, index }: PlaceLookup,
   lng: number,
@@ -98,8 +135,7 @@ export function describePlace(
   zoom: number,
 ): PlaceName {
   const inside = index ? index.find(lng, lat) : undefined
-  // The published borders are simplified enough to leave gaps between small city barangays;
-  // a spot in a gap is still on land, so it gets the nearest barangay's name.
+  // A spot that falls in no barangay border but is on land gets the nearest barangay's name.
   const onLand =
     inside !== undefined ||
     index === null ||
@@ -109,18 +145,32 @@ export function describePlace(
 
   const town = places.municipalities[b.municipality]
   const province = places.provinces[town.province]
-  const region = places.regions[province.region]?.name ?? 'Philippines'
-  const townLine = `${townName(town.name)}, ${provinceName(province.name)}`
+  const region = regionName(places, province.region)
+  const independent = isIndependentCity(places, b.municipality)
+  const municipalityLine = `${municipalityName(town.name)}, ${provinceName(province.name)}`
+  const level = levelAt(zoom)
 
   if (!onLand) {
-    return zoom < 8
+    return level === 'country' || level === 'region'
       ? { primary: 'Philippine waters', secondary: region, onLand }
-      : { primary: 'Off the coast', secondary: `of ${townLine}`, onLand }
+      : { primary: 'Off the coast', secondary: `of ${municipalityLine}`, onLand }
   }
-  if (zoom >= 11) return { primary: `Brgy. ${b.name}`, secondary: townLine, onLand }
-  if (zoom >= 8) {
-    return { primary: townName(town.name), secondary: provinceName(province.name), onLand }
+  switch (level) {
+    case 'barangay':
+      return { primary: `Brgy. ${b.name}`, secondary: municipalityLine, onLand }
+    case 'municipality':
+      return {
+        primary: municipalityName(town.name),
+        secondary: provinceName(province.name),
+        onLand,
+      }
+    case 'province':
+      return independent
+        ? { primary: municipalityName(town.name), secondary: region, onLand }
+        : { primary: provinceName(province.name), secondary: region, onLand }
+    case 'region':
+      return { primary: region, secondary: 'Philippines', onLand }
+    case 'country':
+      return { primary: 'Philippines', secondary: region, onLand }
   }
-  if (zoom >= 6.5) return { primary: provinceName(province.name), secondary: region, onLand }
-  return { primary: region, secondary: 'Philippines', onLand }
 }

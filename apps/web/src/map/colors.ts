@@ -4,6 +4,12 @@ export interface MapColors {
   bands: [RGBA, RGBA, RGBA]
   unscored: RGBA
   highlight: RGBA
+  /** The place in focus: its border, and the veil over everything outside it (a CSS color). */
+  focusBorder: RGBA
+  focusVeil: string
+  focusVeilOpacity: number
+  /** The lines between places at the level the map is on. */
+  borderLine: RGBA
 }
 
 export function hexToRgba(hex: string, alpha = 255): RGBA {
@@ -27,5 +33,9 @@ export function readMapColors(
     bands: [token('--b0'), token('--b1'), token('--b2')],
     unscored: token('--faint', 150),
     highlight: token('--accent'),
+    focusBorder: token('--accent', 230),
+    focusVeil: css.getPropertyValue('--veil').trim(),
+    focusVeilOpacity: Number(css.getPropertyValue('--veil-opacity')) || 0.8,
+    borderLine: token('--text', 115), // 45%
   }
 }

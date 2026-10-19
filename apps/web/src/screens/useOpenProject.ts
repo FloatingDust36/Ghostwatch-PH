@@ -1,21 +1,84 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MapRef } from 'react-map-gl/maplibre'
-import { NO_MUNICIPALITY, type Project, type PublicData } from '../data'
-import type { MappedPoints } from '../map/layers'
-import { provinceName, townName, type PlaceLookup } from '../map/places'
+import {
+  NO_MUNICIPALITY,
+  NO_PROVINCE,
+  type AreaKind,
+  type Outline,
+  type Project,
+  type PublicData,
+} from '../data'
+import type { PlaceFocus } from '../map/focus'
+import type { MappedSites } from '../map/layers'
+import { municipalityName, provinceName, type PlaceLookup } from '../map/places'
+import { flyToArea, mapZoom } from '../map/view'
 import type { ScreenPoint } from './ProjectCard'
+
+type BBox = [number, number, number, number]
+
+/** How close a fit to a place may come (GhostWatch's zoom): a small barangay may come closer. */
+export const FIT_UP_TO: Record<AreaKind, number> = {
+  region: 9,
+  province: 9,
+  municipality: 9,
+  barangay: 12,
+}
+
+/**
+ * A place's border (fetched; the same file the focus draws) and its box, or null if neither is
+ * known. A place with no published border still has its box from the places list.
+ */
+export async function placeShape(
+  data: PublicData,
+  kind: AreaKind,
+  index: number,
+): Promise<{ outline: Outline | null; bbox: BBox } | null> {
+  const outline = await data.outline(kind, index)
+  const listed =
+    kind === 'region'
+      ? data.places.regions[index]
+      : kind === 'province'
+        ? data.places.provinces[index]
+        : kind === 'municipality'
+          ? data.places.municipalities[index]
+          : undefined
+  const bbox = outline?.bbox ?? listed?.bbox
+  return bbox ? { outline, bbox } : null
+}
+
+/** The map's center now, as [lng, lat]: where a focus starting now calls home. */
+export function centerOf(map: MapRef): [number, number] {
+  const { lng, lat } = map.getCenter()
+  return [lng, lat]
+}
 
 export interface OpenProject {
   index: number
+  /** The site in view (a site row): the column clicked, or the first one on the map. */
+  site: number | null
   /** Where on screen it was clicked; null when opened from a link. */
   from: ScreenPoint | null
   /** The full record, or null while it loads. */
   project: Project | null
 }
 
-/** How close an opened project is shown: street level, with its neighbors around it. */
-const PROJECT_ZOOM = 15
+/** A project's site rows that are on the map. */
+export function pinnedSites(data: PublicData, index: number): number[] {
+  const rows: number[] = []
+  for (let row = data.sites.start[index]; row < data.sites.start[index + 1]; row++) {
+    if (!Number.isNaN(data.sites.lng[row])) rows.push(row)
+  }
+  return rows
+}
+
+const siteCenter = (data: PublicData, row: number): [number, number] => [
+  data.sites.lng[row],
+  data.sites.lat[row],
+]
+
+/** How close an opened project is shown (GhostWatch's zoom): street level, with its neighbors around it. */
+const PROJECT_ZOOM = 10
 
 const narrow = () => window.innerWidth <= 720
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -29,16 +92,19 @@ export function useOpenProject({
   linkHasView,
   lookup,
   onNotice,
+  onFocus,
 }: {
   data: PublicData
   map: MapRef | undefined
-  mapped: MappedPoints
+  mapped: MappedSites
   /** The contract ID in the link the page opened with, if any. */
   linkedProject: string | undefined
   linkHasView: boolean
   /** Barangay names and centers, for projects located only by the barangay their text names. */
   lookup: PlaceLookup | null
   onNotice: (message: string) => void
+  /** The map went to the place a project is located only by: put it in focus. */
+  onFocus?: (focus: PlaceFocus) => void
 }) {
   const navigate = useNavigate({ from: '/' })
   const lookupRef = useRef(lookup)
@@ -54,61 +120,74 @@ export function useOpenProject({
   const latest = useRef(0) // a slow record must not replace a project opened after it
 
   const screenPoint = useCallback(
-    (index: number): ScreenPoint | null => {
-      if (!map || mapped.column[index] < 0) return null
-      const point = map.project([data.points.lng[index], data.points.lat[index]])
+    (site: number | null): ScreenPoint | null => {
+      if (!map || site === null || mapped.column[site] < 0) return null
+      const point = map.project(siteCenter(data, site))
       return { x: point.x, y: point.y }
     },
     [map, mapped, data],
   )
 
+  /** Bring one site to the middle of the screen (above the bottom sheet on phones). */
+  const goToSite = useCallback(
+    (site: number, camera: 'glide' | 'fly') => {
+      if (!map) return
+      const move = {
+        center: siteCenter(data, site),
+        offset: (narrow() ? [0, -window.innerHeight * 0.22] : [0, 0]) as [number, number],
+        zoom: Math.max(map.getZoom(), mapZoom(map, PROJECT_ZOOM)),
+        pitch: 55,
+      }
+      if (camera === 'fly') {
+        // Out and back in, like flying to a city: it may be anywhere in the country.
+        map.flyTo({ ...move, duration: reducedMotion() ? 0 : 2600 })
+      } else {
+        map.easeTo({ ...move, duration: reducedMotion() ? 0 : 1000 }) // already in view
+      }
+    },
+    [map, data],
+  )
+
   /**
    * Open a project's card. `camera`: "glide" for a column clicked on screen (it's already in
    * view), "fly" when it may be anywhere in the country (search, a shared link), "stay" to keep
-   * the view (a link that names one).
+   * the view (a link that names one). `site` is the column clicked; without one, the map goes to
+   * the project's first site.
    */
   const show = useCallback(
-    (index: number, from: ScreenPoint | null, camera: 'glide' | 'fly' | 'stay' = 'glide') => {
+    (
+      index: number,
+      from: ScreenPoint | null,
+      camera: 'glide' | 'fly' | 'stay' = 'glide',
+      site: number | null = null,
+    ) => {
       const ticket = ++latest.current
-      setOpen({ index, from, project: null })
-      if (camera !== 'stay' && map && mapped.column[index] >= 0) {
-        // The project goes to the center of the screen, close enough to see it among its
-        // neighbors. On phones the card is a bottom sheet, so "center" means the visible part
-        // above it.
-        const move = {
-          center: [data.points.lng[index], data.points.lat[index]] as [number, number],
-          offset: (narrow() ? [0, -window.innerHeight * 0.22] : [0, 0]) as [number, number],
-          zoom: Math.max(map.getZoom(), PROJECT_ZOOM),
-          pitch: 55,
-        }
-        if (camera === 'fly') {
-          // Out and back in, like flying to a town: it may be anywhere in the country.
-          map.flyTo({ ...move, duration: reducedMotion() ? 0 : 2600 })
-        } else {
-          map.easeTo({ ...move, duration: reducedMotion() ? 0 : 1000 }) // already in view
-        }
-      }
+      const pinned = pinnedSites(data, index)
+      setOpen({ index, site: site ?? pinned[0] ?? null, from, project: null })
+      // The clicked column, or else the first site; the card lists the others.
+      if (camera !== 'stay' && map && pinned.length) goToSite(site ?? pinned[0], camera)
       data.project(index).then(
         (project) => {
           if (latest.current !== ticket) return
           setOpen((current) => (current?.index === index ? { ...current, project } : current))
-          // No coordinates: go to the most precise place the record names (needs the record).
-          if (camera !== 'stay' && map && mapped.column[index] < 0) {
+          // Not on the map: go to the most precise place the record names (needs the record).
+          if (camera !== 'stay' && map && !pinned.length) {
             const place = offMapPlace(data, lookupRef.current, index, project)
-            const duration = reducedMotion() ? 0 : 2600
-            if (place?.kind === 'barangay') {
-              map.flyTo({
-                center: place.center,
-                offset: narrow() ? [0, -window.innerHeight * 0.22] : [0, 0],
-                zoom: 14.5,
-                pitch: 55,
-                duration,
-              })
-            } else if (place?.kind === 'town') {
+            if (place) {
               const card = narrow()
                 ? { top: 90, bottom: window.innerHeight * 0.55, left: 30, right: 30 }
                 : { top: 100, bottom: 60, left: 420, right: 80 } // keep clear of the card
-              map.fitBounds(place.bbox, { padding: card, pitch: 55, maxZoom: 13.5, duration })
+              void placeShape(data, place.kind, place.index).then((shape) => {
+                if (!shape || latest.current !== ticket) return
+                flyToArea(map, shape.bbox, card, FIT_UP_TO[place.kind], () =>
+                  onFocus?.({
+                    kind: place.kind,
+                    index: place.index,
+                    ...shape,
+                    home: centerOf(map),
+                  }),
+                )
+              })
             }
           }
           void navigate({
@@ -123,14 +202,23 @@ export function useOpenProject({
         },
       )
     },
-    [map, mapped, data, navigate, onNotice],
+    [map, data, navigate, onNotice, onFocus, goToSite],
+  )
+
+  /** Go to one of the open project's sites (from the card's list of sites). */
+  const showSite = useCallback(
+    (site: number) => {
+      setOpen((current) => (current ? { ...current, site } : current))
+      goToSite(site, 'fly')
+    },
+    [goToSite],
   )
 
   const close = useCallback(() => {
     const current = openRef.current
     if (!current) return
     latest.current++
-    setReturnTo(screenPoint(current.index)) // shrink back into its column
+    setReturnTo(screenPoint(current.site)) // shrink back into its column
     setOpen(null)
     void navigate({ search: (prev) => ({ ...prev, project: undefined }), replace: true })
   }, [navigate, screenPoint])
@@ -146,17 +234,17 @@ export function useOpenProject({
     })
   }, [linkedProject, linkHasView, map, data, show, onNotice])
 
-  return { open, returnTo, show, close }
+  return { open, returnTo, show, showSite, close }
 }
 
-/** Where the map can show a project that has no coordinates: the most precise place it names. */
+/** Where the map can show a project that has no map point: the most precise place it names. */
 export type OffMapPlace =
-  | { kind: 'barangay'; name: string; center: [number, number] }
-  | { kind: 'town'; name: string; bbox: [number, number, number, number] }
+  | { kind: 'barangay'; name: string; center: [number, number]; index: number }
+  | { kind: 'municipality'; name: string; bbox: [number, number, number, number]; index: number }
 
 /**
- * For a project without coordinates: the barangay its record names (from its description), or
- * failing that its town, or null when the record names neither.
+ * For a project with no site on the map: the barangay its first site names (from its
+ * description), or failing that its city or municipality, or null when it names neither (or has no sites).
  */
 export function offMapPlace(
   data: PublicData,
@@ -164,40 +252,52 @@ export function offMapPlace(
   index: number,
   project: Project | null,
 ): OffMapPlace | null {
-  if (!project || project.latitude !== null) return null
-  const barangay =
-    project.psgc_barangay && lookup
-      ? lookup.barangays.find((b) => b.psgc === project.psgc_barangay)
-      : undefined
-  if (barangay) return { kind: 'barangay', name: `Brgy. ${barangay.name}`, center: barangay.center }
-  const municipality = data.points.municipality[index]
+  if (!project || pinnedSites(data, index).length || !project.sites.length) return null
+  const psgc = project.sites[0].psgc_barangay
+  const b = psgc && lookup ? lookup.barangays.findIndex((x) => x.psgc === psgc) : -1
+  if (b >= 0 && lookup) {
+    const barangay = lookup.barangays[b]
+    return { kind: 'barangay', name: `Brgy. ${barangay.name}`, center: barangay.center, index: b }
+  }
+  const municipality = data.sites.municipality[data.sites.start[index]]
   if (municipality === NO_MUNICIPALITY) return null
   const town = data.places.municipalities[municipality]
-  return { kind: 'town', name: townName(town.name), bbox: town.bbox }
+  return {
+    kind: 'municipality',
+    name: municipalityName(town.name),
+    bbox: town.bbox,
+    index: municipality,
+  }
 }
 
-/** "Brgy. Santo Niño (Pob.), Malolos City, Bulacan", as far as the record knows. */
+/**
+ * Where one site is: "Brgy. Santo Niño (Pob.), Malolos City, Bulacan", as far as the record
+ * knows. `site` is a site row; it defaults to the project's first site.
+ */
 export function projectPlace(
   data: PublicData,
   lookup: PlaceLookup | null,
   index: number,
   project: Project | null,
+  site: number | null = null,
 ): string {
-  const municipality = data.points.municipality[index]
+  const { start } = data.sites
+  if (start[index] === start[index + 1]) return 'Location not recorded'
+  const row = site ?? start[index]
+  const municipality = data.sites.municipality[row]
+  const psgc = project?.sites[row - start[index]]?.psgc_barangay
+  const barangay = psgc && lookup ? lookup.barangays.find((b) => b.psgc === psgc) : undefined
   if (municipality === NO_MUNICIPALITY) {
-    return project?.location_method === 'none' || !project
+    const province = data.sites.province[row]
+    return province === NO_PROVINCE
       ? 'Location not recorded'
-      : project.region
+      : provinceName(data.places.provinces[province].name)
   }
   const town = data.places.municipalities[municipality]
   const province = data.places.provinces[town.province]
-  const barangay =
-    project?.psgc_barangay && lookup
-      ? lookup.barangays.find((b) => b.psgc === project.psgc_barangay)
-      : undefined
   return [
     barangay && `Brgy. ${barangay.name}`,
-    townName(town.name),
+    municipalityName(town.name),
     province && provinceName(province.name),
   ]
     .filter(Boolean)

@@ -1,0 +1,93 @@
+.control {
+  position: relative;
+
+  --button: 44px;
+  --track: 132px;
+  --thumb: 18px;
+}
+
+/* Phones: a shorter bar, so the controls stay clear of the center pin's label. */
+@media (max-width: 720px) {
+  .control {
+    --track: 80px;
+  }
+}
+
+.track {
+  display: grid;
+  place-items: center;
+  height: var(--track);
+  border-top: 1px solid var(--edge);
+  border-bottom: 1px solid var(--edge);
+}
+
+/* Vertical, with the far-out end at the bottom. */
+.slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: var(--thumb);
+  height: calc(var(--track) - 16px);
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-runnable-track {
+  width: 4px;
+  margin-inline: auto;
+  border-radius: var(--radius-pill);
+  background: var(--edge);
+}
+
+.slider::-moz-range-track {
+  width: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--edge);
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-left: calc((4px - var(--thumb)) / 2);
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.slider::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.slider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-pill);
+}
+
+/* The current zoom, beside the handle: --at runs from 0 (bottom) to 1 (top). */
+.value {
+  position: absolute;
+  right: calc(100% + var(--space-2));
+  top: calc(
+    var(--button) + 8px + var(--thumb) / 2 + (1 - var(--at)) * (var(--track) - 16px - var(--thumb))
+  );
+  translate: 0 -50%;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}

@@ -1,0 +1,158 @@
+/*
+ * "Not pinned": sites whose record names a place but no map point. The badge borrows the off-map
+ * look (dashed outline, slashed pin) so it never reads as a column or a risk color.
+ */
+.badge {
+  margin: 0;
+  padding: 3px 10px 3px 8px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 25%, transparent);
+  white-space: nowrap;
+}
+
+.badge:hover {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+
+/* The list sits where the project card does. */
+.list {
+  composes: tile from '../styles/tile.module.css';
+  position: absolute;
+  left: var(--gutter);
+  top: 88px;
+  width: 380px;
+  max-height: calc(100% - 88px - var(--gutter));
+  overflow: auto;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-radius: var(--radius-xl);
+  z-index: 6;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title);
+}
+
+.close {
+  composes: press from '../styles/tile.module.css';
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: var(--border) solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--ledge);
+}
+
+.close svg {
+  width: 14px;
+  height: 14px;
+  stroke: var(--text);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.lead {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.items button {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.items button:hover {
+  background: var(--raised);
+}
+
+.items span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.items strong {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  overflow-wrap: anywhere;
+}
+
+.items small {
+  font-size: var(--text-xs);
+  color: var(--faint);
+}
+
+.band {
+  flex: none;
+  margin-top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--faint);
+  opacity: 0.6;
+}
+
+.band[data-band='0'] {
+  background: var(--b0);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  opacity: 1;
+}
+
+.band[data-band='1'] {
+  background: var(--b1);
+  opacity: 1;
+}
+
+.band[data-band='2'] {
+  background: var(--b2);
+  opacity: 1;
+}
+
+.more {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .list {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 8px;
+    width: auto;
+    max-height: 70%;
+  }
+}

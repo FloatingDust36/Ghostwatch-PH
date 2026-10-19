@@ -2,11 +2,15 @@ import {
   FORMAT_VERSION,
   manifestSchema,
   type Barangay,
-  type BarangayOutline,
+  type AreaKind,
+  type Lines,
   type Manifest,
+  type MunicipalityOutline,
+  type Outline,
   type Places,
-  type Points,
   type Project,
+  type Projects,
+  type Sites,
 } from './format'
 
 /** Where the files come from: HTTP in the app, the file system in tests. */
@@ -18,7 +22,10 @@ export interface DataSource {
 /** The one interface screens use for data. Nothing else reads the files. */
 export interface PublicData {
   manifest: Manifest
-  points: Points
+  /** One row per project: risk, category, award. */
+  projects: Projects
+  /** One row per site: where each project builds. */
+  sites: Sites
   places: Places
   /** The full record of the project at this index (loads its chunk on first use). */
   project(index: number): Promise<Project>
@@ -28,7 +35,16 @@ export interface PublicData {
   descriptions(): Promise<readonly string[]>
   barangays(): Promise<readonly Barangay[]>
   /** Barangay borders in barangays() order, or null if this snapshot has none. */
-  barangayOutlines(): Promise<readonly BarangayOutline[] | null>
+  barangayOutlines(): Promise<readonly Outline[] | null>
+  /**
+   * One place's border, for drawing it in focus, or null if this snapshot has none. Cities,
+   * municipalities, and barangays at full detail (a barangay from its city's file, else its
+   * simplified border); regions and provinces as simplified together. index is into
+   * places.regions, places.provinces, places.municipalities, or barangays().
+   */
+  outline(kind: AreaKind, index: number): Promise<Outline | null>
+  /** The lines between the units of a level, or null if this snapshot has none. */
+  borders(level: AreaKind): Promise<Lines | null>
 }
 
 export class DataFormatError extends Error {}
@@ -46,40 +62,59 @@ export function httpSource(baseUrl: string): DataSource {
   }
 }
 
-const ARRAYS = { float32: Float32Array, uint16: Uint16Array, uint8: Uint8Array } as const
-const COLUMN_NAMES: Record<string, keyof Omit<Points, 'count'>> = {
-  lng: 'lng',
-  lat: 'lat',
+const ARRAYS = {
+  float32: Float32Array,
+  uint32: Uint32Array,
+  uint16: Uint16Array,
+  uint8: Uint8Array,
+} as const
+const PROJECT_COLUMNS: Record<string, string> = {
   award: 'award',
   signals: 'signals',
-  municipality: 'municipality',
   score: 'score',
   band: 'band',
   category_group: 'categoryGroup',
+}
+const SITE_COLUMNS: Record<string, string> = {
+  lng: 'lng',
+  lat: 'lat',
+  project: 'project',
+  barangay: 'barangay',
+  municipality: 'municipality',
+  province: 'province',
   region: 'region',
 }
 
-function readPoints(manifest: Manifest, buffer: ArrayBuffer): Points {
-  if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1) {
-    throw new DataFormatError('This device stores numbers big-endian; the map data cannot load.')
-  }
-  if (buffer.byteLength !== manifest.points.bytes) {
+/** Typed-array views onto one downloaded table file, by the manifest's column offsets. */
+function readTable(
+  table: Manifest['projects'],
+  count: number,
+  names: Record<string, string>,
+  buffer: ArrayBuffer,
+): Record<string, unknown> {
+  if (buffer.byteLength !== table.bytes) {
     throw new DataFormatError(
-      `points.bin is ${buffer.byteLength} bytes, expected ${manifest.points.bytes}`,
+      `${table.file} is ${buffer.byteLength} bytes, expected ${table.bytes}`,
     )
   }
-  const count = manifest.counts.projects
-  const points = { count } as Points
-  for (const column of manifest.points.columns) {
-    const key = COLUMN_NAMES[column.name]
+  const columns: Record<string, unknown> = { count }
+  for (const column of table.columns) {
+    const key = names[column.name]
     if (!key) continue // a newer column this app doesn't use yet
-    const Array_ = ARRAYS[column.type]
-    ;(points as unknown as Record<string, unknown>)[key] = new Array_(buffer, column.offset, count)
+    columns[key] = new ARRAYS[column.type](buffer, column.offset, count)
   }
-  for (const key of Object.values(COLUMN_NAMES)) {
-    if (!points[key]) throw new DataFormatError(`points.bin has no ${key} column`)
+  for (const key of Object.values(names)) {
+    if (!columns[key]) throw new DataFormatError(`${table.file} has no ${key} column`)
   }
-  return points
+  return columns
+}
+
+/** Where each project's run of sites starts (sites are ordered by project). */
+function siteStarts(project: Uint32Array, projects: number): Uint32Array {
+  const start = new Uint32Array(projects + 1)
+  for (let row = 0; row < project.length; row++) start[project[row] + 1]++
+  for (let i = 0; i < projects; i++) start[i + 1] += start[i]
+  return start
 }
 
 function lines(text: string): string[] {
@@ -111,11 +146,26 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
     )
   }
 
-  const [buffer, placesText] = await Promise.all([
-    source.bytes(manifest.points.file),
+  if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1) {
+    throw new DataFormatError('This device stores numbers big-endian; the map data cannot load.')
+  }
+  const [projectBytes, siteBytes, placesText] = await Promise.all([
+    source.bytes(manifest.projects.file),
+    source.bytes(manifest.sites.file),
     source.text('places.json'),
   ])
-  const points = readPoints(manifest, buffer)
+  const { counts } = manifest
+  const projects = readTable(
+    manifest.projects,
+    counts.projects,
+    PROJECT_COLUMNS,
+    projectBytes,
+  ) as unknown as Projects
+  const siteColumns = readTable(manifest.sites, counts.sites, SITE_COLUMNS, siteBytes)
+  const sites = {
+    ...siteColumns,
+    start: siteStarts(siteColumns.project as Uint32Array, counts.projects),
+  } as unknown as Sites
   const places = JSON.parse(placesText) as Places
 
   const chunks = new Map<number, () => Promise<Project[]>>()
@@ -130,15 +180,49 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
     return chunks.get(n)!()
   }
 
+  // One file per place, fetched once; a missing file means no border for that place.
+  const files = new Map<string, () => Promise<unknown>>()
+  const optionalFile = <T>(file: string): Promise<T | null> => {
+    if (!files.has(file)) {
+      files.set(
+        file,
+        once(async () => {
+          try {
+            return JSON.parse(await source.text(file)) as T
+          } catch {
+            return null
+          }
+        }),
+      )
+    }
+    return files.get(file)!() as Promise<T | null>
+  }
+  const folders: Record<Exclude<AreaKind, 'barangay'>, string | undefined> = {
+    region: manifest.region_outlines,
+    province: manifest.province_outlines,
+    municipality: manifest.municipality_outlines,
+  }
+  const areaFile = <T>(kind: Exclude<AreaKind, 'barangay'>, index: number) => {
+    const folder = folders[kind]
+    if (!folder || !Number.isInteger(index) || index < 0) return Promise.resolve(null)
+    return optionalFile<T>(`${folder}/${String(index).padStart(4, '0')}.json`)
+  }
   const ids = once(async () => lines(await source.text('ids.txt')))
   const idIndex = once(async () => new Map((await ids()).map((id, i) => [id, i])))
 
+  const barangays = once(async () => JSON.parse(await source.text('barangays.json')) as Barangay[])
+  const barangayOutlines = once(async () => {
+    const file = manifest.barangay_outlines
+    return file ? (JSON.parse(await source.text(file)) as Outline[]) : null
+  })
+
   return {
     manifest,
-    points,
+    projects,
+    sites,
     places,
     async project(index) {
-      if (!Number.isInteger(index) || index < 0 || index >= points.count) {
+      if (!Number.isInteger(index) || index < 0 || index >= projects.count) {
         throw new RangeError(`No project at index ${index}`)
       }
       const records = await chunk(Math.floor(index / manifest.chunk_size))
@@ -147,10 +231,19 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
     indexOf: async (contractId) => (await idIndex()).get(contractId),
     ids,
     descriptions: once(async () => lines(await source.text('descriptions.txt'))),
-    barangays: once(async () => JSON.parse(await source.text('barangays.json')) as Barangay[]),
-    barangayOutlines: once(async () => {
-      const file = manifest.barangay_outlines
-      return file ? (JSON.parse(await source.text(file)) as BarangayOutline[]) : null
-    }),
+    barangays,
+    barangayOutlines,
+    async outline(kind, index) {
+      if (kind !== 'barangay') return areaFile<Outline>(kind, index)
+      const barangay = (await barangays())[index]
+      if (!barangay) return null
+      const town = await areaFile<MunicipalityOutline>('municipality', barangay.municipality)
+      const detail = town?.barangays?.find((b) => b.barangay === index)
+      return detail ?? (await barangayOutlines())?.[index] ?? null
+    },
+    async borders(level) {
+      const file = manifest.borders?.[level]
+      return file ? ((await optionalFile<{ lines: Lines }>(file))?.lines ?? null) : null
+    },
   }
 }

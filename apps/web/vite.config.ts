@@ -39,6 +39,7 @@ function localData(): Plugin {
       return
     }
     res.setHeader('Content-Type', CONTENT_TYPES[extname(path)] ?? 'application/octet-stream')
+    res.setHeader('Cache-Control', 'no-store') // the data is regenerated often while developing
     res.setHeader('Content-Length', size)
     createReadStream(path).pipe(res)
   }

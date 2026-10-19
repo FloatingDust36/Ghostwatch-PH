@@ -1,32 +1,71 @@
 import { HexagonLayer } from '@deck.gl/aggregation-layers'
-import { ColumnLayer } from '@deck.gl/layers'
-import { NOT_SCORED, SCORE_SCALE, type Points } from '../data'
+import { ColumnLayer, PathLayer } from '@deck.gl/layers'
+import {
+  NOT_SCORED,
+  SCORE_SCALE,
+  type Lines,
+  type Outline,
+  type Projects,
+  type Sites,
+} from '../data'
 import type { MapColors } from './colors'
+import { inFocus, type Focus } from './focus'
+import type { BorderChunk } from './levelBorders'
 import { COLUMNS_FROM_ZOOM, hexRadiusMeters } from './view'
 
-/** The projects that have a location, as indexes into the full points arrays. */
-export interface MappedPoints {
+/** The sites on the map, as rows of the sites table; each column is one site. */
+export interface MappedSites {
   index: Uint32Array
-  /** The reverse: a project's position in `index` (its column), or -1 if it has no location. */
+  /** The reverse: a site row's position in `index` (its column), or -1 if it isn't drawn. */
   column: Int32Array
-  points: Points
-  /** The national average of bandWeight: what a hex is compared against. */
+  sites: Sites
+  projects: Projects
+  /** How many distinct projects have a site drawn. */
+  projectCount: number
+  /** The national average of bandWeight, per project: what a hex is compared against. */
   average: number
 }
 
-export function mappedPoints(points: Points): MappedPoints {
-  const index = new Uint32Array(points.count)
-  const column = new Int32Array(points.count).fill(-1)
+/**
+ * The sites to draw: those with a map point that pass `include` (the active filters, one flag
+ * per site). The average counts each project once, over the same set, so hex colors compare like
+ * with like.
+ */
+export function mappedSites(sites: Sites, projects: Projects, include?: Uint8Array): MappedSites {
+  const index = new Uint32Array(sites.count)
+  const column = new Int32Array(sites.count).fill(-1)
+  const counted = new Uint8Array(projects.count)
   let n = 0
+  let projectCount = 0
   let total = 0
-  for (let i = 0; i < points.count; i++) {
-    if (!Number.isNaN(points.lng[i]) && !Number.isNaN(points.lat[i])) {
-      column[i] = n
-      index[n++] = i
-      total += bandWeight(points.band[i])
+  for (let row = 0; row < sites.count; row++) {
+    if (Number.isNaN(sites.lng[row]) || Number.isNaN(sites.lat[row])) continue
+    if (include && !include[row]) continue
+    column[row] = n
+    index[n++] = row
+    const project = sites.project[row]
+    if (!counted[project]) {
+      counted[project] = 1
+      projectCount++
+      total += bandWeight(projects.band[project])
     }
   }
-  return { index: index.slice(0, n), column, points, average: n ? total / n : 0 }
+  return {
+    index: index.slice(0, n),
+    column,
+    sites,
+    projects,
+    projectCount,
+    average: projectCount ? total / projectCount : 0,
+  }
+}
+
+/** The distinct projects among some sites (a hex counts a project with three sites there once). */
+export function distinctProjects(rows: ArrayLike<number>, project: Uint32Array): number[] {
+  if (rows.length === 1) return [project[rows[0]]]
+  const seen = new Set<number>()
+  for (let k = 0; k < rows.length; k++) seen.add(project[rows[k]])
+  return [...seen]
 }
 
 /** Column height in meters: a floor so every project shows, then rising with the risk score. */
@@ -67,50 +106,189 @@ export function hexHeight(projects: ArrayLike<number>, band: Uint8Array): number
   return Math.sqrt(flagged)
 }
 
-export function projectLayers({
+interface LayerOptions {
+  mapped: MappedSites
+  zoom: number
+  colors: MapColors
+  theme: string
+  /** The open project's site (a site row), kept highlighted while its card is open. */
+  selected?: number | null
+  /** The place in focus: columns and hex-bins elsewhere fade back. */
+  focus?: Focus | null
+  /** The place in focus's border, drawn clearly. */
+  focusOutline?: Outline | null
+  /** The outlines of the zoom's level to draw now (levelBorders.ts). */
+  borders?: BorderChunk[]
+  /** The map's center: zoomed in, only the sites around it are grouped into hex-bins. */
+  center?: [number, number]
+}
+
+/** From this zoom (the province level), hex-bins group only the sites around the map's center. */
+export const HEX_NEAR_FROM_ZOOM = 3
+
+/**
+ * How far from the center (degrees, each way) sites are grouped at a zoom: well past the screen's
+ * edge, even toward a tilted view's horizon. Grouping all 214,000 sites into 1 km bins takes
+ * seconds, which would freeze the map as it zooms.
+ */
+export const hexReach = (zoom: number) => 30 / 2 ** zoom
+
+/** The sites (rows of `index`) within `reach` degrees of a center. */
+export function sitesNear(
+  index: Uint32Array,
+  sites: Sites,
+  [lng, lat]: [number, number],
+  reach: number,
+): Uint32Array {
+  const near: number[] = []
+  for (const row of index) {
+    if (Math.abs(sites.lng[row] - lng) <= reach && Math.abs(sites.lat[row] - lat) <= reach)
+      near.push(row)
+  }
+  return Uint32Array.from(near)
+}
+
+/** Everything deck.gl draws: the projects, then the borders over them. */
+export function projectLayers(options: LayerOptions) {
+  return [...siteLayers(options), ...borderLayers(options), ...WARM_UP]
+}
+
+/**
+ * Copies of the layer types the map may need later, drawing one invisible thing each (no size, no
+ * color), so their shaders are compiled while the map loads: shaders compile when a layer first
+ * draws, and compiling one takes up to a couple of seconds on some machines. The first time it
+ * happened mid-zoom (single columns, border lines), the map froze.
+ */
+const NOWHERE: [number, number] = [121.75, 12.99]
+const WARM_UP = [
+  new ColumnLayer<[number, number]>({
+    id: 'warm-up-columns',
+    data: [NOWHERE],
+    getPosition: (position) => position,
+    getFillColor: [0, 0, 0, 0],
+    getElevation: 0,
+    radius: 0,
+    diskResolution: 4,
+    extruded: true,
+    material: { ambient: 0.55, diffuse: 0.6, shininess: 24 },
+  }),
+  new PathLayer<[number, number][]>({
+    id: 'warm-up-paths',
+    data: [[NOWHERE, NOWHERE]],
+    getPath: (path) => path,
+    getColor: [0, 0, 0, 0],
+    getWidth: 0,
+  }),
+]
+
+/**
+ * The outlines of the zoom's level (coast included) and of the place in focus. On deck.gl's canvas, not the
+ * basemap's, so the hex-bins (which cover the land) don't hide them: drawn over the hex-bins, and
+ * on the ground among single columns (a column in front of a line hides it, as in 3D).
+ */
+function borderLayers({ zoom, colors, focusOutline = null, borders = [] }: LayerOptions) {
+  const overEverything = zoom < COLUMNS_FROM_ZOOM
+  const parameters = overEverything
+    ? ({ depthCompare: 'always', depthWriteEnabled: false } as const)
+    : undefined
+  // One layer per piece: deck.gl keeps a piece's built lines while its id stays, so panning only
+  // builds the pieces that come into reach.
+  const layers = borders.map(
+    ({ id, lines }) =>
+      new PathLayer<Lines[number]>({
+        id,
+        data: lines,
+        getPath: (line) => line,
+        getColor: colors.borderLine,
+        getWidth: 1.5,
+        widthUnits: 'pixels',
+        parameters,
+        updateTriggers: { getColor: colors.borderLine },
+      }),
+  )
+  if (focusOutline) {
+    layers.push(
+      new PathLayer<Lines[number]>({
+        id: 'focus-border',
+        data: focusOutline.polygons.flat(),
+        getPath: (ring) => ring,
+        getColor: colors.focusBorder,
+        getWidth: zoom < COLUMNS_FROM_ZOOM ? 2 : 3,
+        widthUnits: 'pixels',
+        jointRounded: true,
+        capRounded: true,
+        parameters,
+        updateTriggers: { getColor: colors.focusBorder },
+      }),
+    )
+  }
+  return layers
+}
+
+function siteLayers({
   mapped,
   zoom,
   colors,
   theme,
   selected = null,
-}: {
-  mapped: MappedPoints
-  zoom: number
-  colors: MapColors
-  theme: string
-  /** The open project (a project index), kept highlighted while its card is open. */
-  selected?: number | null
-}) {
-  const { points, index, average } = mapped
-  const position = (i: number, { target }: { target: number[] }) => {
-    target[0] = points.lng[i]
-    target[1] = points.lat[i]
+  focus = null,
+  center,
+}: LayerOptions) {
+  const { sites, projects, average } = mapped
+  // Hex-bins zoomed in group only the sites around the center; columns always draw them all.
+  const index =
+    zoom < COLUMNS_FROM_ZOOM && zoom >= HEX_NEAR_FROM_ZOOM && center
+      ? sitesNear(mapped.index, sites, center, hexReach(zoom))
+      : mapped.index
+  const position = (row: number, { target }: { target: number[] }) => {
+    target[0] = sites.lng[row]
+    target[1] = sites.lat[row]
     return target as [number, number]
+  }
+  const projectsIn = (rows: number[]) => distinctProjects(rows, sites.project)
+  const splitByFocus = () => {
+    const inside: number[] = []
+    const outside: number[] = []
+    for (const row of index) (inFocus(sites, row, focus) ? inside : outside).push(row)
+    return [
+      { id: 'project-hexes', rows: Uint32Array.from(inside), opacity: 1 },
+      {
+        id: 'project-hexes-outside',
+        rows: Uint32Array.from(outside),
+        opacity: FADED_OUTSIDE_FOCUS,
+      },
+    ]
   }
 
   if (zoom < COLUMNS_FROM_ZOOM) {
     const radius = hexRadiusMeters(zoom)
-    return [
-      new HexagonLayer<number>({
-        id: 'project-hexes',
-        data: index,
-        getPosition: position,
-        radius,
-        coverage: 0.88,
-        extruded: true,
-        pickable: true, // clicking a hex zooms into it
-        gpuAggregation: false, // custom per-hex values below need CPU aggregation
-        getElevationValue: (projects: number[]) => hexHeight(projects, points.band),
-        elevationRange: [0, radius * 8],
-        getColorValue: (projects: number[]) => hexShare(projects, points.band, average),
-        // Average or below: calm. 1.5× the national share: amber. 2× or more: red.
-        colorScaleType: 'quantize',
-        colorDomain: [average, average * 2.5],
-        colorRange: colors.bands,
-        material: { ambient: 0.6, diffuse: 0.5, shininess: 16 },
-        updateTriggers: { colorRange: theme },
-      }),
-    ]
+    // With a place in focus, its sites and the rest are binned apart, the rest faded back. Both
+    // stay compared with the whole country.
+    const groups =
+      focus === null ? [{ id: 'project-hexes', rows: index, opacity: 1 }] : splitByFocus()
+    return groups.map(
+      ({ id, rows, opacity }) =>
+        new HexagonLayer<number>({
+          id,
+          data: rows,
+          opacity,
+          getPosition: position,
+          radius,
+          coverage: 0.88,
+          extruded: true,
+          pickable: true, // clicking a hex zooms into it
+          gpuAggregation: false, // custom per-hex values below need CPU aggregation
+          getElevationValue: (rows: number[]) => hexHeight(projectsIn(rows), projects.band),
+          elevationRange: [0, radius * 8],
+          getColorValue: (rows: number[]) => hexShare(projectsIn(rows), projects.band, average),
+          // Average or below: calm. 1.5× the national share: amber. 2× or more: red.
+          colorScaleType: 'quantize',
+          colorDomain: [average, average * 2.5],
+          colorRange: colors.bands,
+          material: { ambient: 0.6, diffuse: 0.5, shininess: 16 },
+          updateTriggers: { colorRange: theme },
+        }),
+    )
   }
 
   return [
@@ -118,10 +296,12 @@ export function projectLayers({
       id: 'project-columns',
       data: index,
       getPosition: position,
-      getElevation: (i) => columnHeight(points.score[i]),
-      getFillColor: (i) => {
-        const band = points.band[i]
-        return band === NOT_SCORED ? colors.unscored : colors.bands[band]
+      getElevation: (row) => columnHeight(projects.score[sites.project[row]]),
+      getFillColor: (row) => {
+        const band = projects.band[sites.project[row]]
+        const color = band === NOT_SCORED ? colors.unscored : colors.bands[band]
+        if (inFocus(sites, row, focus)) return color
+        return [color[0], color[1], color[2], Math.round(color[3] * FADED_OUTSIDE_FOCUS)]
       },
       diskResolution: 4,
       angle: 45, // squares, aligned with the screen when the map faces north
@@ -134,7 +314,10 @@ export function projectLayers({
       highlightedObjectIndex:
         selected !== null && mapped.column[selected] >= 0 ? mapped.column[selected] : undefined,
       material: { ambient: 0.55, diffuse: 0.6, shininess: 24 },
-      updateTriggers: { getFillColor: theme },
+      updateTriggers: { getFillColor: [theme, focus] },
     }),
   ]
 }
+
+/** How much of their color columns and hex-bins outside the place in focus keep. */
+export const FADED_OUTSIDE_FOCUS = 0.1

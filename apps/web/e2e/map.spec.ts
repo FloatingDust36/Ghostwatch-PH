@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const MALOLOS = '/?lat=14.835&lng=120.815&zoom=13.2&pitch=55&bearing=-18'
+const MALOLOS = '/?lat=14.835&lng=120.815&zoom=8&pitch=55&bearing=-18'
 
 // A returning visitor: the welcome has been answered (it has its own tests).
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
@@ -52,7 +52,7 @@ test('moving the map updates the link', async ({ page }) => {
   await page.mouse.move(400, 300, { steps: 8 })
   await page.mouse.up()
   await expect(page).not.toHaveURL(/lng=120\.815&/)
-  await expect(page).toHaveURL(/lat=[\d.]+&lng=[\d.]+&zoom=13\.2/)
+  await expect(page).toHaveURL(/lat=[\d.]+&lng=[\d.]+&zoom=8&/)
 })
 
 test('a broken link still opens the map', async ({ page }) => {

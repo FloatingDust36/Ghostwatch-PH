@@ -1,0 +1,38 @@
+/* Bottom left, above the map credits. */
+.summary {
+  composes: tile from '../styles/tile.module.css';
+  position: absolute;
+  left: var(--gutter);
+  bottom: 44px;
+  max-width: calc(100% - 2 * var(--gutter) - 280px); /* clear of the legend */
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 4;
+}
+
+/* Opens the list of the area's projects that have no column. */
+.unpinned {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .summary {
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    white-space: normal;
+  }
+}

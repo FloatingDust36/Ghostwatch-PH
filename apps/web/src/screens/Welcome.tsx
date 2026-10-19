@@ -2,7 +2,11 @@ import { motion } from 'motion/react'
 import { useId, useState, type KeyboardEvent } from 'react'
 import { Logo } from '../components/Logo'
 import type { Places } from '../data'
-import { searchTowns, suggestedTowns, type TownMatch } from '../map/towns'
+import {
+  searchMunicipalities,
+  suggestedMunicipalities,
+  type MunicipalityMatch,
+} from '../map/municipalities'
 import styles from './Welcome.module.css'
 
 const spring = { type: 'spring', stiffness: 260, damping: 22 } as const
@@ -13,12 +17,12 @@ const focusOnOpen = () => window.matchMedia?.('(pointer: fine)').matches ?? fals
 /** First visit: "Where do you live?", then fly there. Skippable to the national view. */
 export function Welcome({
   places,
-  onPickTown,
+  onPickMunicipality,
   onLocate,
   onSkip,
 }: {
   places: Places
-  onPickTown: (town: TownMatch) => void
+  onPickMunicipality: (municipality: MunicipalityMatch) => void
   /** Resolves once the map is heading to the person; rejects with a message to show. */
   onLocate: () => Promise<void>
   onSkip: () => void
@@ -29,7 +33,9 @@ export function Welcome({
   const [locating, setLocating] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
-  const towns = query.trim() ? searchTowns(places, query) : suggestedTowns(places)
+  const matches = query.trim()
+    ? searchMunicipalities(places, query)
+    : suggestedMunicipalities(places)
 
   const locate = async () => {
     setLocating(true)
@@ -46,10 +52,10 @@ export function Welcome({
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       const step = event.key === 'ArrowDown' ? 1 : -1
-      setActive((a) => (towns.length ? (a + step + towns.length) % towns.length : 0))
-    } else if (event.key === 'Enter' && towns[active]) {
+      setActive((a) => (matches.length ? (a + step + matches.length) % matches.length : 0))
+    } else if (event.key === 'Enter' && matches[active]) {
       event.preventDefault()
-      onPickTown(towns[active])
+      onPickMunicipality(matches[active])
     }
   }
 
@@ -94,11 +100,11 @@ export function Welcome({
           <input
             type="search"
             role="combobox"
-            aria-expanded={towns.length > 0}
-            aria-controls={`${id}-towns`}
-            aria-activedescendant={towns[active] ? `${id}-town-${active}` : undefined}
-            aria-label="Search your town or city"
-            placeholder="Or search your town or city"
+            aria-expanded={matches.length > 0}
+            aria-controls={`${id}-matches`}
+            aria-activedescendant={matches[active] ? `${id}-match-${active}` : undefined}
+            aria-label="Search your city or municipality"
+            placeholder="Or search your city or municipality"
             autoComplete="off"
             autoFocus={focusOnOpen()}
             value={query}
@@ -109,24 +115,29 @@ export function Welcome({
             onKeyDown={onKeyDown}
           />
           {!query.trim() && <p className={styles.caption}>Or start from a city</p>}
-          <ul id={`${id}-towns`} role="listbox" className={styles.towns} aria-label="Towns">
-            {towns.map((town, k) => (
+          <ul
+            id={`${id}-matches`}
+            role="listbox"
+            className={styles.matches}
+            aria-label="Cities and municipalities"
+          >
+            {matches.map((match, k) => (
               <li
-                key={town.index}
-                id={`${id}-town-${k}`}
+                key={match.index}
+                id={`${id}-match-${k}`}
                 role="option"
                 aria-selected={k === active}
-                className={styles.town}
+                className={styles.match}
                 onMouseEnter={() => setActive(k)}
-                onClick={() => onPickTown(town)}
+                onClick={() => onPickMunicipality(match)}
               >
-                <strong>{town.name}</strong>
-                <span>{town.province}</span>
+                <strong>{match.name}</strong>
+                <span>{match.province}</span>
               </li>
             ))}
           </ul>
-          {query.trim() && towns.length === 0 && (
-            <p className={styles.caption}>No town or city by that name.</p>
+          {query.trim() && matches.length === 0 && (
+            <p className={styles.caption}>No city or municipality by that name.</p>
           )}
         </div>
 

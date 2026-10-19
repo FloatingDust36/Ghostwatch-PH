@@ -3,7 +3,7 @@ import { useEffect, useId, useRef } from 'react'
 import { OffMapCallout } from '../components/OffMap'
 import type { Project } from '../data'
 import { contractorName, pesoExact, pesoShort, statusText } from '../format/record'
-import { CardDetails } from './CardDetails'
+import { CardDetails, type SiteItem } from './CardDetails'
 import styles from './ProjectCard.module.css'
 
 export interface ScreenPoint {
@@ -42,7 +42,11 @@ export function ProjectCard({
   band,
   bandLabel,
   place,
+  onMap = true,
   offMap = null,
+  sites = [],
+  currentSite = null,
+  onShowSite = () => {},
   from,
   mock = false,
   onOpenRelated = () => {},
@@ -53,9 +57,16 @@ export function ProjectCard({
   /** 0–2, or null when the project is not scored. Known before the record loads. */
   band: number | null
   bandLabel: string
+  /** Where the site in view is. */
   place: string
-  /** For a project without coordinates: the barangay or town the map shows instead. */
-  offMap?: { kind: 'barangay' | 'town'; name: string } | null
+  /** Whether any of the project's sites is on the map. */
+  onMap?: boolean
+  /** For a project with no site on the map: the barangay, or city or municipality, the map shows instead. */
+  offMap?: { kind: 'barangay' | 'municipality'; name: string } | null
+  /** All of the project's sites (listed when there are several), and the one in view. */
+  sites?: SiteItem[]
+  currentSite?: number | null
+  onShowSite?: (row: number) => void
   /** The clicked column on screen, for the grow animation; null when opened from a link. */
   from: ScreenPoint | null
   /** Running on mock data: document links are placeholders, not real files. */
@@ -110,8 +121,13 @@ export function ProjectCard({
           <h2 id={`${id}-title`} className={styles.title} tabIndex={-1} ref={heading}>
             {project.description}
           </h2>
-          <p className={styles.place}>{place}</p>
-          {project.latitude === null && <OffMapCallout shows={offMap} />}
+          <p className={styles.place}>
+            {place}
+            {sites.length > 1 && (
+              <span className={styles.more}> · one of {sites.length} sites</span>
+            )}
+          </p>
+          {!onMap && <OffMapCallout shows={offMap} />}
           <dl className={styles.facts}>
             <div className={styles.wide}>
               <dt>Contractor</dt>
@@ -126,7 +142,14 @@ export function ProjectCard({
               <dd>{statusText(project.status, project.progress)}</dd>
             </div>
           </dl>
-          <CardDetails project={project} mock={mock} onOpenRelated={onOpenRelated} />
+          <CardDetails
+            project={project}
+            mock={mock}
+            onOpenRelated={onOpenRelated}
+            sites={sites}
+            currentSite={currentSite}
+            onShowSite={onShowSite}
+          />
         </>
       ) : (
         <div className={styles.loading} aria-label="Loading the project">

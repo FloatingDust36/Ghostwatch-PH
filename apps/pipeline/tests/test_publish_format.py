@@ -38,13 +38,18 @@ def test_written_snapshot_reads_back(result, tmp_path):
     records = result.snapshot.records
     n = len(records)
 
+    assert manifest["format_version"] == 2
     assert manifest["counts"]["projects"] == n
+    assert manifest["counts"]["sites"] == len(result.snapshot.sites["project"])
     assert manifest["counts"]["mapped"] + manifest["counts"]["unmapped"] == n
-    assert all(c["offset"] % 4 == 0 for c in manifest["points"]["columns"])
+    pinned = sum(r["location_method"] == "coordinates" for r in records)
+    assert manifest["counts"]["mapped"] == pinned
 
-    points = fmt.read_points(out)
-    for name, values in result.snapshot.points.items():
-        np.testing.assert_array_equal(points[name], values)
+    for table in ("projects", "sites"):
+        assert all(c["offset"] % 4 == 0 for c in manifest[table]["columns"])
+        read = fmt.read_table(out, table)
+        for name, values in getattr(result.snapshot, table).items():
+            np.testing.assert_array_equal(read[name], values)
 
     ids = (out / "ids.txt").read_text(encoding="utf-8").splitlines()
     descriptions = (out / "descriptions.txt").read_text(encoding="utf-8").splitlines()
@@ -71,6 +76,75 @@ def test_barangay_outlines_line_up_with_barangays(result, tmp_path):
         assert west <= lng <= east and south <= lat <= north
         ring = outline["polygons"][0][0]
         assert ring[0] == ring[-1]  # closed
+
+
+def test_one_full_detail_outline_per_town(result, tmp_path):
+    out = tmp_path / "snapshot"
+    manifest = fmt.write(result.snapshot, out)
+    assert manifest["municipality_outlines"] == "municipality-outlines"
+    towns = result.snapshot.places["municipalities"]
+    files = sorted((out / "municipality-outlines").iterdir())
+    assert [f.name for f in files] == [f"{k:04d}.json" for k in range(len(towns))]
+    first = json.loads(files[0].read_text(encoding="utf-8"))
+    west, south, east, north = first["bbox"]
+    lng, lat = towns[0]["center"]
+    assert west <= lng <= east and south <= lat <= north
+
+
+def test_town_outlines_carry_their_barangays_at_full_detail(result, tmp_path):
+    out = tmp_path / "snapshot"
+    fmt.write(result.snapshot, out)
+    barangays = json.loads((out / "barangays.json").read_text(encoding="utf-8"))
+    for k, path in enumerate(sorted((out / "municipality-outlines").iterdir())):
+        town = json.loads(path.read_text(encoding="utf-8"))
+        members = [b for b, barangay in enumerate(barangays) if barangay["municipality"] == k]
+        assert [b["barangay"] for b in town["barangays"]] == members
+        for entry in town["barangays"]:
+            lng, lat = barangays[entry["barangay"]]["center"]
+            west, south, east, north = entry["bbox"]
+            assert west <= lng <= east and south <= lat <= north
+
+
+def test_one_outline_per_region_and_province(result, tmp_path):
+    out = tmp_path / "snapshot"
+    manifest = fmt.write(result.snapshot, out)
+    for level, folder in (("regions", "region-outlines"), ("provinces", "province-outlines")):
+        assert manifest[folder.replace("-", "_")] == folder
+        areas = result.snapshot.places[level]
+        files = sorted((out / folder).iterdir())
+        assert [f.name for f in files] == [f"{k:04d}.json" for k in range(len(areas))]
+        for area, path in zip(areas, files, strict=True):
+            west, south, east, north = json.loads(path.read_text(encoding="utf-8"))["bbox"]
+            area_west, area_south, area_east, area_north = area["bbox"]
+            assert area_west <= west <= east <= area_east
+            assert area_south <= south <= north <= area_north
+
+
+def test_borders_have_a_file_per_level(result, tmp_path):
+    out = tmp_path / "snapshot"
+    manifest = fmt.write(result.snapshot, out)
+    assert manifest["borders"] == {
+        "region": "borders/regions.json",
+        "province": "borders/provinces.json",
+        "municipality": "borders/municipalities.json",
+        "barangay": "borders/barangays.json",
+    }
+    for path in manifest["borders"].values():
+        assert isinstance(json.loads((out / path).read_text(encoding="utf-8"))["lines"], list)
+
+
+def test_sites_out_of_project_order_are_refused(result, tmp_path):
+    import dataclasses
+
+    sites = dict(result.snapshot.sites)
+    sites["project"] = sites["project"][::-1].copy()
+    with pytest.raises(ValueError, match="ordered by project"):
+        fmt.write(dataclasses.replace(result.snapshot, sites=sites), tmp_path / "snapshot")
+
+
+def test_regions_carry_readable_labels(result):
+    labels = [r["label"] for r in result.snapshot.places["regions"]]
+    assert labels == ["National Capital Region (NCR)", "Central Luzon (Region III)"]
 
 
 def test_places_include_the_country_outline(result):

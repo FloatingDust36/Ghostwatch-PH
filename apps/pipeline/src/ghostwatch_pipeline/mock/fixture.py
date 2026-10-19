@@ -18,14 +18,15 @@ COUNT = 520  # two detail chunks: one full, one partial
 
 
 def squares() -> Geography:
-    """Two regions, each one province with two towns of three 0.01° square barangays."""
+    """Two regions (north to south, as in the real data), each one province with two towns of
+    three 0.01° square barangays."""
     regions = [
-        Area("Region III", "", -1, (120.8, 14.8), (120.7, 14.7, 120.9, 14.9)),
         Area("National Capital Region", "", -1, (121.0, 14.6), (120.95, 14.55, 121.1, 14.7)),
+        Area("Region III", "", -1, (120.8, 14.8), (120.7, 14.7, 120.9, 14.9)),
     ]
     provinces = [
-        Area("Bulacan", "0301400000", 0, (120.8, 14.8), (120.7, 14.7, 120.9, 14.9)),
-        Area("Metropolitan Manila", "1307400000", 1, (121.0, 14.6), (120.95, 14.55, 121.1, 14.7)),
+        Area("Bulacan", "0301400000", 1, (120.8, 14.8), (120.7, 14.7, 120.9, 14.9)),
+        Area("Metropolitan Manila", "1307400000", 0, (121.0, 14.6), (120.95, 14.55, 121.1, 14.7)),
     ]
     town_names = [["City of Malolos (Capital)", "Hagonoy"], ["Quezon City", "City of Manila"]]
     towns, barangays, shapes = [], [], []
@@ -60,15 +61,29 @@ def squares() -> Geography:
     # Land: each town's strip, slightly wider than its squares, so the gaps between squares are
     # land (as in the real data) and everything else is sea.
     country = shapely.union_all([shapely.box(*t.bbox).buffer(0.002) for t in towns])
-    return Geography(regions, provinces, towns, barangays, shapes, country=country)
+    town_shapes = [shapely.box(*t.bbox) for t in towns]
+    return Geography(
+        regions,
+        provinces,
+        towns,
+        barangays,
+        shapes,
+        country=country,
+        town_shapes=town_shapes,
+        barangay_detail=shapes,  # squares need no simplifying
+    )
 
 
 def squares_profile() -> dict:
     """The real profile, restricted to the regions the square geography has."""
     profile = generate.load_profile()
-    keep = {"Region III", "National Capital Region", "Central Office"}
-    profile["region"] = {k: v for k, v in profile["region"].items() if k in keep}
-    profile["deo"] = [d for d in profile["deo"] if d["region"] in keep]
+    built = {"Region III", "National Capital Region"}
+    offices = built | {generate.CENTRAL_OFFICE}
+    profile["office_region"] = {k: v for k, v in profile["office_region"].items() if k in offices}
+    profile["offices"] = [d for d in profile["offices"] if d["region"] in offices]
+    profile["site_region"] = [
+        r for r in profile["site_region"] if r["office"] in offices and r["site"] in built
+    ]
     return profile
 
 

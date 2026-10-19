@@ -1,35 +1,67 @@
 import { describe, expect, it } from 'vitest'
-import { NOT_SCORED, SCORE_SCALE, type Points } from '../data'
-import { bandWeight, columnHeight, hexHeight, hexShare, mappedPoints } from './layers'
+import { NOT_SCORED, SCORE_SCALE, type Projects, type Sites } from '../data'
+import {
+  bandWeight,
+  columnHeight,
+  distinctProjects,
+  hexHeight,
+  hexShare,
+  mappedSites,
+} from './layers'
 
-function points(rows: { lng: number; band: number }[]): Points {
-  const n = rows.length
-  return {
-    count: n,
+/** Sites (each naming its project, NaN = no map point) and the projects' bands. */
+function table(rows: { project: number; lng: number }[], bands: number[]) {
+  const projects = {
+    count: bands.length,
+    band: Uint8Array.from(bands),
+    score: new Uint8Array(bands.length),
+  } as unknown as Projects
+  const sites = {
+    count: rows.length,
     lng: Float32Array.from(rows, (r) => r.lng),
     lat: Float32Array.from(rows, (r) => (Number.isNaN(r.lng) ? NaN : 14.8)),
-    award: new Float32Array(n),
-    signals: new Uint16Array(n),
-    municipality: new Uint16Array(n),
-    score: new Uint8Array(n),
-    band: Uint8Array.from(rows, (r) => r.band),
-    categoryGroup: new Uint8Array(n),
-    region: new Uint8Array(n),
-  }
+    project: Uint32Array.from(rows, (r) => r.project),
+  } as unknown as Sites
+  return { sites, projects }
 }
 
-describe('mappedPoints', () => {
-  it('keeps only projects with a location, and averages their weights', () => {
-    const mapped = mappedPoints(
-      points([
-        { lng: 120.8, band: 2 },
-        { lng: NaN, band: 2 },
-        { lng: 120.9, band: 0 },
-      ]),
+describe('mappedSites', () => {
+  it('keeps only sites with a map point, averaging each project once', () => {
+    const { sites, projects } = table(
+      [
+        { project: 0, lng: 120.8 },
+        { project: 0, lng: 120.81 }, // a second site of the flagged project
+        { project: 1, lng: NaN },
+        { project: 2, lng: 120.9 },
+      ],
+      [2, 2, 0],
     )
-    expect([...mapped.index]).toEqual([0, 2])
-    expect([...mapped.column]).toEqual([0, -1, 1]) // project -> its column, or -1 if unmapped
+    const mapped = mappedSites(sites, projects)
+    expect([...mapped.index]).toEqual([0, 1, 3])
+    expect([...mapped.column]).toEqual([0, 1, -1, 2]) // site -> its column, or -1
+    expect(mapped.projectCount).toBe(2)
     expect(mapped.average).toBeCloseTo((bandWeight(2) + bandWeight(0)) / 2)
+  })
+
+  it('keeps only sites that pass the filters, averaging over the same set', () => {
+    const { sites, projects } = table(
+      [
+        { project: 0, lng: 120.8 },
+        { project: 1, lng: 120.9 },
+      ],
+      [2, 0],
+    )
+    const mapped = mappedSites(sites, projects, Uint8Array.from([1, 0]))
+    expect([...mapped.index]).toEqual([0])
+    expect([...mapped.column]).toEqual([0, -1])
+    expect(mapped.average).toBeCloseTo(bandWeight(2))
+  })
+})
+
+describe('distinctProjects', () => {
+  it('counts a project with several sites in one hex once', () => {
+    expect(distinctProjects([0, 1, 2], Uint32Array.from([7, 7, 9])).sort()).toEqual([7, 9])
+    expect(distinctProjects([2], Uint32Array.from([7, 7, 9]))).toEqual([9])
   })
 })
 

@@ -32,6 +32,15 @@ describe('mapSearchSchema', () => {
     expect(parse({ project: 'x'.repeat(41) }).project).toBeUndefined()
   })
 
+  it('keeps filter words and drops anything else in their place', () => {
+    expect(parse({ category: 'roads,bridges', band: 'worth-a-closer-look' })).toEqual({
+      category: 'roads,bridges',
+      band: 'worth-a-closer-look',
+    })
+    expect(parse({ region: '<script>' }).region).toBeUndefined()
+    expect(parse({ signal: 42 }).signal).toBeUndefined()
+  })
+
   it('drops unknown keys', () => {
     expect(parse({ zoom: 5, utm_source: 'x' })).toEqual({ zoom: 5 })
   })

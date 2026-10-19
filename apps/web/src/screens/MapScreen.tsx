@@ -13,19 +13,24 @@ import {
   loadPublicData,
   NOT_SCORED,
   retryPublicData,
+  type AreaKind,
   type PublicData,
 } from '../data'
 import { CenterPin } from '../map/CenterPin'
-import { mappedPoints } from '../map/layers'
+import { mappedSites } from '../map/layers'
 import { BarangayIndex, describePlace, type PlaceLookup } from '../map/places'
 import { currentPosition } from '../map/location'
+import { readMapColors } from '../map/colors'
 import { ProjectMap } from '../map/ProjectMap'
-import type { TownMatch } from '../map/towns'
+import { AreaFocus } from '../map/AreaFocus'
+import { focusArea, focusPlaceName, leftFocus, type PlaceFocus } from '../map/focus'
+import { bordersInView, useLevelBorders } from '../map/levelBorders'
+import { levelAt } from '../map/levels'
+import type { MunicipalityMatch } from '../map/municipalities'
 import {
   COLUMNS_FROM_ZOOM,
-  flightDuration,
+  flyToArea,
   MAP_ID,
-  OPENING_TILT,
   searchFromView,
   viewFromSearch,
   type View,
@@ -35,8 +40,29 @@ import type { Theme } from '../theme/theme'
 import { useTheme } from '../theme/useTheme'
 import styles from './MapScreen.module.css'
 import { SearchBox } from '../search/SearchBox'
+import { areaInView, summarize, summaryText } from '../state/areaSummary'
+import {
+  filtersFromSearch,
+  isFiltering,
+  matches,
+  searchFromFilters,
+  type Filters,
+} from '../state/filters'
+import { AreaSummary } from './AreaSummary'
+import type { SiteItem } from './CardDetails'
+import { FilterChips } from './FilterChips'
+import { FilterButton, FilterPanel } from './FilterPanel'
 import { ProjectCard } from './ProjectCard'
-import { offMapPlace, projectPlace, useOpenProject } from './useOpenProject'
+import { UnpinnedBadge, UnpinnedList } from './Unpinned'
+import {
+  offMapPlace,
+  pinnedSites,
+  FIT_UP_TO,
+  centerOf,
+  placeShape,
+  projectPlace,
+  useOpenProject,
+} from './useOpenProject'
 import { Welcome } from './Welcome'
 
 export function MapScreen() {
@@ -80,7 +106,9 @@ export function MapScreen() {
 
 function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () => void }) {
   const data = use(loadPublicData())
-  const mapped = useMemo(() => mappedPoints(data.points), [data])
+  // Every site on the map (for opening a project, even if filters hide it), and those the
+  // filters keep.
+  const allMapped = useMemo(() => mappedSites(data.sites, data.projects), [data])
   const search = useSearch({ from: '/' })
   const navigate = useNavigate({ from: '/' })
   // Read the shared link once; after that the map owns the view (and the open project) and
@@ -95,32 +123,57 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const lookup = usePlaceLookup(data)
   const { [MAP_ID]: map } = useMap()
 
+  const [filters, setFiltersState] = useState(() => filtersFromSearch(search, data.manifest))
+  const [filtering, setFiltering] = useState(false) // the panel is open
+  const active = isFiltering(filters)
+  const matched = useMemo(
+    () => (active ? matches(data.projects, data.sites, filters) : null),
+    [active, data, filters],
+  )
+  const include = useMemo(
+    () => (matched ? (i: number) => matched.projects[i] === 1 : undefined),
+    [matched],
+  )
+  const mapped = useMemo(
+    () => (matched ? mappedSites(data.sites, data.projects, matched.sites) : allMapped),
+    [matched, data, allMapped],
+  )
+  const matching = matched?.count ?? data.projects.count
+  const [unpinnedList, setUnpinnedList] = useState<{ place: string; projects: number[] } | null>(
+    null,
+  )
+  const setFilters = (next: Filters) => {
+    setFiltersState(next)
+    void navigate({
+      search: (prev) => ({ ...prev, ...searchFromFilters(next, data.manifest) }),
+      replace: true,
+    })
+  }
+  const activeCount =
+    filters.groups.length + filters.regions.length + filters.bands.length + filters.signals.length
+
+  // The place picked (any level): its border drawn, the rest faded, until the map leaves it.
+  const [focus, setFocus] = useState<PlaceFocus | null>(null)
+  const mapColors = useMemo(() => readMapColors(theme), [theme])
+
   const closeWelcome = useCallback(() => {
     markWelcomeDone()
     setWelcome(false)
   }, [])
-  const flyToTown = (index: number) => {
-    const [west, south, east, north] = data.places.municipalities[index].bbox
-    map?.fitBounds([west, south, east, north], {
-      ...OPENING_TILT,
-      padding: 60,
-      maxZoom: 14,
-      duration: flightDuration(),
+  /** Fit a place to the screen and focus it once the map lands there. */
+  const focusPlace = (kind: AreaKind, index: number) => {
+    setFocus(null) // the old focus lets go; the new one starts once the map lands
+    void placeShape(data, kind, index).then((shape) => {
+      if (map && shape) {
+        flyToArea(map, shape.bbox, undefined, FIT_UP_TO[kind], () =>
+          setFocus({ kind, index, ...shape, home: centerOf(map) }),
+        )
+      }
     })
   }
-  const flyToBarangay = (index: number) => {
-    const barangay = lookup?.barangays[index]
-    if (!barangay) return
-    map?.flyTo({
-      center: barangay.center,
-      zoom: 15,
-      pitch: OPENING_TILT.pitch,
-      duration: flightDuration(),
-    })
-  }
-  const pickTown = (town: TownMatch) => {
+  const pickMunicipality = (municipality: MunicipalityMatch) => {
     closeWelcome()
-    flyToTown(town.index)
+    focusPlace('municipality', municipality.index)
   }
   const locateMe = async () => {
     await currentPosition() // rejects with a message the welcome shows; then search instead
@@ -132,6 +185,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     (next: View) => {
       setView(next)
       setMoving(false)
+      setFocus((current) => (current !== null && leftFocus(current, next) ? null : current))
       void navigate({ search: (prev) => ({ ...prev, ...searchFromView(next) }), replace: true })
     },
     [navigate],
@@ -139,22 +193,64 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const onMoveStart = useCallback(() => setMoving(true), [])
   const clearNotice = useCallback(() => setNotice(null), [])
 
-  const place = useMemo(
-    () => (view && lookup ? describePlace(lookup, view.longitude, view.latitude, view.zoom) : null),
-    [view, lookup],
+  // While a place is in focus, the pin and the summary describe it, whatever the zoom.
+  const place = useMemo(() => {
+    if (focus && lookup) return focusPlaceName(data.places, lookup.barangays, focus)
+    return view && lookup ? describePlace(lookup, view.longitude, view.latitude, view.zoom) : null
+  }, [view, lookup, focus, data])
+  const zoom = view?.zoom ?? initialView?.zoom ?? 0
+  const loadedBorders = useLevelBorders(data, view ? levelAt(view.zoom) : null)
+  const borders = useMemo(
+    () =>
+      view ? bordersInView(loadedBorders, levelAt(view.zoom), [view.longitude, view.latitude]) : [],
+    [loadedBorders, view],
   )
-  const zoom = view?.zoom ?? initialView?.zoom ?? 5
 
-  const { open, returnTo, show, close } = useOpenProject({
+  const summary = useMemo(() => {
+    if (!view) return null
+    const area =
+      focus && lookup
+        ? focusArea(data.places, lookup.barangays, focus)
+        : areaInView(data.places, lookup, view.longitude, view.latitude, view.zoom)
+    const counts = summarize(data.projects, data.sites, area, matched)
+    return { area, text: summaryText(area, counts, active), unpinned: counts.unpinned }
+  }, [view, lookup, focus, data, matched, active])
+  // Where the "not pinned" badge stands: the center of the place the summary is about (none for
+  // the whole country).
+  const badgeCenter = ((): [number, number] | null => {
+    const area = summary?.area
+    if (area?.kind === 'region') return data.places.regions[area.index].center
+    if (area?.kind === 'province') return data.places.provinces[area.index].center
+    if (area?.kind === 'municipality') return data.places.municipalities[area.index].center
+    if (area?.kind === 'barangay') return lookup?.barangays[area.index]?.center ?? null
+    return null
+  })()
+
+  const { open, returnTo, show, showSite, close } = useOpenProject({
     data,
     map,
-    mapped,
+    mapped: allMapped,
     linkedProject: initialProject,
     linkHasView: initialView !== undefined,
     lookup,
     onNotice: setNotice,
+    onFocus: setFocus,
   })
-  const openBand = open ? data.points.band[open.index] : null
+  const openBand = open ? data.projects.band[open.index] : null
+  const openSites = useMemo((): SiteItem[] => {
+    if (!open?.project) return []
+    const first = data.sites.start[open.index]
+    return open.project.sites.map((site, k) => ({
+      row: first + k,
+      place: projectPlace(data, lookup, open.index, open.project, first + k),
+      work: [...new Set(site.components.map((c) => c.type_of_work ?? 'Work'))].join(', '),
+      onMap: !Number.isNaN(data.sites.lng[first + k]),
+    }))
+  }, [open, data, lookup])
+  const openProject = (index: number) => {
+    setUnpinnedList(null)
+    show(index, null, 'fly')
+  }
 
   return (
     // While a card is open, the basemap fades so the columns and the card stand out.
@@ -167,10 +263,28 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         onViewChange={onViewChange}
         onNotice={setNotice}
         locateSignal={locateSignal}
-        selected={open?.index ?? null}
-        onPickProject={show}
+        selected={open?.site ?? null}
+        onPickSite={(site, at) => {
+          setUnpinnedList(null)
+          show(data.sites.project[site], at, 'glide', site)
+        }}
         onPickNothing={close}
-      />
+        focus={focus}
+        borders={borders}
+      >
+        {summary && badgeCenter && summary.unpinned.length > 0 && (
+          <UnpinnedBadge
+            name={summary.area.name}
+            center={badgeCenter}
+            count={summary.unpinned.length}
+            onOpen={() => {
+              close()
+              setUnpinnedList({ place: summary.area.name, projects: summary.unpinned })
+            }}
+          />
+        )}
+        <AreaFocus focus={focus} colors={mapColors} />
+      </ProjectMap>
       {/* The card names the place while it is open, so the pin steps aside. */}
       {!open && <CenterPin lifted={moving} place={place} />}
       <AnimatePresence custom={returnTo}>
@@ -184,8 +298,12 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
                 ? 'Not yet scored'
                 : data.manifest.lookups.bands[openBand]
             }
-            place={projectPlace(data, lookup, open.index, open.project)}
+            place={projectPlace(data, lookup, open.index, open.project, open.site)}
+            onMap={pinnedSites(data, open.index).length > 0}
             offMap={offMapPlace(data, lookup, open.index, open.project)}
+            sites={openSites}
+            currentSite={open.site}
+            onShowSite={showSite}
             mock={data.manifest.kind === 'mock'}
             onOpenRelated={(contractId) =>
               void data.indexOf(contractId).then((index) => {
@@ -197,37 +315,78 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           />
         )}
       </AnimatePresence>
+      <AnimatePresence>
+        {unpinnedList && !open && (
+          <UnpinnedList
+            data={data}
+            place={unpinnedList.place}
+            projects={unpinnedList.projects}
+            onPick={openProject}
+            onClose={() => setUnpinnedList(null)}
+          />
+        )}
+      </AnimatePresence>
       <TopBar
         mock={data.manifest.kind === 'mock'}
         search={
           <SearchBox
             data={data}
             lookup={lookup}
-            onPickTown={(index) => {
+            onPickPlace={(kind, index) => {
               close()
-              flyToTown(index)
+              focusPlace(kind, index)
             }}
-            onPickBarangay={(index) => {
-              close()
-              flyToBarangay(index)
-            }}
-            onPickProject={(index) => show(index, null, 'fly')}
+            onPickProject={openProject}
+            include={include}
           />
         }
       >
+        <FilterButton
+          active={activeCount}
+          open={filtering}
+          onClick={() => setFiltering((f) => !f)}
+        />
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
       </TopBar>
+      <FilterChips
+        manifest={data.manifest}
+        places={data.places}
+        filters={filters}
+        onChange={setFilters}
+      />
+      <AnimatePresence>
+        {filtering && (
+          <FilterPanel
+            manifest={data.manifest}
+            places={data.places}
+            filters={filters}
+            matching={matching}
+            onChange={setFilters}
+            onClose={() => setFiltering(false)}
+          />
+        )}
+      </AnimatePresence>
+      {summary && !open && (
+        <AreaSummary
+          text={summary.text}
+          unpinned={summary.unpinned.length}
+          onShowUnpinned={() =>
+            setUnpinnedList({ place: summary.area.name, projects: summary.unpinned })
+          }
+        />
+      )}
       <Legend
         bands={data.manifest.lookups.bands}
         grouped={zoom < COLUMNS_FROM_ZOOM}
         unmapped={data.manifest.counts.unmapped}
+        showing={active ? { shown: mapped.projectCount, total: allMapped.projectCount } : undefined}
       />
       <Notice message={notice} onDone={clearNotice} />
       <AnimatePresence>
         {welcome && (
           <Welcome
             places={data.places}
-            onPickTown={pickTown}
+            onPickMunicipality={pickMunicipality}
             onLocate={locateMe}
             onSkip={closeWelcome}
           />

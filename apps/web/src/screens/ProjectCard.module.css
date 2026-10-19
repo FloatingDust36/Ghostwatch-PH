@@ -107,6 +107,11 @@
   color: var(--muted);
 }
 
+.more {
+  color: var(--faint);
+  white-space: nowrap;
+}
+
 .facts {
   margin: 0;
   display: grid;

@@ -12,12 +12,12 @@ export function OffMapBadge() {
 
 /**
  * The card's note for a project without coordinates. `shows` is what the map shows instead:
- * the barangay or town the record names, or null when it names neither.
+ * the barangay or the city or municipality the record names, or null when it names neither.
  */
 export function OffMapCallout({
   shows,
 }: {
-  shows: { kind: 'barangay' | 'town'; name: string } | null
+  shows: { kind: 'barangay' | 'municipality'; name: string } | null
 }) {
   return (
     <div className={styles.callout} role="note">
@@ -25,7 +25,7 @@ export function OffMapCallout({
       <p>
         <strong>Not on the map.</strong>{' '}
         {shows
-          ? `Its exact spot isn’t recorded. The map shows ${shows.name}, the ${shows.kind} its record names.`
+          ? `Its exact spot isn’t recorded. The map shows ${shows.name}, the ${shows.kind === 'barangay' ? 'barangay' : 'city or municipality'} its record names.`
           : 'This project has no location on record.'}
       </p>
     </div>

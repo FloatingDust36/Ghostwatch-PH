@@ -1,18 +1,56 @@
 import { describe, expect, it } from 'vitest'
 import type { Barangay, Places } from '../data'
-import { normalize } from '../map/towns'
-import { looksLikeId, matchIds, searchBarangays, searchDescriptions } from './search'
+import { normalize } from '../map/municipalities'
+import {
+  looksLikeId,
+  matchIds,
+  searchBarangays,
+  searchDescriptions,
+  searchProvinces,
+  searchRegions,
+} from './search'
 
 const at = {
   center: [0, 0] as [number, number],
   bbox: [0, 0, 1, 1] as [number, number, number, number],
 }
 const places: Places = {
-  regions: [{ name: 'Region III', ...at }],
+  regions: [{ name: 'Region III', label: 'Central Luzon (Region III)', ...at }],
   provinces: [{ name: 'Bulacan', region: 0, psgc: '', ...at }],
   municipalities: [{ name: 'City of Malolos (Capital)', province: 0, psgc: '', ...at }],
 }
 const barangay = (name: string): Barangay => ({ name, municipality: 0, psgc: '', center: [0, 0] })
+
+describe('searchRegions and searchProvinces', () => {
+  const country: Places = {
+    regions: [
+      { name: 'National Capital Region', label: 'National Capital Region (NCR)', ...at },
+      { name: 'Region III', label: 'Central Luzon (Region III)', ...at },
+    ],
+    provinces: [
+      { name: 'Metropolitan Manila First District', region: 0, psgc: '1307400000', ...at },
+      { name: 'Bulacan', region: 1, psgc: '0301400000', ...at },
+      { name: 'City of Isabela (not a province)', region: 1, psgc: '', ...at },
+    ],
+    municipalities: [],
+  }
+  it('finds a region by its label, its DPWH name, or another name people use', () => {
+    expect(searchRegions(country, 'central').map((r) => r.index)).toEqual([1])
+    expect(searchRegions(country, 'region iii').map((r) => r.index)).toEqual([1])
+    expect(searchRegions(country, 'metro manila')[0]).toEqual({
+      index: 0,
+      name: 'National Capital Region (NCR)',
+      where: 'Philippines',
+    })
+  })
+  it('finds real provinces only, with their region', () => {
+    expect(searchProvinces(country, 'bula')).toEqual([
+      { index: 1, name: 'Bulacan', where: 'Central Luzon (Region III)' },
+    ])
+    expect(searchProvinces(country, 'metro')).toEqual([]) // Metro Manila's districts
+    expect(searchProvinces(country, 'isabela')).toEqual([]) // a stand-in, not a province
+  })
+})
 
 describe('searchBarangays', () => {
   const barangays = [

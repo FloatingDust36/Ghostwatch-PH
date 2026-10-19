@@ -10,6 +10,13 @@
   z-index: 4;
 }
 
+.showing {
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--edge);
+  font-weight: var(--weight-label);
+}
+
 .lead {
   margin: 0 0 var(--space-2);
   color: var(--muted);

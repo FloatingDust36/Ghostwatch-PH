@@ -6,15 +6,17 @@ async function waitForMap(page: Page) {
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
 }
 
-test('a first visit asks where you live, then flies to the town you pick', async ({ page }) => {
+test('a first visit asks where you live, then flies to the city or municipality you pick', async ({
+  page,
+}) => {
   await page.goto('/')
   await waitForMap(page)
   await expect(welcome(page)).toBeVisible()
 
-  await page.getByRole('combobox', { name: 'Search your town or city' }).fill('malolos')
+  await page.getByRole('combobox', { name: 'Search your city or municipality' }).fill('malolos')
   await page.getByRole('option', { name: /Malolos City/ }).click()
   await expect(welcome(page)).toBeHidden()
-  await expect(page).toHaveURL(/lat=14\.8\d*&lng=120\.8\d*&zoom=1[0-4]/, { timeout: 15_000 })
+  await expect(page).toHaveURL(/lat=14\.8\d*&lng=120\.8\d*&zoom=[5-9]/, { timeout: 15_000 })
   await expect(page.getByRole('status', { name: 'Place at the center of the map' })).toContainText(
     'Malolos City',
   )
@@ -24,14 +26,14 @@ test('a first visit asks where you live, then flies to the town you pick', async
   await expect(welcome(page)).toBeHidden()
 })
 
-test('a town picked before the map finishes loading stays picked', async ({ page }) => {
-  // A slow connection: the basemap style arrives after the town is chosen.
+test('a city picked before the map finishes loading stays picked', async ({ page }) => {
+  // A slow connection: the basemap style arrives after the city is chosen.
   await page.route('**/map-styles/*.json', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 4000))
     await route.continue()
   })
   await page.goto('/')
-  await page.getByRole('combobox', { name: 'Search your town or city' }).fill('malolos')
+  await page.getByRole('combobox', { name: 'Search your city or municipality' }).fill('malolos')
   await page.getByRole('option', { name: /Malolos City/ }).click()
   await expect(page).toHaveURL(/lat=14\.8\d*&lng=120\.8\d*/, { timeout: 15_000 })
   await page.waitForTimeout(3000) // past the moment the style loads
@@ -47,7 +49,7 @@ test('skipping shows the whole country', async ({ page }) => {
 })
 
 test('a shared link goes straight to its view', async ({ page }) => {
-  await page.goto('/?lat=14.835&lng=120.815&zoom=13.2&pitch=55&bearing=-18')
+  await page.goto('/?lat=14.835&lng=120.815&zoom=8&pitch=55&bearing=-18')
   await waitForMap(page)
   await expect(welcome(page)).toBeHidden()
 })
@@ -74,6 +76,8 @@ test('a refused location keeps the welcome open with an explanation', async ({ b
   await waitForMap(page)
   await page.getByRole('button', { name: 'Use my location' }).click()
   await expect(welcome(page).getByRole('alert')).toContainText('turned off for this site')
-  await expect(page.getByRole('combobox', { name: 'Search your town or city' })).toBeVisible()
+  await expect(
+    page.getByRole('combobox', { name: 'Search your city or municipality' }),
+  ).toBeVisible()
   await context.close()
 })

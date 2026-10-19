@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Marker, useControl, useMap } from 'react-map-gl/maplibre'
 import { insidePhilippinesArea, locationProblem } from './location'
+import { mapZoom } from './view'
 import styles from './MyLocation.module.css'
 
 /**
@@ -62,7 +63,7 @@ export function MyLocation({
           const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
           map.flyTo({
             center: [here.lng, here.lat],
-            zoom: Math.max(map.getZoom(), 15),
+            zoom: Math.max(map.getZoom(), mapZoom(map, 10)), // street level
             duration: still ? 0 : 1600,
           })
         }

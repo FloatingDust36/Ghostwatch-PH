@@ -48,6 +48,14 @@ export function explainSignal(signal: Signal): SignalText {
         title: `The ${documentName(signal.document)} says ${pesoShort(signal.document_value)}; the record says ${pesoShort(signal.record_value)}`,
         detail: 'The contract document and the public record disagree. One of them may be wrong.',
       }
+    case 'location_mismatch': {
+      const one = signal.sites.length === 1
+      return {
+        title: `${one ? '1 site is' : `${signal.sites.length} sites are`} labelled ${signal.labelled}, but ${one ? 'its map point is' : 'their map points are'} in ${signal.found}`,
+        detail:
+          'The record names one place and its map points show another. It may be a slip (some cities and municipalities share a name across provinces), but it’s worth checking where the work really is.',
+      }
+    }
   }
 }
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { hexRadiusMeters, searchFromView, viewFromSearch } from './view'
+import {
+  countryZoom,
+  hexRadiusMeters,
+  nationalCenter,
+  searchFromView,
+  viewFromSearch,
+} from './view'
 
 describe('viewFromSearch', () => {
   it('needs latitude, longitude, and zoom', () => {
@@ -41,8 +47,26 @@ describe('searchFromView', () => {
 
 describe('hexRadiusMeters', () => {
   it('shrinks as you zoom in', () => {
-    const radii = [5, 6, 7, 8].map(hexRadiusMeters)
+    const radii = [0, 1, 2, 3, 5, 6.5].map(hexRadiusMeters)
     expect([...radii].sort((a, b) => b - a)).toEqual(radii)
-    expect(new Set(radii).size).toBe(4)
+    expect(new Set(radii).size).toBe(6)
+  })
+})
+
+describe('countryZoom', () => {
+  it('matches MapLibre fitting the country at the opening angle', () => {
+    // Measured with map.cameraForBounds(PHILIPPINES, { padding: 16, bearing: -18 }) in Edge.
+    expect(countryZoom(1920, 910)).toBeCloseTo(5.01, 2)
+    expect(countryZoom(1280, 720)).toBeCloseTo(4.659, 2)
+    expect(countryZoom(390, 844)).toBeCloseTo(4.12, 2)
+    expect(countryZoom(800, 1280)).toBeCloseTo(5.221, 2)
+  })
+})
+
+describe('nationalCenter', () => {
+  it('is the middle of the country on the map, where a fit centers it', () => {
+    const { longitude, latitude } = nationalCenter()
+    expect(longitude).toBeCloseTo(121.75, 5)
+    expect(latitude).toBeCloseTo(12.9867, 3) // north of the plain average (12.85): Mercator
   })
 })

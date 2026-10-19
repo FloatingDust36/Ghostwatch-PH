@@ -8,8 +8,8 @@ test.skip(!process.env.PERF, 'set PERF=1 to run performance checks')
 
 const CASES = [
   ['national view, hex-bins', '/'],
-  ['Luzon tilted, hex-bins', '/?lat=15.2&lng=121.0&zoom=6.6&pitch=50&bearing=-10'],
-  ['Metro Manila, single columns', '/?lat=14.6&lng=121.0&zoom=10.5&pitch=55&bearing=-18'],
+  ['Luzon tilted, hex-bins', '/?lat=15.2&lng=121.0&zoom=2&pitch=50&bearing=-10'],
+  ['Metro Manila, single columns', '/?lat=14.6&lng=121.0&zoom=9&pitch=55&bearing=-18'],
 ] as const
 
 for (const [name, path] of CASES) {

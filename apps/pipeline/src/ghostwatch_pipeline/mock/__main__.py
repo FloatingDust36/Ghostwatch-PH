@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from ghostwatch_pipeline.mock import generate, geography
-from ghostwatch_pipeline.paths import BOUNDARIES, PUBLIC
+from ghostwatch_pipeline.paths import PLACES, PUBLIC
 from ghostwatch_pipeline.publish import format as fmt
 
 
@@ -20,7 +20,7 @@ def main() -> None:
     args = parser.parse_args()
 
     started = time.time()
-    geo = geography.load(BOUNDARIES)
+    geo = geography.load(PLACES)  # built by: python -m ghostwatch_pipeline.places
     result = generate.generate(generate.load_profile(), geo, args.count)
     fmt.write(result.snapshot, Path(args.out))
     print(json.dumps(result.stats, ensure_ascii=False, indent=2))

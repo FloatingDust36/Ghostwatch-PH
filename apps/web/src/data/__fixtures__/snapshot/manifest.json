@@ -1,12 +1,13 @@
 {
-  "format_version": 1,
+  "format_version": 2,
   "kind": "mock",
   "snapshot_id": "mock-2026-10-16",
   "generated_at": "2026-10-16T00:00:00Z",
   "counts": {
     "projects": 520,
-    "mapped": 460,
-    "unmapped": 60
+    "sites": 532,
+    "mapped": 457,
+    "unmapped": 63
   },
   "chunk_size": 500,
   "sources": [
@@ -23,10 +24,16 @@
       "retrieved_at": "2026-10-16"
     },
     {
-      "name": "Philippine Barangay Boundaries (PSGC © PSA; boundaries © NAMRIA)",
-      "url": "https://github.com/bendlikeabamboo/barangay-boundaries-repository",
-      "license": "MIT",
-      "retrieved_at": "2026-10-16"
+      "name": "Philippines Subnational Administrative Boundaries (NAMRIA and PSA, published by OCHA)",
+      "url": "https://data.humdata.org/dataset/cod-ab-phl",
+      "license": "CC BY-IGO 3.0",
+      "retrieved_at": "2026-10-17"
+    },
+    {
+      "name": "Philippine Standard Geographic Code, 3rd quarter 2026 (PSA)",
+      "url": "https://psa.gov.ph/classification/psgc",
+      "license": "Acknowledgement of the PSA as the source",
+      "retrieved_at": "2026-10-17"
     }
   ],
   "lookups": {
@@ -39,9 +46,8 @@
       "Other"
     ],
     "regions": [
-      "Region III",
       "National Capital Region",
-      "Central Office"
+      "Region III"
     ],
     "signals": [
       "few_bidders",
@@ -49,7 +55,8 @@
       "fast_finish",
       "near_duplicate",
       "concentration",
-      "doc_mismatch"
+      "doc_mismatch",
+      "location_mismatch"
     ],
     "bands": [
       "Nothing unusual",
@@ -57,9 +64,40 @@
       "Worth a closer look"
     ]
   },
-  "points": {
-    "file": "points.bin",
-    "bytes": 10400,
+  "projects": {
+    "file": "projects.bin",
+    "bytes": 4680,
+    "columns": [
+      {
+        "name": "award",
+        "type": "float32",
+        "offset": 0
+      },
+      {
+        "name": "signals",
+        "type": "uint16",
+        "offset": 2080
+      },
+      {
+        "name": "score",
+        "type": "uint8",
+        "offset": 3120
+      },
+      {
+        "name": "band",
+        "type": "uint8",
+        "offset": 3640
+      },
+      {
+        "name": "category_group",
+        "type": "uint8",
+        "offset": 4160
+      }
+    ]
+  },
+  "sites": {
+    "file": "sites.bin",
+    "bytes": 9576,
     "columns": [
       {
         "name": "lng",
@@ -69,44 +107,43 @@
       {
         "name": "lat",
         "type": "float32",
-        "offset": 2080
+        "offset": 2128
       },
       {
-        "name": "award",
-        "type": "float32",
-        "offset": 4160
+        "name": "project",
+        "type": "uint32",
+        "offset": 4256
       },
       {
-        "name": "signals",
+        "name": "barangay",
         "type": "uint16",
-        "offset": 6240
+        "offset": 6384
       },
       {
         "name": "municipality",
         "type": "uint16",
-        "offset": 7280
+        "offset": 7448
       },
       {
-        "name": "score",
+        "name": "province",
         "type": "uint8",
-        "offset": 8320
-      },
-      {
-        "name": "band",
-        "type": "uint8",
-        "offset": 8840
-      },
-      {
-        "name": "category_group",
-        "type": "uint8",
-        "offset": 9360
+        "offset": 8512
       },
       {
         "name": "region",
         "type": "uint8",
-        "offset": 9880
+        "offset": 9044
       }
     ]
   },
-  "barangay_outlines": "barangay-outlines.json"
+  "barangay_outlines": "barangay-outlines.json",
+  "municipality_outlines": "municipality-outlines",
+  "region_outlines": "region-outlines",
+  "province_outlines": "province-outlines",
+  "borders": {
+    "region": "borders/regions.json",
+    "province": "borders/provinces.json",
+    "municipality": "borders/municipalities.json",
+    "barangay": "borders/barangays.json"
+  }
 }

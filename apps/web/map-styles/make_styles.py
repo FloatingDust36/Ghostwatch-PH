@@ -30,12 +30,46 @@ REMOVE = {
     "highway-shield-non-us",
     "highway-shield-us-interstate",
     "road_shield_us",
+    # Small waterways (streams, canals, drains) and every water name; rivers and the sea stay.
+    "waterway_tunnel",
+    "waterway-other",
+    "waterway-other-intermittent",
+    "waterway-stream-canal",
+    "waterway-stream-canal-intermittent",
+    "waterway_line_label",
+    "water_name_point_label",
+    "water_name_line_label",
+    # Names that aren't one of the app's levels (country, region, province, city or municipality,
+    # barangay): islands, sitios, hamlets, neighbourhoods, and airports. Airport grounds stay.
+    "label_other",
+    "airport",
+    # OpenStreetMap's own boundary lines: the app draws the borders of the level in view itself
+    # (NAMRIA's, apps/web/src/map/LevelBorders.tsx).
+    "boundary_2",
+    "boundary_3",
+    "boundary_disputed",
+    # Ferry routes: not infrastructure, and where they overlap they make the sea noisy.
+    "ferry",
 }
 # Colored land-use patches, toned down to soft hints.
 MUTE = {"landuse-commercial", "landuse-industrial", "landuse-hospital", "landuse-school"}
 MUTE_SATURATION = 0.35
-# Street names appear only when zoomed in close.
-LABEL_MINZOOM = {"highway-name-major": 13.5, "highway-name-minor": 16.5, "highway-name-path": 17}
+
+
+# Roads are left out entirely, with their bridges, tunnels, piers, and names: the columns are the
+# subject, and place names, water, and parks are enough to find your way. Railways and airport
+# grounds stay.
+def is_road(layer_id: str) -> bool:
+    if "railway" in layer_id:
+        return False
+    return layer_id.startswith(("highway", "bridge-", "tunnel-", "road_"))
+
+
+# Place names follow the app's zoom levels (apps/web/src/map/levels.ts): city and municipality
+# names from the province level, barangay names from the barangay level. Those depend on the
+# screen's size (ADR 0017), so the app sets the exact zooms at runtime; these are defaults for a
+# typical desktop. Big cities keep showing from far out, for finding your way.
+MINZOOM = {"label_town": 8, "label_village": 13}
 
 # Dark palette (docs/design.md)
 DARK_BG = "#121b2b"
@@ -83,7 +117,9 @@ def map_colors(value, fn):
 
 def quiet(style):
     style = copy.deepcopy(style)
-    style["layers"] = [layer for layer in style["layers"] if layer["id"] not in REMOVE]
+    style["layers"] = [
+        layer for layer in style["layers"] if layer["id"] not in REMOVE and not is_road(layer["id"])
+    ]
     for layer in style["layers"]:
         if layer["id"] in MUTE:
             paint = layer["paint"]
@@ -91,8 +127,8 @@ def quiet(style):
                 paint["fill-color"],
                 lambda hue, lum, sat, alpha: (hue, lum, sat * MUTE_SATURATION, alpha),
             )
-        if layer["id"] in LABEL_MINZOOM:
-            layer["minzoom"] = LABEL_MINZOOM[layer["id"]]
+        if layer["id"] in MINZOOM:
+            layer["minzoom"] = MINZOOM[layer["id"]]
     return style
 
 

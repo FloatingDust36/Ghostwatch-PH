@@ -198,7 +198,7 @@
   "Terminated": 929,
   "Not Yet Started": 853
  },
- "region": {
+ "office_region": {
   "Region III": 25407,
   "Region IV-A": 25128,
   "Region I": 17891,
@@ -398,1105 +398,1105 @@
   "Regular Infra": 198464,
   "Outside Infra": 43157
  },
- "deo": [
+ "offices": [
   {
    "region": "Central Office",
-   "deo": "Flood Control Management Cluster",
+   "office": "Flood Control Management Cluster",
    "count": 187
   },
   {
    "region": "Central Office",
-   "deo": "Roads Management Cluster I (Bilateral)",
+   "office": "Roads Management Cluster I (Bilateral)",
    "count": 54
   },
   {
    "region": "Central Office",
-   "deo": "Roads Management Cluster II (Multilateral)",
+   "office": "Roads Management Cluster II (Multilateral)",
    "count": 27
   },
   {
    "region": "Central Office",
-   "deo": "Buildings and Special Projects Management Cluster",
+   "office": "Buildings and Special Projects Management Cluster",
    "count": 11
   },
   {
    "region": "Central Office",
-   "deo": "Bridges Management Cluster",
+   "office": "Bridges Management Cluster",
    "count": 10
   },
   {
    "region": "Central Office",
-   "deo": "Bureau of Construction",
+   "office": "Bureau of Construction",
    "count": 8
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Abra DEO",
+   "office": "Abra DEO",
    "count": 1754
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Lower Kalinga DEO",
+   "office": "Lower Kalinga DEO",
    "count": 1098
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Mountain Province 1st DEO",
+   "office": "Mountain Province 1st DEO",
    "count": 916
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Baguio City DEO",
+   "office": "Baguio City DEO",
    "count": 876
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Benguet 1st DEO",
+   "office": "Benguet 1st DEO",
    "count": 835
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Benguet 2nd DEO",
+   "office": "Benguet 2nd DEO",
    "count": 748
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Apayao 2nd DEO",
+   "office": "Apayao 2nd DEO",
    "count": 709
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Upper Kalinga DEO",
+   "office": "Upper Kalinga DEO",
    "count": 645
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Cordillera Administrative Region",
+   "office": "Cordillera Administrative Region",
    "count": 632
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Ifugao 1st DEO",
+   "office": "Ifugao 1st DEO",
    "count": 501
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Ifugao 2nd DEO",
+   "office": "Ifugao 2nd DEO",
    "count": 475
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Apayao 1st DEO",
+   "office": "Apayao 1st DEO",
    "count": 418
   },
   {
    "region": "Cordillera Administrative Region",
-   "deo": "Mountain Province 2nd DEO",
+   "office": "Mountain Province 2nd DEO",
    "count": 337
   },
   {
    "region": "National Capital Region",
-   "deo": "Metro Manila 1st DEO",
+   "office": "Metro Manila 1st DEO",
    "count": 3673
   },
   {
    "region": "National Capital Region",
-   "deo": "Metro Manila 3rd DEO",
+   "office": "Metro Manila 3rd DEO",
    "count": 2506
   },
   {
    "region": "National Capital Region",
-   "deo": "Quezon City 1st DEO",
+   "office": "Quezon City 1st DEO",
    "count": 2214
   },
   {
    "region": "National Capital Region",
-   "deo": "North Manila DEO",
+   "office": "North Manila DEO",
    "count": 1764
   },
   {
    "region": "National Capital Region",
-   "deo": "South Manila DEO",
+   "office": "South Manila DEO",
    "count": 1357
   },
   {
    "region": "National Capital Region",
-   "deo": "Quezon City 2nd DEO",
+   "office": "Quezon City 2nd DEO",
    "count": 1334
   },
   {
    "region": "National Capital Region",
-   "deo": "Metro Manila 2nd DEO",
+   "office": "Metro Manila 2nd DEO",
    "count": 1285
   },
   {
    "region": "National Capital Region",
-   "deo": "Las Piñas-Muntinlupa DEO",
+   "office": "Las Piñas-Muntinlupa DEO",
    "count": 1276
   },
   {
    "region": "National Capital Region",
-   "deo": "Malabon-Navotas DEO",
+   "office": "Malabon-Navotas DEO",
    "count": 975
   },
   {
    "region": "National Capital Region",
-   "deo": "National Capital Region",
+   "office": "National Capital Region",
    "count": 524
   },
   {
    "region": "Negros Island Region",
-   "deo": "Negros Occidental 1st DEO",
+   "office": "Negros Occidental 1st DEO",
    "count": 1935
   },
   {
    "region": "Negros Island Region",
-   "deo": "Negros Oriental 2nd DEO",
+   "office": "Negros Oriental 2nd DEO",
    "count": 1189
   },
   {
    "region": "Negros Island Region",
-   "deo": "Bacolod City DEO",
+   "office": "Bacolod City DEO",
    "count": 1083
   },
   {
    "region": "Negros Island Region",
-   "deo": "Negros Oriental 3rd DEO",
+   "office": "Negros Oriental 3rd DEO",
    "count": 1039
   },
   {
    "region": "Negros Island Region",
-   "deo": "Negros Occidental 2nd DEO",
+   "office": "Negros Occidental 2nd DEO",
    "count": 1012
   },
   {
    "region": "Negros Island Region",
-   "deo": "Negros Oriental 1st DEO",
+   "office": "Negros Oriental 1st DEO",
    "count": 994
   },
   {
    "region": "Negros Island Region",
-   "deo": "Negros Occidental 3rd DEO",
+   "office": "Negros Occidental 3rd DEO",
    "count": 985
   },
   {
    "region": "Negros Island Region",
-   "deo": "Negros Occidental 4th DEO",
+   "office": "Negros Occidental 4th DEO",
    "count": 886
   },
   {
    "region": "Negros Island Region",
-   "deo": "Siquijor DEO",
+   "office": "Siquijor DEO",
    "count": 742
   },
   {
    "region": "Negros Island Region",
-   "deo": "Negros Occidental 5th DEO",
+   "office": "Negros Occidental 5th DEO",
    "count": 70
   },
   {
    "region": "Negros Island Region",
-   "deo": "Negros Island Region",
+   "office": "Negros Island Region",
    "count": 26
   },
   {
    "region": "Region I",
-   "deo": "Ilocos Norte 1st DEO",
+   "office": "Ilocos Norte 1st DEO",
    "count": 3366
   },
   {
    "region": "Region I",
-   "deo": "Pangasinan 3rd DEO",
+   "office": "Pangasinan 3rd DEO",
    "count": 2527
   },
   {
    "region": "Region I",
-   "deo": "Region I",
+   "office": "Region I",
    "count": 2286
   },
   {
    "region": "Region I",
-   "deo": "Pangasinan 2nd DEO",
+   "office": "Pangasinan 2nd DEO",
    "count": 1793
   },
   {
    "region": "Region I",
-   "deo": "Pangasinan 1st DEO",
+   "office": "Pangasinan 1st DEO",
    "count": 1562
   },
   {
    "region": "Region I",
-   "deo": "Ilocos Norte 2nd DEO",
+   "office": "Ilocos Norte 2nd DEO",
    "count": 1291
   },
   {
    "region": "Region I",
-   "deo": "Ilocos Sur 2nd DEO",
+   "office": "Ilocos Sur 2nd DEO",
    "count": 1133
   },
   {
    "region": "Region I",
-   "deo": "Pangasinan 4th DEO",
+   "office": "Pangasinan 4th DEO",
    "count": 1102
   },
   {
    "region": "Region I",
-   "deo": "La Union 2nd DEO",
+   "office": "La Union 2nd DEO",
    "count": 1061
   },
   {
    "region": "Region I",
-   "deo": "Ilocos Sur 1st DEO",
+   "office": "Ilocos Sur 1st DEO",
    "count": 943
   },
   {
    "region": "Region I",
-   "deo": "La Union 1st DEO",
+   "office": "La Union 1st DEO",
    "count": 827
   },
   {
    "region": "Region II",
-   "deo": "Isabela 4th DEO",
+   "office": "Isabela 4th DEO",
    "count": 1774
   },
   {
    "region": "Region II",
-   "deo": "Cagayan 2nd DEO",
+   "office": "Cagayan 2nd DEO",
    "count": 1639
   },
   {
    "region": "Region II",
-   "deo": "Isabela 3rd DEO",
+   "office": "Isabela 3rd DEO",
    "count": 1546
   },
   {
    "region": "Region II",
-   "deo": "Cagayan 3rd DEO",
+   "office": "Cagayan 3rd DEO",
    "count": 1423
   },
   {
    "region": "Region II",
-   "deo": "Isabela 1st DEO",
+   "office": "Isabela 1st DEO",
    "count": 1302
   },
   {
    "region": "Region II",
-   "deo": "Quirino DEO",
+   "office": "Quirino DEO",
    "count": 1241
   },
   {
    "region": "Region II",
-   "deo": "Cagayan 1st DEO",
+   "office": "Cagayan 1st DEO",
    "count": 1238
   },
   {
    "region": "Region II",
-   "deo": "Isabela 2nd DEO",
+   "office": "Isabela 2nd DEO",
    "count": 1160
   },
   {
    "region": "Region II",
-   "deo": "Nueva Vizcaya DEO",
+   "office": "Nueva Vizcaya DEO",
    "count": 859
   },
   {
    "region": "Region II",
-   "deo": "Region II",
+   "office": "Region II",
    "count": 750
   },
   {
    "region": "Region II",
-   "deo": "Nueva Vizcaya 2nd DEO",
+   "office": "Nueva Vizcaya 2nd DEO",
    "count": 683
   },
   {
    "region": "Region II",
-   "deo": "Batanes DEO",
+   "office": "Batanes DEO",
    "count": 573
   },
   {
    "region": "Region III",
-   "deo": "Bulacan 1st DEO",
+   "office": "Bulacan 1st DEO",
    "count": 3573
   },
   {
    "region": "Region III",
-   "deo": "Pampanga 1st DEO",
+   "office": "Pampanga 1st DEO",
    "count": 2656
   },
   {
    "region": "Region III",
-   "deo": "Nueva Ecija 1st DEO",
+   "office": "Nueva Ecija 1st DEO",
    "count": 2505
   },
   {
    "region": "Region III",
-   "deo": "Bulacan 2nd DEO",
+   "office": "Bulacan 2nd DEO",
    "count": 2453
   },
   {
    "region": "Region III",
-   "deo": "Tarlac DEO",
+   "office": "Tarlac DEO",
    "count": 2370
   },
   {
    "region": "Region III",
-   "deo": "Nueva Ecija 2nd DEO",
+   "office": "Nueva Ecija 2nd DEO",
    "count": 1605
   },
   {
    "region": "Region III",
-   "deo": "Aurora DEO",
+   "office": "Aurora DEO",
    "count": 1499
   },
   {
    "region": "Region III",
-   "deo": "Region III",
+   "office": "Region III",
    "count": 1236
   },
   {
    "region": "Region III",
-   "deo": "Zambales 1st DEO",
+   "office": "Zambales 1st DEO",
    "count": 1234
   },
   {
    "region": "Region III",
-   "deo": "Pampanga 2nd DEO",
+   "office": "Pampanga 2nd DEO",
    "count": 1168
   },
   {
    "region": "Region III",
-   "deo": "Tarlac 2nd DEO",
+   "office": "Tarlac 2nd DEO",
    "count": 1148
   },
   {
    "region": "Region III",
-   "deo": "Pampanga 3rd DEO",
+   "office": "Pampanga 3rd DEO",
    "count": 1102
   },
   {
    "region": "Region III",
-   "deo": "Bataan 1st DEO",
+   "office": "Bataan 1st DEO",
    "count": 860
   },
   {
    "region": "Region III",
-   "deo": "Bataan 2nd DEO",
+   "office": "Bataan 2nd DEO",
    "count": 853
   },
   {
    "region": "Region III",
-   "deo": "Zambales 2nd DEO",
+   "office": "Zambales 2nd DEO",
    "count": 811
   },
   {
    "region": "Region III",
-   "deo": "Bulacan 3rd DEO",
+   "office": "Bulacan 3rd DEO",
    "count": 226
   },
   {
    "region": "Region III",
-   "deo": "Bataan 3rd DEO",
+   "office": "Bataan 3rd DEO",
    "count": 108
   },
   {
    "region": "Region IV-A",
-   "deo": "Batangas 4th DEO",
+   "office": "Batangas 4th DEO",
    "count": 3357
   },
   {
    "region": "Region IV-A",
-   "deo": "Cavite 1st DEO",
+   "office": "Cavite 1st DEO",
    "count": 1966
   },
   {
    "region": "Region IV-A",
-   "deo": "Batangas 3rd DEO",
+   "office": "Batangas 3rd DEO",
    "count": 1798
   },
   {
    "region": "Region IV-A",
-   "deo": "Quezon 4th DEO",
+   "office": "Quezon 4th DEO",
    "count": 1796
   },
   {
    "region": "Region IV-A",
-   "deo": "Batangas 1st DEO",
+   "office": "Batangas 1st DEO",
    "count": 1679
   },
   {
    "region": "Region IV-A",
-   "deo": "Batangas 2nd DEO",
+   "office": "Batangas 2nd DEO",
    "count": 1590
   },
   {
    "region": "Region IV-A",
-   "deo": "Rizal 1st DEO",
+   "office": "Rizal 1st DEO",
    "count": 1553
   },
   {
    "region": "Region IV-A",
-   "deo": "Quezon 1st DEO",
+   "office": "Quezon 1st DEO",
    "count": 1524
   },
   {
    "region": "Region IV-A",
-   "deo": "Laguna 2nd DEO",
+   "office": "Laguna 2nd DEO",
    "count": 1474
   },
   {
    "region": "Region IV-A",
-   "deo": "Region IV-A",
+   "office": "Region IV-A",
    "count": 1435
   },
   {
    "region": "Region IV-A",
-   "deo": "Quezon 2nd DEO",
+   "office": "Quezon 2nd DEO",
    "count": 1268
   },
   {
    "region": "Region IV-A",
-   "deo": "Quezon 3rd DEO",
+   "office": "Quezon 3rd DEO",
    "count": 1221
   },
   {
    "region": "Region IV-A",
-   "deo": "Laguna 3rd DEO",
+   "office": "Laguna 3rd DEO",
    "count": 1055
   },
   {
    "region": "Region IV-A",
-   "deo": "Rizal 2nd DEO",
+   "office": "Rizal 2nd DEO",
    "count": 987
   },
   {
    "region": "Region IV-A",
-   "deo": "Laguna 1st DEO",
+   "office": "Laguna 1st DEO",
    "count": 869
   },
   {
    "region": "Region IV-A",
-   "deo": "Cavite 2nd DEO",
+   "office": "Cavite 2nd DEO",
    "count": 778
   },
   {
    "region": "Region IV-A",
-   "deo": "Cavite 3rd DEO",
+   "office": "Cavite 3rd DEO",
    "count": 778
   },
   {
    "region": "Region IV-B",
-   "deo": "Mindoro Oriental DEO",
+   "office": "Mindoro Oriental DEO",
    "count": 1534
   },
   {
    "region": "Region IV-B",
-   "deo": "Romblon DEO",
+   "office": "Romblon DEO",
    "count": 1377
   },
   {
    "region": "Region IV-B",
-   "deo": "Region IV-B",
+   "office": "Region IV-B",
    "count": 1370
   },
   {
    "region": "Region IV-B",
-   "deo": "Palawan 2nd DEO",
+   "office": "Palawan 2nd DEO",
    "count": 1228
   },
   {
    "region": "Region IV-B",
-   "deo": "Palawan 1st DEO",
+   "office": "Palawan 1st DEO",
    "count": 1226
   },
   {
    "region": "Region IV-B",
-   "deo": "Mindoro Occidental DEO",
+   "office": "Mindoro Occidental DEO",
    "count": 1206
   },
   {
    "region": "Region IV-B",
-   "deo": "Southern Mindoro DEO",
+   "office": "Southern Mindoro DEO",
    "count": 1181
   },
   {
    "region": "Region IV-B",
-   "deo": "Marinduque DEO",
+   "office": "Marinduque DEO",
    "count": 1112
   },
   {
    "region": "Region IV-B",
-   "deo": "Palawan 3rd DEO",
+   "office": "Palawan 3rd DEO",
    "count": 774
   },
   {
    "region": "Region IX",
-   "deo": "Region IX",
+   "office": "Region IX",
    "count": 1526
   },
   {
    "region": "Region IX",
-   "deo": "Zamboanga City 2nd DEO",
+   "office": "Zamboanga City 2nd DEO",
    "count": 1040
   },
   {
    "region": "Region IX",
-   "deo": "Zamboanga del Sur 2nd DEO",
+   "office": "Zamboanga del Sur 2nd DEO",
    "count": 1025
   },
   {
    "region": "Region IX",
-   "deo": "Zamboanga del Sur 1st DEO",
+   "office": "Zamboanga del Sur 1st DEO",
    "count": 973
   },
   {
    "region": "Region IX",
-   "deo": "Zamboanga Sibugay 2nd DEO",
+   "office": "Zamboanga Sibugay 2nd DEO",
    "count": 893
   },
   {
    "region": "Region IX",
-   "deo": "Zamboanga Sibugay 1st DEO",
+   "office": "Zamboanga Sibugay 1st DEO",
    "count": 844
   },
   {
    "region": "Region IX",
-   "deo": "Zamboanga del Norte 1st DEO",
+   "office": "Zamboanga del Norte 1st DEO",
    "count": 835
   },
   {
    "region": "Region IX",
-   "deo": "Zamboanga del Norte 2nd DEO",
+   "office": "Zamboanga del Norte 2nd DEO",
    "count": 800
   },
   {
    "region": "Region IX",
-   "deo": "Zamboanga del Norte 3rd DEO",
+   "office": "Zamboanga del Norte 3rd DEO",
    "count": 738
   },
   {
    "region": "Region IX",
-   "deo": "Isabela City DEO",
+   "office": "Isabela City DEO",
    "count": 488
   },
   {
    "region": "Region IX",
-   "deo": "Zamboanga del Norte 4th DEO",
+   "office": "Zamboanga del Norte 4th DEO",
    "count": 133
   },
   {
    "region": "Region IX",
-   "deo": "Zamboanga City 1st DEO",
+   "office": "Zamboanga City 1st DEO",
    "count": 13
   },
   {
    "region": "Region V",
-   "deo": "Albay 2nd DEO",
+   "office": "Albay 2nd DEO",
    "count": 1973
   },
   {
    "region": "Region V",
-   "deo": "Region V",
+   "office": "Region V",
    "count": 1923
   },
   {
    "region": "Region V",
-   "deo": "Camarines Norte DEO",
+   "office": "Camarines Norte DEO",
    "count": 1743
   },
   {
    "region": "Region V",
-   "deo": "Camarines Sur 4th DEO",
+   "office": "Camarines Sur 4th DEO",
    "count": 1118
   },
   {
    "region": "Region V",
-   "deo": "Albay 3rd DEO",
+   "office": "Albay 3rd DEO",
    "count": 1023
   },
   {
    "region": "Region V",
-   "deo": "Catanduanes DEO",
+   "office": "Catanduanes DEO",
    "count": 1001
   },
   {
    "region": "Region V",
-   "deo": "Sorsogon DEO",
+   "office": "Sorsogon DEO",
    "count": 938
   },
   {
    "region": "Region V",
-   "deo": "Camarines Sur 5th DEO",
+   "office": "Camarines Sur 5th DEO",
    "count": 908
   },
   {
    "region": "Region V",
-   "deo": "Sorsogon 2nd DEO",
+   "office": "Sorsogon 2nd DEO",
    "count": 851
   },
   {
    "region": "Region V",
-   "deo": "Camarines Sur 1st DEO",
+   "office": "Camarines Sur 1st DEO",
    "count": 827
   },
   {
    "region": "Region V",
-   "deo": "Masbate 2nd DEO",
+   "office": "Masbate 2nd DEO",
    "count": 813
   },
   {
    "region": "Region V",
-   "deo": "Camarines Sur 3rd DEO",
+   "office": "Camarines Sur 3rd DEO",
    "count": 812
   },
   {
    "region": "Region V",
-   "deo": "Camarines Sur 2nd DEO",
+   "office": "Camarines Sur 2nd DEO",
    "count": 706
   },
   {
    "region": "Region V",
-   "deo": "Masbate 3rd DEO",
+   "office": "Masbate 3rd DEO",
    "count": 681
   },
   {
    "region": "Region V",
-   "deo": "Albay 1st DEO",
+   "office": "Albay 1st DEO",
    "count": 628
   },
   {
    "region": "Region V",
-   "deo": "Masbate 1st DEO",
+   "office": "Masbate 1st DEO",
    "count": 455
   },
   {
    "region": "Region VI",
-   "deo": "Iloilo 2nd DEO",
+   "office": "Iloilo 2nd DEO",
    "count": 1753
   },
   {
    "region": "Region VI",
-   "deo": "Aklan DEO",
+   "office": "Aklan DEO",
    "count": 1631
   },
   {
    "region": "Region VI",
-   "deo": "Antique DEO",
+   "office": "Antique DEO",
    "count": 1371
   },
   {
    "region": "Region VI",
-   "deo": "Iloilo 3rd DEO",
+   "office": "Iloilo 3rd DEO",
    "count": 1314
   },
   {
    "region": "Region VI",
-   "deo": "Region VI",
+   "office": "Region VI",
    "count": 1203
   },
   {
    "region": "Region VI",
-   "deo": "Iloilo 1st DEO",
+   "office": "Iloilo 1st DEO",
    "count": 1131
   },
   {
    "region": "Region VI",
-   "deo": "Capiz 2nd DEO",
+   "office": "Capiz 2nd DEO",
    "count": 1002
   },
   {
    "region": "Region VI",
-   "deo": "Iloilo City DEO",
+   "office": "Iloilo City DEO",
    "count": 982
   },
   {
    "region": "Region VI",
-   "deo": "Iloilo 4th DEO",
+   "office": "Iloilo 4th DEO",
    "count": 899
   },
   {
    "region": "Region VI",
-   "deo": "Guimaras DEO",
+   "office": "Guimaras DEO",
    "count": 853
   },
   {
    "region": "Region VI",
-   "deo": "Capiz 1st DEO",
+   "office": "Capiz 1st DEO",
    "count": 769
   },
   {
    "region": "Region VI",
-   "deo": "Iloilo 6th DEO",
+   "office": "Iloilo 6th DEO",
    "count": 153
   },
   {
    "region": "Region VII",
-   "deo": "Bohol 3rd DEO",
+   "office": "Bohol 3rd DEO",
    "count": 1663
   },
   {
    "region": "Region VII",
-   "deo": "Cebu City DEO",
+   "office": "Cebu City DEO",
    "count": 1414
   },
   {
    "region": "Region VII",
-   "deo": "Bohol 1st DEO",
+   "office": "Bohol 1st DEO",
    "count": 1395
   },
   {
    "region": "Region VII",
-   "deo": "Bohol 2nd DEO",
+   "office": "Bohol 2nd DEO",
    "count": 1334
   },
   {
    "region": "Region VII",
-   "deo": "Cebu 1st DEO",
+   "office": "Cebu 1st DEO",
    "count": 1290
   },
   {
    "region": "Region VII",
-   "deo": "Cebu 2nd DEO",
+   "office": "Cebu 2nd DEO",
    "count": 1231
   },
   {
    "region": "Region VII",
-   "deo": "Cebu 6th DEO",
+   "office": "Cebu 6th DEO",
    "count": 1113
   },
   {
    "region": "Region VII",
-   "deo": "Cebu 4th DEO",
+   "office": "Cebu 4th DEO",
    "count": 1060
   },
   {
    "region": "Region VII",
-   "deo": "Cebu 5th DEO",
+   "office": "Cebu 5th DEO",
    "count": 1000
   },
   {
    "region": "Region VII",
-   "deo": "Cebu 3rd DEO",
+   "office": "Cebu 3rd DEO",
    "count": 963
   },
   {
    "region": "Region VII",
-   "deo": "Cebu 7th DEO",
+   "office": "Cebu 7th DEO",
    "count": 738
   },
   {
    "region": "Region VII",
-   "deo": "Region VII",
+   "office": "Region VII",
    "count": 683
   },
   {
    "region": "Region VIII",
-   "deo": "Eastern Samar DEO",
+   "office": "Eastern Samar DEO",
    "count": 1712
   },
   {
    "region": "Region VIII",
-   "deo": "Region VIII",
+   "office": "Region VIII",
    "count": 1427
   },
   {
    "region": "Region VIII",
-   "deo": "Leyte 4th DEO",
+   "office": "Leyte 4th DEO",
    "count": 1263
   },
   {
    "region": "Region VIII",
-   "deo": "Biliran DEO",
+   "office": "Biliran DEO",
    "count": 1261
   },
   {
    "region": "Region VIII",
-   "deo": "Southern Leyte 1st DEO",
+   "office": "Southern Leyte 1st DEO",
    "count": 1171
   },
   {
    "region": "Region VIII",
-   "deo": "Samar 1st DEO",
+   "office": "Samar 1st DEO",
    "count": 1150
   },
   {
    "region": "Region VIII",
-   "deo": "Leyte 1st DEO",
+   "office": "Leyte 1st DEO",
    "count": 1145
   },
   {
    "region": "Region VIII",
-   "deo": "Leyte 2nd DEO",
+   "office": "Leyte 2nd DEO",
    "count": 1028
   },
   {
    "region": "Region VIII",
-   "deo": "Leyte 3rd DEO",
+   "office": "Leyte 3rd DEO",
    "count": 1018
   },
   {
    "region": "Region VIII",
-   "deo": "Leyte 5th DEO",
+   "office": "Leyte 5th DEO",
    "count": 1017
   },
   {
    "region": "Region VIII",
-   "deo": "Northern Samar 1st DEO",
+   "office": "Northern Samar 1st DEO",
    "count": 1006
   },
   {
    "region": "Region VIII",
-   "deo": "Tacloban City DEO",
+   "office": "Tacloban City DEO",
    "count": 756
   },
   {
    "region": "Region VIII",
-   "deo": "Northern Samar 2nd DEO",
+   "office": "Northern Samar 2nd DEO",
    "count": 746
   },
   {
    "region": "Region VIII",
-   "deo": "Samar 2nd DEO",
+   "office": "Samar 2nd DEO",
    "count": 730
   },
   {
    "region": "Region VIII",
-   "deo": "Southern Leyte 2nd DEO",
+   "office": "Southern Leyte 2nd DEO",
    "count": 106
   },
   {
    "region": "Region X",
-   "deo": "Region X",
+   "office": "Region X",
    "count": 3311
   },
   {
    "region": "Region X",
-   "deo": "Bukidnon 2nd DEO",
+   "office": "Bukidnon 2nd DEO",
    "count": 1543
   },
   {
    "region": "Region X",
-   "deo": "Misamis Oriental 1st DEO",
+   "office": "Misamis Oriental 1st DEO",
    "count": 1233
   },
   {
    "region": "Region X",
-   "deo": "Bukidnon 1st DEO",
+   "office": "Bukidnon 1st DEO",
    "count": 1177
   },
   {
    "region": "Region X",
-   "deo": "Misamis Oriental 2nd DEO",
+   "office": "Misamis Oriental 2nd DEO",
    "count": 1142
   },
   {
    "region": "Region X",
-   "deo": "Misamis Occidental 2nd DEO",
+   "office": "Misamis Occidental 2nd DEO",
    "count": 1127
   },
   {
    "region": "Region X",
-   "deo": "Lanao del Norte 1st DEO",
+   "office": "Lanao del Norte 1st DEO",
    "count": 1035
   },
   {
    "region": "Region X",
-   "deo": "Bukidnon 3rd DEO",
+   "office": "Bukidnon 3rd DEO",
    "count": 1026
   },
   {
    "region": "Region X",
-   "deo": "Lanao del Norte 2nd DEO",
+   "office": "Lanao del Norte 2nd DEO",
    "count": 938
   },
   {
    "region": "Region X",
-   "deo": "Misamis Occidental 1st DEO",
+   "office": "Misamis Occidental 1st DEO",
    "count": 882
   },
   {
    "region": "Region X",
-   "deo": "Camiguin DEO",
+   "office": "Camiguin DEO",
    "count": 694
   },
   {
    "region": "Region X",
-   "deo": "Cagayan de Oro City 1st DEO",
+   "office": "Cagayan de Oro City 1st DEO",
    "count": 658
   },
   {
    "region": "Region X",
-   "deo": "Cagayan de Oro City 2nd DEO",
+   "office": "Cagayan de Oro City 2nd DEO",
    "count": 601
   },
   {
    "region": "Region X",
-   "deo": "Iligan City DEO",
+   "office": "Iligan City DEO",
    "count": 184
   },
   {
    "region": "Region X",
-   "deo": "Bukidnon 4th DEO",
+   "office": "Bukidnon 4th DEO",
    "count": 64
   },
   {
    "region": "Region XI",
-   "deo": "Davao de Oro 1st DEO",
+   "office": "Davao de Oro 1st DEO",
    "count": 2281
   },
   {
    "region": "Region XI",
-   "deo": "Davao City DEO",
+   "office": "Davao City DEO",
    "count": 2159
   },
   {
    "region": "Region XI",
-   "deo": "Region XI",
+   "office": "Region XI",
    "count": 1697
   },
   {
    "region": "Region XI",
-   "deo": "Davao del Norte DEO",
+   "office": "Davao del Norte DEO",
    "count": 1659
   },
   {
    "region": "Region XI",
-   "deo": "Davao del Sur DEO",
+   "office": "Davao del Sur DEO",
    "count": 1300
   },
   {
    "region": "Region XI",
-   "deo": "Davao City 2nd DEO",
+   "office": "Davao City 2nd DEO",
    "count": 1238
   },
   {
    "region": "Region XI",
-   "deo": "Davao Occidental DEO",
+   "office": "Davao Occidental DEO",
    "count": 1207
   },
   {
    "region": "Region XI",
-   "deo": "Davao Oriental 1st DEO",
+   "office": "Davao Oriental 1st DEO",
    "count": 1191
   },
   {
    "region": "Region XI",
-   "deo": "Davao Oriental 2nd DEO",
+   "office": "Davao Oriental 2nd DEO",
    "count": 979
   },
   {
    "region": "Region XI",
-   "deo": "Davao de Oro 2nd DEO",
+   "office": "Davao de Oro 2nd DEO",
    "count": 330
   },
   {
    "region": "Region XI",
-   "deo": "Davao del Norte 2nd DEO",
+   "office": "Davao del Norte 2nd DEO",
    "count": 117
   },
   {
    "region": "Region XI",
-   "deo": "Davao City 3rd DEO",
+   "office": "Davao City 3rd DEO",
    "count": 55
   },
   {
    "region": "Region XII",
-   "deo": "Region XII",
+   "office": "Region XII",
    "count": 1446
   },
   {
    "region": "Region XII",
-   "deo": "South Cotabato 1st DEO",
+   "office": "South Cotabato 1st DEO",
    "count": 1369
   },
   {
    "region": "Region XII",
-   "deo": "South Cotabato 2nd DEO",
+   "office": "South Cotabato 2nd DEO",
    "count": 1325
   },
   {
    "region": "Region XII",
-   "deo": "Cotabato 2nd DEO",
+   "office": "Cotabato 2nd DEO",
    "count": 1314
   },
   {
    "region": "Region XII",
-   "deo": "Sultan Kudarat 2nd DEO",
+   "office": "Sultan Kudarat 2nd DEO",
    "count": 1161
   },
   {
    "region": "Region XII",
-   "deo": "Cotabato 1st DEO",
+   "office": "Cotabato 1st DEO",
    "count": 1072
   },
   {
    "region": "Region XII",
-   "deo": "Sarangani DEO",
+   "office": "Sarangani DEO",
    "count": 1048
   },
   {
    "region": "Region XII",
-   "deo": "Sultan Kudarat 1st DEO",
+   "office": "Sultan Kudarat 1st DEO",
    "count": 704
   },
   {
    "region": "Region XII",
-   "deo": "Cotabato City DEO",
+   "office": "Cotabato City DEO",
    "count": 500
   },
   {
    "region": "Region XII",
-   "deo": "Cotabato 3rd DEO",
+   "office": "Cotabato 3rd DEO",
    "count": 443
   },
   {
    "region": "Region XIII",
-   "deo": "Region XIII",
+   "office": "Region XIII",
    "count": 1391
   },
   {
    "region": "Region XIII",
-   "deo": "Surigao del Norte 2nd DEO",
+   "office": "Surigao del Norte 2nd DEO",
    "count": 1210
   },
   {
    "region": "Region XIII",
-   "deo": "Butuan City DEO",
+   "office": "Butuan City DEO",
    "count": 1041
   },
   {
    "region": "Region XIII",
-   "deo": "Surigao del Sur 1st DEO",
+   "office": "Surigao del Sur 1st DEO",
    "count": 1018
   },
   {
    "region": "Region XIII",
-   "deo": "Surigao del Norte 1st DEO",
+   "office": "Surigao del Norte 1st DEO",
    "count": 871
   },
   {
    "region": "Region XIII",
-   "deo": "Dinagat Islands DEO",
+   "office": "Dinagat Islands DEO",
    "count": 831
   },
   {
    "region": "Region XIII",
-   "deo": "Surigao del Sur 2nd DEO",
+   "office": "Surigao del Sur 2nd DEO",
    "count": 830
   },
   {
    "region": "Region XIII",
-   "deo": "Agusan del Sur 2nd DEO",
+   "office": "Agusan del Sur 2nd DEO",
    "count": 737
   },
   {
    "region": "Region XIII",
-   "deo": "Agusan del Norte DEO",
+   "office": "Agusan del Norte DEO",
    "count": 694
   },
   {
    "region": "Region XIII",
-   "deo": "Agusan del Sur 1st DEO",
+   "office": "Agusan del Sur 1st DEO",
    "count": 667
   }
  ],
@@ -1511,6 +1511,296 @@
   "7": 3958,
   "8": 15885
  },
+ "components_per_project": {
+  "1": 228448,
+  "2": 7536,
+  "3": 2009,
+  "4": 793,
+  "5": 470,
+  "6": 349,
+  "7": 264,
+  "8": 212,
+  "9": 163,
+  "10": 149,
+  "11": 103,
+  "12": 1125
+ },
+ "sites": {
+  "pinned": 0.8887,
+  "one_spot": 0.1644
+ },
+ "site_region": [
+  {
+   "office": "Central Office",
+   "site": "National Capital Region",
+   "count": 111
+  },
+  {
+   "office": "Central Office",
+   "site": "Region III",
+   "count": 64
+  },
+  {
+   "office": "Central Office",
+   "site": "Bangsamoro Autonomous Region in Muslim Mindanao",
+   "count": 15
+  },
+  {
+   "office": "Central Office",
+   "site": "Region IV-A",
+   "count": 13
+  },
+  {
+   "office": "Central Office",
+   "site": "Region IX",
+   "count": 12
+  },
+  {
+   "office": "Central Office",
+   "site": "Region II",
+   "count": 11
+  },
+  {
+   "office": "Central Office",
+   "site": "Region X",
+   "count": 10
+  },
+  {
+   "office": "Central Office",
+   "site": "Region XI",
+   "count": 9
+  },
+  {
+   "office": "Central Office",
+   "site": "Region I",
+   "count": 8
+  },
+  {
+   "office": "Central Office",
+   "site": "Region VIII",
+   "count": 7
+  },
+  {
+   "office": "Central Office",
+   "site": "Region VII",
+   "count": 6
+  },
+  {
+   "office": "Central Office",
+   "site": "Region XII",
+   "count": 5
+  },
+  {
+   "office": "Central Office",
+   "site": "Region VI",
+   "count": 4
+  },
+  {
+   "office": "Central Office",
+   "site": "Region XIII",
+   "count": 3
+  },
+  {
+   "office": "Central Office",
+   "site": "Cordillera Administrative Region",
+   "count": 2
+  },
+  {
+   "office": "Central Office",
+   "site": "Region IV-B",
+   "count": 2
+  },
+  {
+   "office": "Central Office",
+   "site": "Negros Island Region",
+   "count": 1
+  },
+  {
+   "office": "Central Office",
+   "site": "Region V",
+   "count": 1
+  },
+  {
+   "office": "Cordillera Administrative Region",
+   "site": "Cordillera Administrative Region",
+   "count": 9528
+  },
+  {
+   "office": "Cordillera Administrative Region",
+   "site": "Region II",
+   "count": 1
+  },
+  {
+   "office": "National Capital Region",
+   "site": "National Capital Region",
+   "count": 16538
+  },
+  {
+   "office": "National Capital Region",
+   "site": "Region IV-A",
+   "count": 3
+  },
+  {
+   "office": "Negros Island Region",
+   "site": "Negros Island Region",
+   "count": 9876
+  },
+  {
+   "office": "Region I",
+   "site": "Region I",
+   "count": 17343
+  },
+  {
+   "office": "Region II",
+   "site": "Region II",
+   "count": 13719
+  },
+  {
+   "office": "Region II",
+   "site": "Region III",
+   "count": 1
+  },
+  {
+   "office": "Region III",
+   "site": "Region III",
+   "count": 24839
+  },
+  {
+   "office": "Region III",
+   "site": "Region I",
+   "count": 1
+  },
+  {
+   "office": "Region III",
+   "site": "Region II",
+   "count": 1
+  },
+  {
+   "office": "Region IV-A",
+   "site": "Region IV-A",
+   "count": 24442
+  },
+  {
+   "office": "Region IV-A",
+   "site": "National Capital Region",
+   "count": 2
+  },
+  {
+   "office": "Region IV-B",
+   "site": "Region IV-B",
+   "count": 10572
+  },
+  {
+   "office": "Region IV-B",
+   "site": "National Capital Region",
+   "count": 2
+  },
+  {
+   "office": "Region IX",
+   "site": "Region IX",
+   "count": 8618
+  },
+  {
+   "office": "Region IX",
+   "site": "Bangsamoro Autonomous Region in Muslim Mindanao",
+   "count": 375
+  },
+  {
+   "office": "Region IX",
+   "site": "Region XIII",
+   "count": 1
+  },
+  {
+   "office": "Region V",
+   "site": "Region V",
+   "count": 15925
+  },
+  {
+   "office": "Region VI",
+   "site": "Region VI",
+   "count": 12267
+  },
+  {
+   "office": "Region VI",
+   "site": "Negros Island Region",
+   "count": 535
+  },
+  {
+   "office": "Region VI",
+   "site": "Region VII",
+   "count": 3
+  },
+  {
+   "office": "Region VII",
+   "site": "Region VII",
+   "count": 13481
+  },
+  {
+   "office": "Region VII",
+   "site": "Negros Island Region",
+   "count": 81
+  },
+  {
+   "office": "Region VIII",
+   "site": "Region VIII",
+   "count": 14927
+  },
+  {
+   "office": "Region VIII",
+   "site": "Cordillera Administrative Region",
+   "count": 1
+  },
+  {
+   "office": "Region X",
+   "site": "Region X",
+   "count": 14336
+  },
+  {
+   "office": "Region X",
+   "site": "Bangsamoro Autonomous Region in Muslim Mindanao",
+   "count": 863
+  },
+  {
+   "office": "Region XI",
+   "site": "Region XI",
+   "count": 13915
+  },
+  {
+   "office": "Region XII",
+   "site": "Region XII",
+   "count": 10121
+  },
+  {
+   "office": "Region XII",
+   "site": "Bangsamoro Autonomous Region in Muslim Mindanao",
+   "count": 38
+  },
+  {
+   "office": "Region XII",
+   "site": "Region XIII",
+   "count": 5
+  },
+  {
+   "office": "Region XII",
+   "site": "Region XI",
+   "count": 2
+  },
+  {
+   "office": "Region XIII",
+   "site": "Region XIII",
+   "count": 8979
+  },
+  {
+   "office": "Region XIII",
+   "site": "Region IV-A",
+   "count": 1
+  },
+  {
+   "office": "Region XIII",
+   "site": "Region IV-B",
+   "count": 1
+  }
+ ],
  "rates": {
   "coordinates": 0.8644,
   "date_of_award_missing": 0.2813,

@@ -9,14 +9,23 @@ export function Legend({
   bands,
   grouped,
   unmapped,
+  showing,
 }: {
   bands: readonly string[]
   grouped: boolean
   unmapped: number
+  /** Set while filters are on: how many mapped projects the map is drawing. */
+  showing?: { shown: number; total: number }
 }) {
   const labels = grouped ? AREA_LABELS : bands
   return (
     <aside className={styles.legend} aria-label="Map legend">
+      {showing && (
+        <p className={styles.showing} data-testid="legend-showing">
+          Showing {number.format(showing.shown)} of {number.format(showing.total)} projects on the
+          map
+        </p>
+      )}
       <p className={styles.lead}>
         {grouped
           ? 'Nearby projects are grouped. Height shows how many are worth a closer look; color compares their share with the whole country.'

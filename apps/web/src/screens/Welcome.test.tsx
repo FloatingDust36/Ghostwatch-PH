@@ -8,7 +8,7 @@ const at = {
   bbox: [0, 0, 1, 1] as [number, number, number, number],
 }
 const places: Places = {
-  regions: [{ name: 'Region III', ...at }],
+  regions: [{ name: 'Region III', label: 'Central Luzon (Region III)', ...at }],
   provinces: [{ name: 'Bulacan', region: 0, psgc: '', ...at }],
   municipalities: [
     { name: 'City of Malolos (Capital)', province: 0, psgc: '', ...at },
@@ -18,10 +18,17 @@ const places: Places = {
 }
 
 function setup(onLocate = vi.fn(async () => {})) {
-  const onPickTown = vi.fn()
+  const onPickMunicipality = vi.fn()
   const onSkip = vi.fn()
-  render(<Welcome places={places} onPickTown={onPickTown} onLocate={onLocate} onSkip={onSkip} />)
-  return { onPickTown, onSkip, onLocate, search: screen.getByRole('combobox') }
+  render(
+    <Welcome
+      places={places}
+      onPickMunicipality={onPickMunicipality}
+      onLocate={onLocate}
+      onSkip={onSkip}
+    />,
+  )
+  return { onPickMunicipality, onSkip, onLocate, search: screen.getByRole('combobox') }
 }
 
 describe('Welcome', () => {
@@ -35,26 +42,30 @@ describe('Welcome', () => {
     expect(screen.getByRole('option', { name: /Quezon City/ })).toBeInTheDocument()
   })
 
-  it('finds a town as you type and picks it with Enter', () => {
-    const { onPickTown, search } = setup()
+  it('finds a city as you type and picks it with Enter', () => {
+    const { onPickMunicipality, search } = setup()
     fireEvent.change(search, { target: { value: 'malo' } })
     expect(screen.getAllByRole('option')).toHaveLength(1)
     fireEvent.keyDown(search, { key: 'Enter' })
-    expect(onPickTown).toHaveBeenCalledWith(expect.objectContaining({ name: 'Malolos City' }))
+    expect(onPickMunicipality).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Malolos City' }),
+    )
   })
 
   it('moves through results with the arrow keys', () => {
-    const { onPickTown, search } = setup()
+    const { onPickMunicipality, search } = setup()
     fireEvent.change(search, { target: { value: 'bulacan' } })
     fireEvent.keyDown(search, { key: 'ArrowDown' })
     fireEvent.keyDown(search, { key: 'Enter' })
-    expect(onPickTown).toHaveBeenCalledWith(expect.objectContaining({ name: 'Malolos City' }))
+    expect(onPickMunicipality).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Malolos City' }),
+    )
   })
 
   it('says when nothing matches', () => {
     const { search } = setup()
     fireEvent.change(search, { target: { value: 'atlantis' } })
-    expect(screen.getByText('No town or city by that name.')).toBeInTheDocument()
+    expect(screen.getByText('No city or municipality by that name.')).toBeInTheDocument()
   })
 
   it('explains why your location could not be used', async () => {

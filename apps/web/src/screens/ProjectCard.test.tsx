@@ -11,8 +11,10 @@ const project = {
   progress: 45,
   award_amount: 17382116.29,
   contractor_raw: 'SILPEL BUILDERS (900565)',
-  latitude: 6.7,
+  office_region: 'Region XI',
+  office: 'Davao del Sur DEO',
   // Present on every real record, so the card's sections can rely on them.
+  sites: [],
   bidders: [],
   risk: null,
 } as unknown as Project
@@ -53,7 +55,7 @@ describe('ProjectCard', () => {
   })
 
   it('notes when a project has no location', () => {
-    setup({ project: { ...project, latitude: null }, offMap: null })
+    setup({ onMap: false, offMap: null })
     const note = screen.getByRole('note')
     expect(note).toHaveTextContent('Not on the map.')
     expect(note).toHaveTextContent('no location on record')
@@ -61,7 +63,7 @@ describe('ProjectCard', () => {
 
   it('names the barangay the map shows instead', () => {
     setup({
-      project: { ...project, latitude: null },
+      onMap: false,
       offMap: { kind: 'barangay', name: 'Brgy. Sinawilan' },
     })
     expect(screen.getByRole('note')).toHaveTextContent(
@@ -69,16 +71,37 @@ describe('ProjectCard', () => {
     )
   })
 
-  it('names the town when only the town is known', () => {
-    setup({ project: { ...project, latitude: null }, offMap: { kind: 'town', name: 'Digos City' } })
+  it('names the city or municipality when only that is known', () => {
+    setup({ onMap: false, offMap: { kind: 'municipality', name: 'Digos City' } })
     expect(screen.getByRole('note')).toHaveTextContent(
-      'The map shows Digos City, the town its record names.',
+      'The map shows Digos City, the city or municipality its record names.',
     )
   })
 
   it('has no note for a project on the map', () => {
     setup()
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
+  it('lists a contract’s sites, each going to its spot on the map', () => {
+    const onShowSite = vi.fn()
+    const sites = [
+      { row: 10, place: 'Malolos City, Bulacan', work: 'Rain water collector', onMap: true },
+      { row: 11, place: 'Hagonoy, Bulacan', work: 'Rain water collector', onMap: true },
+      { row: 12, place: 'Bulacan', work: 'Rain water collector', onMap: false },
+    ]
+    setup({ sites, currentSite: 10, onShowSite })
+    expect(screen.getByRole('dialog')).toHaveTextContent('one of 3 sites')
+    fireEvent.click(screen.getByRole('button', { name: /^Sites/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Hagonoy, Bulacan/ }))
+    expect(onShowSite).toHaveBeenCalledWith(11)
+    expect(screen.getByText('Not pinned on the map')).toBeInTheDocument()
+  })
+
+  it('says who handles the project in the full record', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: /^Full record/ }))
+    expect(screen.getByText('Davao del Sur DEO, Region XI')).toBeInTheDocument()
   })
 
   it('shows the band at once and placeholders while the record loads', () => {

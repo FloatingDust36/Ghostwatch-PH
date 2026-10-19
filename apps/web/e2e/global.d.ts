@@ -6,5 +6,7 @@ interface Window {
       pickObject(point: { x: number; y: number; radius?: number }): unknown
     }
     readyAt?: number
+    /** The place whose border is drawn in focus (index into places.json or barangays.json). */
+    focused?: { kind: 'region' | 'province' | 'municipality' | 'barangay'; index: number } | null
   }
 }

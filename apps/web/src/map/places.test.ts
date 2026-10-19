@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { Barangay, BarangayOutline, Places } from '../data'
+import type { Barangay, Outline, Places } from '../data'
 import {
   BarangayIndex,
   describePlace,
   insideOutline,
   nearestBarangay,
+  isIndependentCity,
+  municipalityName,
   provinceName,
-  townName,
 } from './places'
 
 const square = (west: number, south: number, size: number): [number, number][] => [
@@ -18,7 +19,7 @@ const square = (west: number, south: number, size: number): [number, number][] =
 ]
 
 // Two barangays side by side in Malolos; the second has a hole (a lake that's not part of it).
-const outlines: BarangayOutline[] = [
+const outlines: Outline[] = [
   { bbox: [120.8, 14.8, 120.81, 14.81], polygons: [[square(120.8, 14.8, 0.01)]] },
   {
     bbox: [120.81, 14.8, 120.82, 14.81],
@@ -30,15 +31,28 @@ const barangays: Barangay[] = [
   { name: 'Atlag', municipality: 0, psgc: '0301410002', center: [120.815, 14.805] },
 ]
 const places: Places = {
-  regions: [{ name: 'Region III', center: [120.8, 14.8], bbox: [120, 14, 121, 15] }],
+  regions: [
+    {
+      name: 'Region III',
+      label: 'Central Luzon (Region III)',
+      center: [120.8, 14.8],
+      bbox: [120, 14, 121, 15],
+    },
+  ],
   provinces: [
-    { name: 'Bulacan', region: 0, psgc: '', center: [120.8, 14.8], bbox: [120, 14, 121, 15] },
+    {
+      name: 'Bulacan',
+      region: 0,
+      psgc: '0301400000',
+      center: [120.8, 14.8],
+      bbox: [120, 14, 121, 15],
+    },
   ],
   municipalities: [
     {
       name: 'City of Malolos (Capital)',
       province: 0,
-      psgc: '',
+      psgc: '0301410000',
       center: [120.8, 14.8],
       bbox: [120, 14, 121, 15],
     },
@@ -68,10 +82,19 @@ describe('BarangayIndex', () => {
 })
 
 describe('names', () => {
-  it('reads town names the way people say them', () => {
-    expect(townName('City of Malolos (Capital)')).toBe('Malolos City')
-    expect(townName('Quezon City')).toBe('Quezon City')
-    expect(townName('Hagonoy')).toBe('Hagonoy')
+  it('reads city and municipality names the way people say them', () => {
+    expect(municipalityName('City of Malolos (Capital)')).toBe('Malolos City')
+    expect(municipalityName('Quezon City')).toBe('Quezon City')
+    expect(municipalityName('Hagonoy')).toBe('Hagonoy')
+  })
+
+  it('tells a city in no province from one inside a province', () => {
+    expect(isIndependentCity(places, 0)).toBe(false) // Malolos is in Bulacan
+    const bacolod = {
+      ...places,
+      municipalities: [{ ...places.municipalities[0], psgc: '1830200000' }],
+    }
+    expect(isIndependentCity(bacolod, 0)).toBe(true) // coded on its own, not under the province
   })
 
   it('calls the NCR districts Metro Manila', () => {
@@ -86,21 +109,35 @@ describe('names', () => {
 
 describe('describePlace', () => {
   it('names the barangay up close', () => {
-    expect(describePlace(lookup, 120.803, 14.806, 13)).toEqual({
+    expect(describePlace(lookup, 120.803, 14.806, 8)).toEqual({
       primary: 'Brgy. Cofradia',
       secondary: 'Malolos City, Bulacan',
       onLand: true,
     })
   })
 
-  it('names the town, then the province, then the region as you zoom out', () => {
-    expect(describePlace(lookup, 120.803, 14.806, 9).primary).toBe('Malolos City')
-    expect(describePlace(lookup, 120.803, 14.806, 7).primary).toBe('Bulacan')
-    expect(describePlace(lookup, 120.803, 14.806, 5).primary).toBe('Region III')
+  it('climbs the levels as you zoom out: city, province, region, country', () => {
+    expect(describePlace(lookup, 120.803, 14.806, 6).primary).toBe('Malolos City')
+    expect(describePlace(lookup, 120.803, 14.806, 4).primary).toBe('Bulacan')
+    expect(describePlace(lookup, 120.803, 14.806, 2).primary).toBe('Central Luzon (Region III)')
+    expect(describePlace(lookup, 120.803, 14.806, 0).primary).toBe('Philippines')
+  })
+
+  it('names a city that is in no province at the province level', () => {
+    const bacolod = {
+      ...lookup,
+      places: {
+        ...places,
+        municipalities: [
+          { ...places.municipalities[0], name: 'City of Bacolod', psgc: '1830200000' },
+        ],
+      },
+    }
+    expect(describePlace(bacolod, 120.803, 14.806, 4).primary).toBe('Bacolod City')
   })
 
   it('says when the spot is in the sea, naming the nearest coast', () => {
-    expect(describePlace(lookup, 120.83, 14.79, 12)).toEqual({
+    expect(describePlace(lookup, 120.83, 14.79, 7)).toEqual({
       primary: 'Off the coast',
       secondary: 'of Malolos City, Bulacan',
       onLand: false,
@@ -109,21 +146,21 @@ describe('describePlace', () => {
 
   it('treats a gap between simplified borders as land, naming the nearest barangay', () => {
     // A strip of land covering both barangays and the gap just above them.
-    const country: BarangayOutline = {
+    const country: Outline = {
       bbox: [120.79, 14.79, 120.83, 14.82],
       polygons: [[square(120.79, 14.79, 0.03)]],
     }
     const withLand = { ...lookup, places: { ...places, country } }
-    expect(describePlace(withLand, 120.816, 14.8115, 13)).toEqual({
+    expect(describePlace(withLand, 120.816, 14.8115, 8)).toEqual({
       primary: 'Brgy. Atlag',
       secondary: 'Malolos City, Bulacan',
       onLand: true,
     })
-    expect(describePlace(withLand, 120.85, 14.85, 13).onLand).toBe(false) // beyond the land
+    expect(describePlace(withLand, 120.85, 14.85, 8).onLand).toBe(false) // beyond the land
   })
 
   it('falls back to the nearest barangay while borders are not loaded', () => {
     const approximate = { ...lookup, index: null }
-    expect(describePlace(approximate, 120.8155, 14.8055, 13).primary).toBe('Brgy. Atlag')
+    expect(describePlace(approximate, 120.8155, 14.8055, 8).primary).toBe('Brgy. Atlag')
   })
 })

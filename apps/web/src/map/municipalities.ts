@@ -1,7 +1,8 @@
 import type { Places } from '../data'
-import { provinceName, townName } from './places'
+import { municipalityName, provinceName } from './places'
 
-export interface TownMatch {
+/** A city or municipality found by search (PSA's level below the province). */
+export interface MunicipalityMatch {
   index: number // into places.municipalities
   name: string // as people say it: "Malolos City"
   province: string
@@ -19,9 +20,9 @@ export function normalize(text: string): string {
 
 /**
  * A few well-known cities across the country, offered before anything is typed. Official PSGC
- * names (checked against the boundary data), without suffixes like "(Capital)".
+ * names, without suffixes like "(Capital)".
  */
-export const SUGGESTED_TOWNS = [
+export const SUGGESTED_MUNICIPALITIES = [
   'Quezon City',
   'City of Manila',
   'Cebu City',
@@ -30,20 +31,24 @@ export const SUGGESTED_TOWNS = [
   'Baguio City',
 ]
 
-function match(places: Places, index: number): TownMatch {
+function match(places: Places, index: number): MunicipalityMatch {
   const town = places.municipalities[index]
   return {
     index,
-    name: townName(town.name),
+    name: municipalityName(town.name),
     province: provinceName(places.provinces[town.province]?.name ?? ''),
   }
 }
 
-/** Towns and cities whose name (or province) matches what was typed, best matches first. */
-export function searchTowns(places: Places, query: string, limit = 6): TownMatch[] {
+/** Cities and municipalities whose name (or province) matches what was typed, best first. */
+export function searchMunicipalities(
+  places: Places,
+  query: string,
+  limit = 6,
+): MunicipalityMatch[] {
   const q = normalize(query)
   if (!q) return []
-  const scored: { score: number; match: TownMatch }[] = []
+  const scored: { score: number; match: MunicipalityMatch }[] = []
   places.municipalities.forEach((_, index) => {
     const m = match(places, index)
     const name = normalize(m.name)
@@ -63,9 +68,9 @@ export function searchTowns(places: Places, query: string, limit = 6): TownMatch
     .map((s) => s.match)
 }
 
-/** The suggested towns that exist in this snapshot, in the suggested order. */
-export function suggestedTowns(places: Places): TownMatch[] {
-  return SUGGESTED_TOWNS.flatMap((wanted) => {
+/** The suggested cities that exist in this snapshot, in the suggested order. */
+export function suggestedMunicipalities(places: Places): MunicipalityMatch[] {
+  return SUGGESTED_MUNICIPALITIES.flatMap((wanted) => {
     const index = places.municipalities.findIndex((t) => t.name.split(' (')[0] === wanted)
     return index === -1 ? [] : [match(places, index)]
   })

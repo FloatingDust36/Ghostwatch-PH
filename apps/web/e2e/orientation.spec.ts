@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const MALOLOS = '/?lat=14.8433&lng=120.8114&zoom=13.5&pitch=55&bearing=-18'
+const MALOLOS = '/?lat=14.8433&lng=120.8114&zoom=9&pitch=55&bearing=-18'
 
 async function waitForMap(page: Page) {
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
@@ -25,9 +25,93 @@ test('zooming keeps the pin on the same spot', async ({ page }) => {
   await expect(pinLabel(page)).toContainText('Malolos City')
   await page.mouse.move(300, 250) // well away from the center
   await page.mouse.wheel(0, -400)
-  await expect(page).not.toHaveURL(/zoom=13\.5&/)
+  await expect(page).not.toHaveURL(/zoom=9&/)
   await expect(page).toHaveURL(/lat=14\.8433&lng=120\.8114&/)
   await expect(pinLabel(page)).not.toBeEmpty() // the pin did not lift for a zoom
+})
+
+test('a scroll that stops between zoom steps settles on a whole one', async ({ page }) => {
+  await page.goto(MALOLOS)
+  await waitForMap(page)
+  await page.mouse.move(640, 360)
+  await page.mouse.wheel(0, -120) // a small nudge: less than a step
+  // The link keeps two decimals of the real view, so "zoom=9&" means the map sits on the step.
+  await expect(page).toHaveURL(/&zoom=\d+&/)
+  await expect(page.getByTestId('zoom-level')).toHaveText(/^\d+$/)
+})
+
+test('the zoom bar shows the zoom and changes it', async ({ page }) => {
+  await page.goto(MALOLOS)
+  await waitForMap(page)
+  const slider = page.getByRole('slider', { name: 'Zoom' })
+  await expect(page.getByTestId('zoom-level')).toHaveText('9')
+  await expect(slider).toHaveValue('9')
+
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(page.getByTestId('zoom-level')).toHaveText('10')
+  await expect(page).toHaveURL(/zoom=10&/)
+
+  await slider.fill('4') // as if dragged there
+  await expect(page.getByTestId('zoom-level')).toHaveText('4')
+  await expect(page).toHaveURL(/lat=14\.8433&lng=120\.8114&zoom=4&/) // the center stays put
+  await expect(pinLabel(page)).toHaveText(/Bulacan/) // the province level
+})
+
+for (const [width, height] of [
+  [1920, 910],
+  [390, 844],
+]) {
+  test(`zoom 0 is the whole country, and the lowest, at ${width}×${height}`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('gw-welcome', 'done'))
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await waitForMap(page)
+    await expect(page.getByTestId('zoom-level')).toHaveText('0')
+    // The link is written once the basemap has loaded, which takes a while for the whole country.
+    await expect(page).toHaveURL(/zoom=0&/, { timeout: 30_000 })
+    await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
+    // Try hard to zoom out further: the map itself must not move, not just the readout.
+    await page.mouse.move(width / 2, height / 2)
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 800)
+    await page.waitForTimeout(800)
+    await expect(page.getByTestId('zoom-level')).toHaveText('0')
+    await expect(page).toHaveURL(/zoom=0&/)
+    const zoom = await page.evaluate(() => {
+      type Zooms = { getZoom(): number; getMinZoom(): number }
+      const map = (window.__ghostwatch!.overlay as unknown as { _map: Zooms })._map
+      return { now: map.getZoom(), min: map.getMinZoom() }
+    })
+    expect(zoom.now).toBeCloseTo(zoom.min, 3)
+    // Batanes (north) to Tawi-Tawi (south), Palawan (west) to Samar (east) all on screen.
+    const corners = await page.evaluate(() => {
+      // The map isn't exposed; deck.gl's overlay keeps a handle on it.
+      type Projects = { project(at: number[]): { x: number; y: number } }
+      const map = (window.__ghostwatch!.overlay as unknown as { _map: Projects })._map
+      return [
+        [121.9, 20.8],
+        [119.9, 4.8],
+        [117.2, 8.5],
+        [125.7, 11.5],
+      ].map(([lng, lat]) => map.project([lng, lat]))
+    })
+    for (const { x, y } of corners) {
+      expect(x).toBeGreaterThanOrEqual(0)
+      expect(x).toBeLessThanOrEqual(width)
+      expect(y).toBeGreaterThanOrEqual(0)
+      expect(y).toBeLessThanOrEqual(height)
+    }
+  })
+}
+
+test('zoom 15 is the closest', async ({ page }) => {
+  await page.goto('/?lat=14.8433&lng=120.8114&zoom=14&pitch=55&bearing=-18')
+  await waitForMap(page)
+  await page.mouse.move(640, 360)
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -800)
+  await page.waitForTimeout(800)
+  await expect(page.getByTestId('zoom-level')).toHaveText('15')
+  await expect(page).toHaveURL(/zoom=15&/)
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeDisabled()
 })
 
 test('dragging lifts the pin and hides the name until it lands', async ({ page }) => {
