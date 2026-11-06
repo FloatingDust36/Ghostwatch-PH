@@ -31,8 +31,11 @@ LEVELS = {
     "SubMun": "municipality",  # Manila's districts (Tondo, Sampaloc…) stand for the City of Manila
     "Bgy": "barangay",
 }
-MARKERS = {"barangay", "brgy", "bgy", "brg"}
+MARKERS = {"barangay", "barangays", "brgy", "brgys", "bgy", "bgys", "brg"}
 STREET_WORDS = {"st", "street", "ave", "avenue", "blvd", "boulevard", "rd", "road", "drive", "ext"}
+# Words that end a road's name ("Surigao-Davao Coastal Rd", "Davao-Cotabato Rd (… Sect)").
+ROAD_WORDS = STREET_WORDS | {"highway", "hwy", "sect", "section", "bypass", "diversion"}
+JOIN = "~"  # a hyphen between two words ("Surigao-Davao"), kept as a word of its own
 LONGEST_NAME = 7  # words; no official name is longer
 _ROMAN = dict(ROMAN)
 # Region names people write besides PSA's ("Region III (Central Luzon)").
@@ -65,9 +68,11 @@ def words(text: str | None) -> list[str]:
     as numbers, "Brgy."/"Bgy." as "barangay"."""
     text = (text or "").lower().replace("�", "n").replace("ñ", "n")
     text = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+    text = re.sub(r"\bsta\b\.?\s*(?=\d)", "station ", text)  # "STA. 0+500" is a station
     for short, full in ABBREVIATIONS.items():
         text = re.sub(short, full, text)
-    tokens = re.findall(r"[a-z0-9]+", text)
+    text = re.sub(r"(?<=[a-z0-9])-(?=[a-z0-9])", f" {JOIN} ", text)
+    tokens = re.findall(rf"[a-z0-9]+|{JOIN}", text)
     return ["barangay" if t in MARKERS else _ROMAN.get(t, t) for t in tokens]
 
 
@@ -167,12 +172,32 @@ class PlaceNames:
             k += size
         return self._read(found, tokens)
 
+    def _in_road_name(self, mention: Mention, tokens: list[str]) -> bool:
+        """Part of a hyphenated road name ("SURIGAO-DAVAO COASTAL RD"): the road's ends, not
+        where the work is."""
+        start, end = mention.start, mention.end
+        joined = (start > 0 and tokens[start - 1] == JOIN) or (
+            end < len(tokens) and tokens[end] == JOIN
+        )
+        if not joined:
+            return False
+        k = end
+        while k < len(tokens) and k < end + 12:  # along the hyphenated chain to the road word
+            if tokens[k] in ROAD_WORDS:
+                return True
+            if tokens[k] in MARKERS or tokens[k] == "barangay":
+                return False  # "Tudingan-San Antonio Barangay Road": named for its barangays
+            k += 1
+        return False
+
     def _read(self, found: list[Mention], tokens: list[str]) -> list[Mention]:
         kept = []
         for i, mention in enumerate(found):
             after = tokens[mention.end] if mention.end < len(tokens) else None
             if after in STREET_WORDS and not mention.marked:
                 continue  # a street named for a place
+            if not mention.marked and self._in_road_name(mention, tokens):
+                continue
             following = found[i + 1] if i + 1 < len(found) else None
             towns_next = (
                 {
