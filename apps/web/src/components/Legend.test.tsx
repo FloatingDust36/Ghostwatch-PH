@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Legend } from './Legend'
 
-const BANDS = ['Nothing unusual', 'A few signals', 'Worth a closer look']
+const BANDS = ['Nothing unusual', 'A few red flags', 'Worth a closer look']
 
 describe('Legend', () => {
   it('names the project bands when showing single columns', () => {

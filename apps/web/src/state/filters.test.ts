@@ -15,7 +15,7 @@ const manifest = {
   lookups: {
     category_groups: ['Buildings and Facilities', 'Roads', 'Flood Control and Drainage', 'Other'],
     regions: ['National Capital Region', 'Region III'],
-    bands: ['Nothing unusual', 'A few signals', 'Worth a closer look'],
+    bands: ['Nothing unusual', 'A few red flags', 'Worth a closer look'],
     signals: ['few_bidders', 'near_ceiling', 'fast_finish'],
   },
 } as unknown as Manifest

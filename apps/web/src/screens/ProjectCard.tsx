@@ -34,7 +34,7 @@ const variants: Variants = {
 }
 
 const DISCLAIMER =
-  'Signals show where a closer look is warranted. They are not findings of wrongdoing.'
+  'Red flags show where a closer look is warranted. They are not findings of wrongdoing.'
 
 /** The open project: its risk band and the essentials of its official record. */
 export function ProjectCard({

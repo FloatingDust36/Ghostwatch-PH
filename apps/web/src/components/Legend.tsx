@@ -29,7 +29,7 @@ export function Legend({
       <p className={styles.lead}>
         {grouped
           ? 'Nearby projects are grouped. Height shows how many are worth a closer look; color compares their share with the whole country.'
-          : 'Taller columns mean more unusual signals in a project’s records.'}
+          : 'Taller columns mean more red flags in a project’s records.'}
       </p>
       <ul className={styles.list}>
         {labels.map((label, band) => (

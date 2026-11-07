@@ -38,7 +38,7 @@ SIGNALS = [
     "doc_mismatch",
     "location_mismatch",
 ]
-BANDS = ["Nothing unusual", "A few signals", "Worth a closer look"]
+BANDS = ["Nothing unusual", "A few red flags", "Worth a closer look"]
 
 NOT_SCORED = 255  # score and band sentinel
 NO_REGION = 255

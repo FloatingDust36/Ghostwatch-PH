@@ -19,7 +19,7 @@
   --veil: #ffffff;
   --veil-opacity: 0.8;
 
-  /* Risk bands: Nothing unusual, A few signals, Worth a closer look */
+  /* Risk bands: Nothing unusual, A few red flags, Worth a closer look */
   --b0: #e6dcc6;
   --b1: #f2a51a;
   --b2: #c8321f;
