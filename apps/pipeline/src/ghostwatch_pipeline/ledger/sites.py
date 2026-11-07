@@ -1,16 +1,15 @@
-"""Sites: the distinct spots a project builds at, and where each one with a map point is (A1 step 5,
-ADR 0015). Sites without a map point are placed from the record's text in step 6.
+"""Where each component is (A1 step 5; ADR 0020, ADR 0021). Each component is one site; nothing is
+fused, and nothing is read from `components[].description`.
 
-**One site.** A component description reads "type of work - what and where" ("Road Widening -
-Bato-Bontoc Rd - K1117 + 879 - K1120+000"). Components are one site when the part after the type of
-work names the same facility or stretch and their map points are within 1 km, or neither has a map
-point. Different facilities are different sites, however close their points: entered roughly, four
-different buildings of 19PK0079 share one point.
-
-**Placing a point.** The barangay whose full-detail shape (NAMRIA, ADR 0016) contains it. A point in
-no shape (coastal works, rough coordinates) goes to the nearest one, with the distance recorded. A
-shape that has no barangay code of its own (land PSA doesn't list as a barangay) places the site in
-its city or municipality only.
+- **Coordinates inside a barangay shape** (NAMRIA's full-detail shapes, ADR 0016): that barangay
+  and its city or municipality; their province and region from PSA. A shape with no barangay code
+  (land PSA lists as no barangay) gives the city or municipality only.
+- **Coordinates in no shape** (the shapes cover land only, so these are in the water): the nearest
+  shape's barangay, with the distance. Within 15 km, a city's or municipality's municipal waters
+  under RA 8550; beyond it, far offshore (a red flag, step 6).
+- **No coordinates:** the place `components[].province` names (else `components[].region`), as a
+  whole label matched to PSA; never a barangay, city, or municipality. A label naming more than one
+  place ("MAGUINDANAO", now two provinces) gives what they share.
 """
 
 import csv
@@ -24,23 +23,15 @@ import numpy as np
 import pyogrio
 import shapely
 
-from ghostwatch_pipeline.ledger.placenames import words
+from ghostwatch_pipeline.ledger.placenames import PlaceNames
 from ghostwatch_pipeline.places.psgc import Psgc
 
-SAME_SITE_M = 1000  # metres: farther apart is two sites, even for the same facility
+MUNICIPAL_WATERS_M = 15_000  # RA 8550 Sec. 4(58): municipal waters reach 15 km from the coastline
 EARTH_M = 6_371_000
-
-
-def facility(type_of_work: str | None, description: str | None) -> str:
-    """What and where a component is: its description without the leading type of work, as
-    comparable words."""
-    text = description or ""
-    kind = (type_of_work or "").strip()
-    if kind and text.lower().startswith(kind.lower()):
-        rest = text[len(kind) :].lstrip()
-        if rest.startswith("-"):
-            text = rest[1:]
-    return " ".join(words(text))
+# Which levels a label may name, in order of preference: a province label "COTABATO" is the
+# province, not Cotabato City; "METROPOLITAN MANILA" written as a province is the region.
+PROVINCE_LABEL = ("province", "region", "municipality")
+REGION_LABEL = ("region",)
 
 
 def metres(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -53,41 +44,14 @@ def metres(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return 2 * EARTH_M * math.asin(math.sqrt(a))
 
 
-def group(components: list[tuple]) -> list[int]:
-    """One project's components (position, facility, lat, lng), in order: the site of each, numbered
-    from 1 in order of each site's first component."""
-    parent = list(range(len(components)))
-
-    def root(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    for i, (_, key_i, lat_i, lng_i) in enumerate(components):
-        for j in range(i):
-            _, key_j, lat_j, lng_j = components[j]
-            if key_i != key_j:
-                continue
-            both_unplaced = lat_i is None and lat_j is None
-            close = (
-                lat_i is not None
-                and lat_j is not None
-                and metres(lat_i, lng_i, lat_j, lng_j) <= SAME_SITE_M
-            )
-            if both_unplaced or close:
-                parent[root(i)] = root(j)
-    numbers: dict[int, int] = {}
-    return [numbers.setdefault(root(i), len(numbers) + 1) for i in range(len(components))]
-
-
 @dataclass
 class BarangayShapes:
-    """Barangay shapes with their PSA codes ("" for land that is no barangay) and their towns'."""
+    """Barangay shapes with their PSA codes ("" for land that is no barangay) and the codes of the
+    cities or municipalities they are in."""
 
     shapes: np.ndarray
     barangay: np.ndarray
-    town: np.ndarray
+    town: np.ndarray  # the city's or municipality's PSA code
 
     def __post_init__(self) -> None:
         self.tree = shapely.STRtree(self.shapes)
@@ -108,7 +72,7 @@ class BarangayShapes:
         points = shapely.points(lngs, lats)
         found = np.full(len(points), -1)
         inside_point, inside_shape = self.tree.query(points, predicate="within")
-        found[inside_point] = inside_shape  # a point on a shared border takes either: same town
+        found[inside_point] = inside_shape  # a point on a shared border takes either: same place
         distance = np.zeros(len(points))
         missing = np.flatnonzero(found < 0)
         if len(missing):
@@ -138,128 +102,129 @@ def load(
         columns = ", ".join(f"'{name}': '{kind}'" for name, kind in zip(names, types, strict=True))
         con.execute(
             f"create temporary table {table} as select * from read_csv('{path.as_posix()}', "
-            f"header = false, columns = {{{columns}}}, nullstr = '', quote = '\"', escape = '\"')"
+            f"header = false, columns = {{{columns}}}, nullstr = '', quote = '\"', escape = '\"', "
+            "delim = ',', auto_detect = false)"  # stated, not guessed: the file may be empty
         )
 
 
-def build_sites(con: duckdb.DuckDBPyConnection, shapes: BarangayShapes, psgc: Psgc) -> dict:
-    """Group `components` into `sites` and place those with a map point. Adds each component's
-    `site`. Returns the build report's counts."""
+LOCATION = [
+    ("psgc_barangay", "varchar"),
+    ("psgc_municipality", "varchar"),
+    ("psgc_province", "varchar"),
+    ("psgc_region", "varchar"),
+    ("placed_level", "varchar"),
+    ("placed_by", "varchar"),
+    ("water_m", "integer"),
+]
+
+
+def place_components(
+    con: duckdb.DuckDBPyConnection, shapes: BarangayShapes, psgc: Psgc, names: PlaceNames
+) -> dict:
+    """Add where each component is to `components` (the LOCATION columns). Returns the build
+    report's counts."""
     rows = con.execute(
-        "select contract_id, position, type_of_work, description, latitude, longitude, region, "
-        "province from components order by contract_id, position"
+        "select contract_id, position, latitude, longitude, province_label, region_label "
+        "from components order by contract_id, position"
     ).fetchall()
-    sites: dict[tuple[str, int], dict] = {}
-    assignment = []
-    start = 0
-    while start < len(rows):
-        end = start
-        while end < len(rows) and rows[end][0] == rows[start][0]:
-            end += 1
-        project = rows[start:end]
-        numbers = group([(r[1], facility(r[2], r[3]), r[4], r[5]) for r in project])
-        for r, site in zip(project, numbers, strict=True):
-            assignment.append((r[0], r[1], site))
-            entry = sites.setdefault((r[0], site), {"points": [], "region": r[6], "province": r[7]})
-            if r[4] is not None:
-                entry["points"].append((r[4], r[5]))
-        start = end
+    pinned = [k for k, r in enumerate(rows) if r[2] is not None and r[3] is not None]
+    shape = np.full(len(rows), -1)
+    distance = np.zeros(len(rows))
+    if pinned:
+        lats = np.array([rows[k][2] for k in pinned], dtype=float)
+        lngs = np.array([rows[k][3] for k in pinned], dtype=float)
+        shape[pinned], distance[pinned] = shapes.place(lngs, lats)
 
-    keys = list(sites)
-    lats = np.array(
-        [
-            np.mean([p[0] for p in sites[k]["points"]]) if sites[k]["points"] else np.nan
-            for k in keys
-        ]
-    )
-    lngs = np.array(
-        [
-            np.mean([p[1] for p in sites[k]["points"]]) if sites[k]["points"] else np.nan
-            for k in keys
-        ]
-    )
-    pinned = np.flatnonzero(~np.isnan(lats))
-    shape = np.full(len(keys), -1)
-    distance = np.full(len(keys), np.nan)
-    shape[pinned], distance[pinned] = shapes.place(lngs[pinned], lats[pinned])
-
-    records = []
-    for k, key in enumerate(keys):
-        barangay = town = province = region = None
-        level = by = None
+    placed = []
+    for k, (contract_id, position, _, _, province_label, region_label) in enumerate(rows):
         if shape[k] >= 0:
             barangay = shapes.barangay[shape[k]] or None
             town = shapes.town[shape[k]]
-            province = psgc.province_of(town)
-            region = psgc.region_of(town)
-            level, by = ("barangay" if barangay else "municipality"), "point"
-        records.append(
+            water = distance[k] > 0
+            by = (
+                "coordinates"
+                if not water
+                else "municipal_waters"
+                if distance[k] <= MUNICIPAL_WATERS_M
+                else "nearest_offshore"
+            )
+            placed.append(
+                (
+                    contract_id,
+                    position,
+                    barangay,
+                    town,
+                    psgc.province_of(town),
+                    psgc.region_of(town),
+                    "barangay" if barangay else "municipality",
+                    by,
+                    round(float(distance[k])) if water else None,
+                )
+            )
+            continue
+        named = names.label(province_label, PROVINCE_LABEL) or names.label(
+            region_label, REGION_LABEL
+        )
+        code = names.shared(named)
+        if code is None:
+            placed.append((contract_id, position, *[None] * 7))
+            continue
+        _, municipality, province, region = names.codes(code)
+        placed.append(
             (
-                key[0],
-                key[1],
-                None if np.isnan(lats[k]) else float(lats[k]),
-                None if np.isnan(lngs[k]) else float(lngs[k]),
-                barangay,
-                town,
+                contract_id,
+                position,
+                None,  # never a barangay from a label
+                municipality,  # only when the label names a city in no province
                 province,
                 region,
-                level,
-                by,
-                None if np.isnan(distance[k]) or distance[k] == 0 else round(float(distance[k])),
-                sites[key]["region"],
-                sites[key]["province"],
+                names.places[code].level,
+                "labels",
+                None,
             )
         )
-    names = [
-        "contract_id", "site", "latitude", "longitude", "psgc_barangay", "psgc_municipality",
-        "psgc_province", "psgc_region", "placed_level", "placed_by", "nearest_m", "region_label",
-        "province_label",
-    ]  # fmt: skip
-    types = [
-        "varchar",
-        "integer",
-        "double",
-        "double",
-        *["varchar"] * 6,
-        "integer",
-        "varchar",
-        "varchar",
-    ]
-    load(con, "placed", names, types, records)
-    con.execute(
-        "create table sites as select placed.*, provenance.* from placed, provenance "
-        "order by contract_id, site"
-    )
+
     load(
         con,
-        "assigned",
-        ["contract_id", "position", "site"],
-        ["varchar", "integer", "integer"],
-        assignment,
+        "placed",
+        ["contract_id", "position", *(name for name, _ in LOCATION)],
+        ["varchar", "integer", *(kind for _, kind in LOCATION)],
+        placed,
     )
-    con.execute("alter table components add column site integer")
+    provenance = ("source", "snapshot_id", "retrieved_at", "ingested_by")
     con.execute(
-        "update components set site = assigned.site from assigned "
-        "where components.contract_id = assigned.contract_id "
-        "and components.position = assigned.position"
+        f"""
+        create or replace table components as
+        select c.* exclude ({", ".join(provenance)}),
+               {", ".join(f"p.{name}" for name, _ in LOCATION)},
+               {", ".join(f"c.{name}" for name in provenance)}
+        from components c
+        join placed p using (contract_id, position)
+        order by contract_id, position
+        """
     )
 
     def count(sql: str) -> int:
         return con.execute(sql).fetchone()[0]
 
-    with_point = count("select count(*) from sites where latitude is not null")
-    in_barangay = count(
-        "select count(*) from sites where latitude is not null and nearest_m is null "
-        "and placed_level = 'barangay'"
+    with_coordinates = len(pinned)
+    on_land = count("select count(*) from components where placed_by = 'coordinates'")
+    by = dict(
+        con.execute(
+            "select coalesce(placed_by, 'nowhere'), count(*) from components group by 1"
+        ).fetchall()
     )
     return {
-        "sites": count("select count(*) from sites"),
-        "with_map_point": with_point,
-        "in_a_barangay": in_barangay,
-        "in_a_barangay_share": round(in_barangay / with_point, 4) if with_point else None,
-        "nearest_barangay": count("select count(*) from sites where nearest_m is not null"),
-        "town_only": count("select count(*) from sites where placed_level = 'municipality'"),
-        "projects_with_several_sites": count(
-            "select count(*) from (select contract_id from sites group by 1 having count(*) > 1)"
+        "components": len(rows),
+        "with_coordinates": with_coordinates,
+        "in_a_barangay_shape": on_land,
+        "in_a_barangay_shape_share": round(on_land / with_coordinates, 4)
+        if with_coordinates
+        else None,
+        "placed_by": by,
+        "placed_level": dict(
+            con.execute(
+                "select coalesce(placed_level, 'none'), count(*) from components group by 1"
+            ).fetchall()
         ),
     }
