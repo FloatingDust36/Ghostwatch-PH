@@ -38,6 +38,43 @@ test('the map opens flat and north up, and the link stays bare until it moves', 
   await expect(page).toHaveURL(/zoom=1&pitch=0&bearing=0/)
 })
 
+test('a hex-bin is the same wherever the map is, at the same zoom', async ({ page }) => {
+  // Two views at zoom 5 a little apart, centered on Bacoor City and on Imus City.
+  const spots = [
+    [120.94, 14.42],
+    [120.97, 14.36],
+    [121.0, 14.45],
+    [120.92, 14.31],
+    [121.03, 14.38],
+  ]
+  const hexesAt = async (url: string) => {
+    await page.goto(url)
+    await waitForMap(page)
+    await page.waitForTimeout(500) // the hex-bins near the new center are grouped
+    return page.evaluate((spots) => {
+      const overlay = window.__ghostwatch!.overlay
+      // The map isn't exposed; deck.gl's overlay keeps a handle on it.
+      type Projects = { project(at: number[]): { x: number; y: number } }
+      const map = (overlay as unknown as { _map: Projects })._map
+      return spots.map((spot) => {
+        const { x, y } = map.project(spot)
+        const hex = overlay.pickObject({ x, y }) as {
+          object: { position: number[]; count: number; colorValue: number; elevationValue: number }
+        } | null
+        if (!hex) return null
+        const { position, count, colorValue, elevationValue } = hex.object
+        return { position: position.map((v) => v.toFixed(5)), count, colorValue, elevationValue }
+      })
+    }, spots)
+  }
+  const bacoor = await hexesAt('/?lat=14.39811&lng=120.9882&zoom=5&pitch=0&bearing=0')
+  const imus = await hexesAt('/?lat=14.3898&lng=120.95733&zoom=5&pitch=0&bearing=0')
+  // A spot can fall in the thin gap between hex-bins (they cover 88% of their cell) in one view.
+  const both = spots.flatMap((_, i) => (bacoor[i] && imus[i] ? [i] : []))
+  expect(both.length).toBeGreaterThan(2)
+  for (const i of both) expect(imus[i]).toEqual(bacoor[i])
+})
+
 test('columns stay after switching the theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto(MALOLOS)

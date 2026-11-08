@@ -3,6 +3,7 @@ import type { PublicData } from '../data'
 import { hasRealData, realData, realProject } from '../test/realData'
 import {
   columnHeight,
+  CountryHexagonLayer,
   distinctProjects,
   hexHeight,
   hexPerProject,
@@ -100,5 +101,17 @@ describe.skipIf(!hasRealData)('hex values, on real projects', () => {
     const two = [(await realProject('22FC0015')).index, (await realProject('15BD0114')).index]
     expect(hexHeight(two, data.projects.redFlags)).toBe(2) // 1 + 3 kinds
     expect(hexHeight([(await realProject('19C00039')).index], data.projects.redFlags)).toBe(0)
+  })
+})
+
+describe('CountryHexagonLayer', () => {
+  it('lays its grid from the whole country, whatever sites it is given', () => {
+    const near = new CountryHexagonLayer({ id: 'near', data: [1, 2, 3] })
+    const all = new CountryHexagonLayer({ id: 'all', data: [] })
+    expect(near.getBounds()).toEqual([
+      [116.9, 4.6],
+      [126.6, 21.1],
+    ])
+    expect(all.getBounds()).toEqual(near.getBounds())
   })
 })

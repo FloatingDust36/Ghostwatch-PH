@@ -4,7 +4,7 @@ import { type Lines, type Outline, type Projects, type Sites } from '../data'
 import type { MapColors } from './colors'
 import { inFocus, type Focus } from './focus'
 import type { BorderChunk } from './levelBorders'
-import { COLUMNS_FROM_ZOOM, hexRadiusMeters } from './view'
+import { COLUMNS_FROM_ZOOM, hexRadiusMeters, PHILIPPINES } from './view'
 
 /** The sites on the map, as rows of the sites table; each column is one site. */
 export interface MappedSites {
@@ -119,6 +119,33 @@ interface LayerOptions {
   borders?: BorderChunk[]
   /** The map's center: zoomed in, only the sites around it are grouped into hex-bins. */
   center?: [number, number]
+}
+
+/**
+ * A hex-bin rises this share of its radius for each step of its height value (hexHeight), the
+ * same wherever the map is. With 500 m hex-bins, one kind of red flag is 250 m, about a single
+ * column's height for it (30 m + METERS_PER_KIND). A first value, tuned on the real map.
+ */
+export const HEX_RISE_PER_RADIUS = 0.5
+
+/** The height values deck.gl maps linearly to meters: well past the tallest (17 in snapshot v2). */
+const HEX_HEIGHT_VALUES = 1000
+
+/**
+ * deck.gl's hex-bins, with the grid laid from the whole country's box rather than from the data
+ * given. deck.gl starts its grid from the middle of the data, so grouping only the sites near the
+ * center would shift every hex-bin as the map moves; anchored to the country, a hex-bin covers the
+ * same ground, with the same projects, color, and height, wherever the map is.
+ */
+export class CountryHexagonLayer<D> extends HexagonLayer<D> {
+  static layerName = 'CountryHexagonLayer'
+  getBounds(): [number[], number[]] {
+    const [west, south, east, north] = PHILIPPINES
+    return [
+      [west, south],
+      [east, north],
+    ]
+  }
 }
 
 /** From this zoom (the province level), hex-bins group only the sites around the map's center. */
@@ -266,7 +293,7 @@ function siteLayers({
       focus === null ? [{ id: 'project-hexes', rows: index, opacity: 1 }] : splitByFocus()
     return groups.map(
       ({ id, rows, opacity }) =>
-        new HexagonLayer<number>({
+        new CountryHexagonLayer<number>({
           id,
           data: rows,
           opacity,
@@ -277,7 +304,9 @@ function siteLayers({
           pickable: true, // clicking a hex zooms into it
           gpuAggregation: false, // custom per-hex values below need CPU aggregation
           getElevationValue: (rows: number[]) => hexHeight(projectsIn(rows), projects.redFlags),
-          elevationRange: [0, radius * 8],
+          // A fixed scale, not the tallest hex-bin in view: the same value is the same height.
+          elevationDomain: [0, HEX_HEIGHT_VALUES],
+          elevationRange: [0, HEX_HEIGHT_VALUES * HEX_RISE_PER_RADIUS * radius],
           getColorValue: (rows: number[]) =>
             hexPerProject(projectsIn(rows), projects.redFlags, average),
           // Average or below: calm. 1.5× the national rate: amber. 2× or more: red.
