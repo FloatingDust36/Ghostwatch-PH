@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const MALOLOS = '/?lat=14.8433&lng=120.8114&zoom=8&pitch=55&bearing=-18'
+const MALOLOS = '/map?lat=14.8433&lng=120.8114&zoom=8&pitch=55&bearing=-18'
 
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
 
@@ -14,7 +14,7 @@ const card = (page: Page) =>
   page.getByRole('dialog').filter({ hasText: 'not findings of wrongdoing' })
 
 test('a city flies there', async ({ page }) => {
-  await page.goto('/?lat=10.3&lng=123.9&zoom=4&pitch=55&bearing=-18') // Cebu
+  await page.goto('/map?lat=10.3&lng=123.9&zoom=4&pitch=55&bearing=-18') // Cebu
   await waitForMap(page)
   await searchBox(page).fill('malolos')
   await page
@@ -65,7 +65,7 @@ test('a contract ID opens that project', async ({ page }) => {
 test('a project with no coordinates fits and focuses the province its record names', async ({
   page,
 }) => {
-  await page.goto('/?lat=10.3&lng=123.9&zoom=7&pitch=55&bearing=-18') // Cebu
+  await page.goto('/map?lat=10.3&lng=123.9&zoom=7&pitch=55&bearing=-18') // Cebu
   await waitForMap(page)
   // 15AD0157: one component, no coordinates, components[].province ILOCOS SUR.
   const ilocosSur = await page.evaluate(async () => {

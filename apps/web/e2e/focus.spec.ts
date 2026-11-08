@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 // Picking a place (any level) fits it to the screen, draws its border, and fades the rest, until
 // the map leaves it. With none picked, the place the pin lands on is focused the same way, on land
 // and while no card is open. The map draws the borders of the level it is on.
-const CEBU = '/?lat=10.3&lng=123.9&zoom=4&pitch=55&bearing=-18'
+const CEBU = '/map?lat=10.3&lng=123.9&zoom=4&pitch=55&bearing=-18'
 
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
 
@@ -74,7 +74,7 @@ test('picking a city or municipality draws its border, and picking another moves
 test('with no place picked, the place the pin lands on is focused, on land only', async ({
   page,
 }) => {
-  await page.goto('/?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18') // Malolos City
+  await page.goto('/map?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18') // Malolos City
   await waitForMap(page)
   const malolos = await placeIndex(page, 'municipalities', 'City of Malolos')
   await expect
@@ -89,21 +89,21 @@ test('with no place picked, the place the pin lands on is focused, on land only'
     .toEqual({ kind: 'province', index: bulacan })
 
   // Over the sea, off Mogpog, Marinduque: nothing is focused, though the pin names the coast.
-  await page.goto('/?lat=13.66147&lng=121.67628&zoom=5&pitch=0&bearing=0')
+  await page.goto('/map?lat=13.66147&lng=121.67628&zoom=5&pitch=0&bearing=0')
   await waitForMap(page)
   await expect(pinLabel(page)).toContainText('Off the coast')
   await page.waitForTimeout(1000)
   expect(await focused(page)).toBeNull()
 
   // The whole country: nothing is focused.
-  await page.goto('/')
+  await page.goto('/map')
   await waitForMap(page)
   await page.waitForTimeout(1000)
   expect(await focused(page)).toBeNull()
 })
 
 test('while a card is open, the project is what is in focus, not the place', async ({ page }) => {
-  await page.goto('/?lat=14.8433&lng=120.8114&zoom=9&pitch=55&bearing=-18&project=24MC0100')
+  await page.goto('/map?lat=14.8433&lng=120.8114&zoom=9&pitch=55&bearing=-18&project=24MC0100')
   await waitForMap(page)
   await expect(page.getByRole('dialog').filter({ hasText: '24MC0100' })).toBeVisible()
   await page.waitForTimeout(1500)
@@ -132,7 +132,7 @@ test('a province and a region can be picked and focused too', async ({ page }) =
 test('while a barangay is in focus, the pin and summary name it, whatever the zoom', async ({
   page,
 }) => {
-  await page.goto('/?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18')
+  await page.goto('/map?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18')
   await waitForMap(page)
   await searchBox(page).fill('santo nino')
   const option = page.getByRole('group', { name: 'Barangays' }).getByRole('option').first()
@@ -213,7 +213,7 @@ for (const [zoom, level] of [
   test(`at zoom ${zoom} the map draws the borders between ${level} units only`, async ({
     page,
   }) => {
-    await page.goto(`/?lat=14.8433&lng=120.8114&zoom=${zoom}&pitch=55&bearing=-18`)
+    await page.goto(`/map?lat=14.8433&lng=120.8114&zoom=${zoom}&pitch=55&bearing=-18`)
     await waitForMap(page)
     // Only the zoom's level is shown, with its lines (the barangay file is the biggest, 8.8 MB).
     await expect

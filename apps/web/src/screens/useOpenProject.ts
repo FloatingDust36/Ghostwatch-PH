@@ -107,7 +107,7 @@ export function useOpenProject({
   /** The map went to the place a project is located only by: put it in focus. */
   onFocus?: (focus: PlaceFocus) => void
 }) {
-  const navigate = useNavigate({ from: '/' })
+  const navigate = useNavigate({ from: '/map' })
   const lookupRef = useRef(lookup)
   useEffect(() => {
     lookupRef.current = lookup

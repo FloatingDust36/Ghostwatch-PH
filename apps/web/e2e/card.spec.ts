@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const MALOLOS = '/?lat=14.8433&lng=120.8114&zoom=9&pitch=55&bearing=-18'
+const MALOLOS = '/map?lat=14.8433&lng=120.8114&zoom=9&pitch=55&bearing=-18'
 
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
 
@@ -43,7 +43,7 @@ test('clicking a column opens its card, and the link names it', async ({ page })
 })
 
 test('a clicked column moves to the center of the screen, close up', async ({ page }) => {
-  await page.goto('/?lat=14.8433&lng=120.8114&zoom=8&pitch=55&bearing=-18')
+  await page.goto('/map?lat=14.8433&lng=120.8114&zoom=8&pitch=55&bearing=-18')
   await waitForMap(page)
   const spot = await somethingPickable(page)
   await page.mouse.click(spot.x, spot.y)
@@ -64,7 +64,7 @@ test('a clicked column moves to the center of the screen, close up', async ({ pa
 })
 
 test('a project picked from search flies there and lands centered', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/map')
   await waitForMap(page)
   await page.getByRole('combobox', { name: /Search places/ }).fill('davao')
   await page.getByRole('group', { name: 'Projects' }).getByRole('option').first().click()
@@ -111,7 +111,7 @@ test('a link to a project that is not in the data says so', async ({ page }) => 
 })
 
 test('clicking a grouped area zooms into it', async ({ page }) => {
-  await page.goto('/?lat=14.8&lng=120.9&zoom=2&pitch=40&bearing=0')
+  await page.goto('/map?lat=14.8&lng=120.9&zoom=2&pitch=40&bearing=0')
   await waitForMap(page)
   const spot = await somethingPickable(page)
   await page.mouse.click(spot.x, spot.y)

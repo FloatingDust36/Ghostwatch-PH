@@ -9,7 +9,7 @@ async function waitForMap(page: Page) {
 test('a first visit asks where you live, then flies to the city or municipality you pick', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/map')
   await waitForMap(page)
   await expect(welcome(page)).toBeVisible()
 
@@ -21,7 +21,7 @@ test('a first visit asks where you live, then flies to the city or municipality 
     'Malolos City',
   )
 
-  await page.goto('/') // a returning visitor is not asked again
+  await page.goto('/map') // a returning visitor is not asked again
   await waitForMap(page)
   await expect(welcome(page)).toBeHidden()
 })
@@ -32,7 +32,7 @@ test('a city picked before the map finishes loading stays picked', async ({ page
     await new Promise((resolve) => setTimeout(resolve, 4000))
     await route.continue()
   })
-  await page.goto('/')
+  await page.goto('/map')
   await page.getByRole('combobox', { name: 'Search your city or municipality' }).fill('malolos')
   await page.getByRole('option', { name: /Malolos City/ }).click()
   await expect(page).toHaveURL(/lat=14\.8\d*&lng=120\.8\d*/, { timeout: 15_000 })
@@ -41,7 +41,7 @@ test('a city picked before the map finishes loading stays picked', async ({ page
 })
 
 test('skipping shows the whole country', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/map')
   await waitForMap(page)
   await page.getByRole('button', { name: 'Skip and show the whole country' }).click()
   await expect(welcome(page)).toBeHidden()
@@ -49,7 +49,7 @@ test('skipping shows the whole country', async ({ page }) => {
 })
 
 test('a shared link goes straight to its view', async ({ page }) => {
-  await page.goto('/?lat=14.835&lng=120.815&zoom=8&pitch=55&bearing=-18')
+  await page.goto('/map?lat=14.835&lng=120.815&zoom=8&pitch=55&bearing=-18')
   await waitForMap(page)
   await expect(welcome(page)).toBeHidden()
 })
@@ -60,7 +60,7 @@ test('"Use my location" flies to where you are', async ({ browser }) => {
     permissions: ['geolocation'],
   })
   const page = await context.newPage()
-  await page.goto('/')
+  await page.goto('/map')
   await waitForMap(page)
   await page.getByRole('button', { name: 'Use my location' }).click()
   await expect(welcome(page)).toBeHidden()
@@ -72,7 +72,7 @@ test('"Use my location" flies to where you are', async ({ browser }) => {
 test('a refused location keeps the welcome open with an explanation', async ({ browser }) => {
   const context = await browser.newContext({ permissions: [] })
   const page = await context.newPage()
-  await page.goto('/')
+  await page.goto('/map')
   await waitForMap(page)
   await page.getByRole('button', { name: 'Use my location' }).click()
   await expect(welcome(page).getByRole('alert')).toContainText('turned off for this site')

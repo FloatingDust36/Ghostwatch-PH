@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const MALOLOS = '/?lat=14.8433&lng=120.8114&zoom=9&pitch=55&bearing=-18'
+const MALOLOS = '/map?lat=14.8433&lng=120.8114&zoom=9&pitch=55&bearing=-18'
 
 async function waitForMap(page: Page) {
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
@@ -84,7 +84,7 @@ for (const [width, height] of [
   test(`zoom 0 is the whole country, and the lowest, at ${width}×${height}`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('gw-welcome', 'done'))
     await page.setViewportSize({ width, height })
-    await page.goto('/')
+    await page.goto('/map')
     await waitForMap(page)
     await expect(page.getByTestId('zoom-level')).toHaveText('0')
     await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
@@ -123,7 +123,7 @@ for (const [width, height] of [
 }
 
 test('zoom 15 is the closest', async ({ page }) => {
-  await page.goto('/?lat=14.8433&lng=120.8114&zoom=14&pitch=55&bearing=-18')
+  await page.goto('/map?lat=14.8433&lng=120.8114&zoom=14&pitch=55&bearing=-18')
   await waitForMap(page)
   await page.mouse.move(640, 360)
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -800)

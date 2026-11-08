@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const MALOLOS = '/?lat=14.835&lng=120.815&zoom=8&pitch=55&bearing=-18'
+const MALOLOS = '/map?lat=14.835&lng=120.815&zoom=8&pitch=55&bearing=-18'
 
 // A returning visitor: the welcome has been answered (it has its own tests).
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
@@ -18,7 +18,7 @@ function visibleColumns(page: Page) {
 }
 
 test('the national map loads the real data', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/map')
   await waitForMap(page)
   await expect(page.getByText('Mock data')).toHaveCount(0)
   await expect(page.getByLabel('Map legend')).toContainText('Nearby projects are grouped')
@@ -30,7 +30,7 @@ test('the national map loads the real data', async ({ page }) => {
 test('the map opens flat and north up, and the link stays bare until it moves', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/map')
   await waitForMap(page)
   await page.waitForTimeout(500) // the first view has been reported by now
   expect(new URL(page.url()).search).toBe('')
@@ -67,8 +67,8 @@ test('a hex-bin is the same wherever the map is, at the same zoom', async ({ pag
       })
     }, spots)
   }
-  const bacoor = await hexesAt('/?lat=14.39811&lng=120.9882&zoom=5&pitch=0&bearing=0')
-  const imus = await hexesAt('/?lat=14.3898&lng=120.95733&zoom=5&pitch=0&bearing=0')
+  const bacoor = await hexesAt('/map?lat=14.39811&lng=120.9882&zoom=5&pitch=0&bearing=0')
+  const imus = await hexesAt('/map?lat=14.3898&lng=120.95733&zoom=5&pitch=0&bearing=0')
   // A spot can fall in the thin gap between hex-bins (they cover 88% of their cell) in one view.
   const both = spots.flatMap((_, i) => (bacoor[i] && imus[i] ? [i] : []))
   expect(both.length).toBeGreaterThan(2)
@@ -106,14 +106,14 @@ test('moving the map updates the link', async ({ page }) => {
 })
 
 test('a broken link still opens the map', async ({ page }) => {
-  await page.goto('/?zoom=banana&lat=999&project=%3Cscript%3E')
+  await page.goto('/map?zoom=banana&lat=999&project=%3Cscript%3E')
   await waitForMap(page)
   await expect(page.getByLabel('Map legend')).toBeVisible()
 })
 
 test('a failed data load can be retried', async ({ page }) => {
   await page.route('**/data/latest/manifest.json', (route) => route.fulfill({ status: 503 }))
-  await page.goto('/')
+  await page.goto('/map')
   await expect(page.getByRole('alert')).toContainText('The map data couldn’t load')
 
   await page.unroute('**/data/latest/manifest.json')

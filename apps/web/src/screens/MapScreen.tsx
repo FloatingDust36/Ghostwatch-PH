@@ -110,8 +110,8 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   // Every site on the map (for opening a project, even if filters hide it), and those the
   // filters keep.
   const allMapped = useMemo(() => mappedSites(data.sites, data.projects), [data])
-  const search = useSearch({ from: '/' })
-  const navigate = useNavigate({ from: '/' })
+  const search = useSearch({ from: '/map' })
+  const navigate = useNavigate({ from: '/map' })
   // Read the shared link once; after that the map owns the view (and the open project) and
   // writes them back. Re-reading would reopen a card the moment it writes its own ID.
   const [initialView] = useState(() => viewFromSearch(search))
@@ -119,7 +119,10 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const [view, setView] = useState<View | null>(null)
   const [moving, setMoving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const [welcome, setWelcome] = useState(() => shouldShowWelcome(initialView !== undefined))
+  // Not over the table, nor when a link already says where to look.
+  const [welcome, setWelcome] = useState(() =>
+    shouldShowWelcome(initialView !== undefined || search.view === 'table'),
+  )
   const [locateSignal, setLocateSignal] = useState(0)
   const lookup = usePlaceLookup(data)
   const { [MAP_ID]: map } = useMap()

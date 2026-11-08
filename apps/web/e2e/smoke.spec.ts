@@ -5,7 +5,7 @@ test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-
 
 test('the app loads and the theme toggle is remembered', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto('/')
+  await page.goto('/map')
   await expect(page).toHaveTitle('GhostWatch PH')
 
   const html = page.locator('html')
@@ -23,5 +23,5 @@ test('an unknown address shows a way back to the map', async ({ page }) => {
   await page.goto('/no-such-page')
   await expect(page.getByRole('alert')).toContainText('This page doesn’t exist')
   await page.getByRole('button', { name: 'Go to the map' }).click()
-  await expect(page).toHaveURL(/\/$|\/\?/)
+  await expect(page).toHaveURL(/\/map$/)
 })

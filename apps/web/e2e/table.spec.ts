@@ -1,7 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
-
 async function waitForMap(page: Page) {
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
 }
@@ -13,7 +11,7 @@ const table = (page: Page) => page.getByRole('region', { name: 'Projects as a ta
 test('the table lists the same projects, most red flags first, and a row opens its card', async ({
   page,
 }) => {
-  await page.goto('/?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18')
+  await page.goto('/map?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18')
   await waitForMap(page)
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Table' }).click()
   await expect(page).toHaveURL(/view=table/)
@@ -33,7 +31,7 @@ test('the table lists the same projects, most red flags first, and a row opens i
 })
 
 test('the table follows the filters and sorts by a column', async ({ page }) => {
-  await page.goto('/?region=region-iii&view=table')
+  await page.goto('/map?region=region-iii&view=table')
   await waitForMap(page)
   await expect(page.getByTestId('table-count')).toContainText('24,927 projects match the filters', {
     timeout: 20_000,

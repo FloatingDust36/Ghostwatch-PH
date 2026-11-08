@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 // Where a project is built comes from its sites; the office that handles it is on the card
 // (ADR 0015, 0020). Examples are real projects from the published snapshot.
 // City level (levels.ts): the summary and the badge are about Malolos City.
-const MALOLOS = '/?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18'
+const MALOLOS = '/map?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18'
 
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
 
@@ -89,7 +89,7 @@ test('a city counts only pinned projects, so it has no not-pinned badge', async 
 })
 
 test('a province shows how many projects are not pinned, and lists them', async ({ page }) => {
-  await page.goto('/?lat=14.8433&lng=120.8114&zoom=4&pitch=55&bearing=-18')
+  await page.goto('/map?lat=14.8433&lng=120.8114&zoom=4&pitch=55&bearing=-18')
   await waitForMap(page)
   const badge = page.getByRole('button', { name: /567 not pinned in Bulacan/ })
   await expect(badge).toBeVisible()
@@ -103,13 +103,13 @@ test('a province shows how many projects are not pinned, and lists them', async 
 })
 
 test('a region shows its not-pinned badge too', async ({ page }) => {
-  await page.goto('/?lat=14.8433&lng=120.8114&zoom=2&pitch=55&bearing=-18')
+  await page.goto('/map?lat=14.8433&lng=120.8114&zoom=2&pitch=55&bearing=-18')
   await waitForMap(page)
   await expect(page.getByRole('button', { name: /not pinned in Central Luzon/ })).toBeVisible()
 })
 
 test('the area summary counts what is not pinned and opens the same list', async ({ page }) => {
-  await page.goto('/?lat=14.8433&lng=120.8114&zoom=4&pitch=55&bearing=-18')
+  await page.goto('/map?lat=14.8433&lng=120.8114&zoom=4&pitch=55&bearing=-18')
   await waitForMap(page)
   const summary = page.getByTestId('area-summary')
   await summary.getByRole('button', { name: /not pinned/ }).click()

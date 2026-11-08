@@ -1,8 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { MapScreen } from '../screens/MapScreen'
-import { mapSearchSchema } from '../state/mapSearch'
+import { Landing } from '../screens/Landing'
 
 export const Route = createFileRoute('/')({
-  validateSearch: mapSearchSchema,
-  component: MapScreen,
+  component: Landing,
 })

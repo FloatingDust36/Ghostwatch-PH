@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // City level (levels.ts): the summary is about Malolos City.
-const MALOLOS = '/?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18'
+const MALOLOS = '/map?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18'
 
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
 
@@ -83,10 +83,10 @@ test('the panel closes on a click outside and its toggles add up', async ({ page
 test('the summary names the region when zoomed out, and the country further out', async ({
   page,
 }) => {
-  await page.goto('/?lat=14.8433&lng=120.8114&zoom=2&pitch=0&bearing=0')
+  await page.goto('/map?lat=14.8433&lng=120.8114&zoom=2&pitch=0&bearing=0')
   await waitForMap(page)
   await expect(summary(page)).toContainText('Region III')
-  await page.goto('/?lat=12&lng=122&zoom=0&pitch=0&bearing=0')
+  await page.goto('/map?lat=12&lng=122&zoom=0&pitch=0&bearing=0')
   await waitForMap(page)
   await expect(summary(page)).toContainText('Philippines')
 })

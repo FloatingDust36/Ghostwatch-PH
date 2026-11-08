@@ -7,9 +7,9 @@ import { expect, test } from '@playwright/test'
 test.skip(!process.env.PERF, 'set PERF=1 to run performance checks')
 
 const CASES = [
-  ['national view, hex-bins', '/'],
-  ['Luzon tilted, hex-bins', '/?lat=15.2&lng=121.0&zoom=2&pitch=50&bearing=-10'],
-  ['Metro Manila, single columns', '/?lat=14.6&lng=121.0&zoom=9&pitch=55&bearing=-18'],
+  ['national view, hex-bins', '/map'],
+  ['Luzon tilted, hex-bins', '/map?lat=15.2&lng=121.0&zoom=2&pitch=50&bearing=-10'],
+  ['Metro Manila, single columns', '/map?lat=14.6&lng=121.0&zoom=9&pitch=55&bearing=-18'],
 ] as const
 
 for (const [name, path] of CASES) {
