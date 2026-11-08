@@ -15,7 +15,7 @@ export interface MappedSites {
   projects: Projects
   /** How many distinct projects have a site drawn. */
   projectCount: number
-  /** The national average of bandWeight, per project: what a hex is compared against. */
+  /** The national average of kinds of red flag per project: what a hex is compared against. */
   average: number
 }
 
@@ -40,7 +40,7 @@ export function mappedSites(sites: Sites, projects: Projects, include?: Uint8Arr
     if (!counted[project]) {
       counted[project] = 1
       projectCount++
-      total += bandWeight(projects.band[project])
+      total += redFlagKinds(projects.redFlags[project])
     }
   }
   return {
@@ -76,28 +76,24 @@ export function columnHeight(kinds: number): number {
   return 30 + kinds * METERS_PER_KIND
 }
 
-/** How much a project counts toward its hex-bin's color: mostly the top band. */
-export function bandWeight(band: number): number {
-  if (band === 2) return 1
-  if (band === 1) return 0.15
-  return 0
-}
+/**
+ * Pseudo-projects at the national average added to every hex, so small samples stay calm: five
+ * projects with one kind of red flag among them stay near the average, 300 with 150 kinds do not.
+ */
+export const SMOOTHING = 100
 
 /**
- * Pseudo-projects at the national average added to every hex, so small samples stay calm: with
- * 50, one flagged project among five stays "usual" (1.25× the average), while 60 among 300 is
- * still clearly "much higher" (3.3×).
+ * A hex's color value: its kinds of red flag per project, pulled toward the national average by
+ * SMOOTHING so a hex with only a few projects stays near the average.
  */
-export const SMOOTHING = 50
-
-/**
- * A hex's color value: its share of flagged projects, pulled toward the national average by
- * SMOOTHING. Five projects with one flagged stay near average; 300 with 60 flagged do not.
- */
-export function hexShare(projects: ArrayLike<number>, band: Uint8Array, average: number): number {
-  let sum = 0
-  for (let k = 0; k < projects.length; k++) sum += bandWeight(band[projects[k]])
-  return (sum + SMOOTHING * average) / (projects.length + SMOOTHING)
+export function hexPerProject(
+  projects: ArrayLike<number>,
+  redFlags: Uint32Array,
+  average: number,
+): number {
+  let kinds = 0
+  for (let k = 0; k < projects.length; k++) kinds += redFlagKinds(redFlags[projects[k]])
+  return (kinds + SMOOTHING * average) / (projects.length + SMOOTHING)
 }
 
 /** A hex's height value: the kinds of red flag of all its projects, added up, square-rooted so
@@ -282,8 +278,9 @@ function siteLayers({
           gpuAggregation: false, // custom per-hex values below need CPU aggregation
           getElevationValue: (rows: number[]) => hexHeight(projectsIn(rows), projects.redFlags),
           elevationRange: [0, radius * 8],
-          getColorValue: (rows: number[]) => hexShare(projectsIn(rows), projects.band, average),
-          // Average or below: calm. 1.5× the national share: amber. 2× or more: red.
+          getColorValue: (rows: number[]) =>
+            hexPerProject(projectsIn(rows), projects.redFlags, average),
+          // Average or below: calm. 1.5× the national rate: amber. 2× or more: red.
           colorScaleType: 'quantize',
           colorDomain: [average, average * 2.5],
           colorRange: colors.bands,

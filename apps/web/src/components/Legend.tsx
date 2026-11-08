@@ -2,7 +2,7 @@ import styles from './Legend.module.css'
 
 const number = new Intl.NumberFormat('en-PH')
 
-// A grouped area's color compares its share of flagged projects with the whole country's.
+// A grouped area's color compares its red flags per project with the whole country's.
 const AREA_LABELS = ['Usual for the country', 'Higher than usual', 'Much higher than usual']
 
 export function Legend({
@@ -28,7 +28,7 @@ export function Legend({
       )}
       <p className={styles.lead}>
         {grouped
-          ? 'Nearby projects are grouped. Height shows how many red flags they have together; color compares their share of flagged projects with the whole country.'
+          ? 'Nearby projects are grouped. Height shows how many red flags they have together; color compares their red flags per project with the whole country.'
           : 'Each kind of red flag in a project’s record makes its column taller.'}
       </p>
       <ul className={styles.list}>

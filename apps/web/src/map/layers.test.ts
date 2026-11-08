@@ -2,11 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { PublicData } from '../data'
 import { hasRealData, realData, realProject } from '../test/realData'
 import {
-  bandWeight,
   columnHeight,
   distinctProjects,
   hexHeight,
-  hexShare,
+  hexPerProject,
   mappedSites,
   METERS_PER_KIND,
   redFlagKinds,
@@ -30,7 +29,7 @@ describe.skipIf(!hasRealData)('mappedSites, on the real sites', () => {
     let total = 0
     const seen = new Set<number>()
     for (const row of mapped.index) seen.add(data.sites.project[row])
-    for (const p of seen) total += bandWeight(data.projects.band[p])
+    for (const p of seen) total += redFlagKinds(data.projects.redFlags[p])
     expect(mapped.average).toBeCloseTo(total / seen.size)
   })
 
@@ -67,24 +66,34 @@ describe.skipIf(!hasRealData)('column height, by kinds of red flag', () => {
 })
 
 describe.skipIf(!hasRealData)('hex values, on real projects', () => {
-  const band = () => data.projects.band
-  const inBand = (b: number) => {
+  const flags = () => data.projects.redFlags
+  const withKinds = (kinds: number) => {
     const out: number[] = []
-    for (let i = 0; i < data.projects.count; i++) if (data.projects.band[i] === b) out.push(i)
+    for (let i = 0; i < data.projects.count; i++)
+      if (redFlagKinds(flags()[i]) === kinds) out.push(i)
     return out
   }
 
-  it('stays at the average for an empty area', () => {
+  it('compares with every pinned project: 5,279 kinds of red flag over 214,747', () => {
     const { average } = mappedSites(data.sites, data.projects)
-    expect(hexShare([], band(), average)).toBeCloseTo(average)
+    expect(average).toBeCloseTo(5_279 / 214_747)
+    expect(hexPerProject([], flags(), average)).toBeCloseTo(average)
   })
 
-  it('keeps an area of projects with no red flags calm, and the 19 worth a closer look high', () => {
+  it('keeps an area of projects with no red flags calm, and the 19 with three kinds high', () => {
     const { average } = mappedSites(data.sites, data.projects)
-    expect(hexShare(inBand(0).slice(0, 5), band(), average)).toBeLessThan(average)
-    const closer = inBand(2)
-    expect(closer).toHaveLength(19)
-    expect(hexShare(closer, band(), average)).toBeGreaterThan(average * 2)
+    expect(hexPerProject(withKinds(0).slice(0, 5), flags(), average)).toBeLessThan(average)
+    const three = withKinds(3)
+    expect(three).toHaveLength(19)
+    expect(hexPerProject(three, flags(), average)).toBeGreaterThan(average * 2)
+  })
+
+  it('keeps a few projects near the average, and many flagged ones well above it', () => {
+    const { average } = mappedSites(data.sites, data.projects)
+    const few = [...withKinds(0).slice(0, 4), withKinds(1)[0]] // 5 projects, 1 kind
+    expect(hexPerProject(few, flags(), average)).toBeLessThan(average * 1.5)
+    const many = [...withKinds(0).slice(0, 150), ...withKinds(1).slice(0, 150)] // 300, 150 kinds
+    expect(hexPerProject(many, flags(), average)).toBeGreaterThan(average * 2)
   })
 
   it('grows height with the kinds of red flag, compressed', async () => {
