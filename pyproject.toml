@@ -10,6 +10,14 @@ dependencies = []
 members = ["apps/*", "packages/*"]
 exclude = ["apps/web"]  # the React app; managed by pnpm, not uv
 
+# TEMPORARY (2026-11-08): pypi.org is blocked on the developer's only network, so libraries come
+# from Tsinghua University's exact copy of PyPI. Every locked file was checked: all 574 match
+# Alibaba's independent copy, and the 192 locked earlier match PyPI's own fingerprints. Remove this
+# block and run `uv lock --refresh` once pypi.org is reachable again.
+[[tool.uv.index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
+
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",

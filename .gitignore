@@ -3,6 +3,7 @@
 # are compromised even if deleted later.
 .env
 .env.*
+!.env.example
 *.key
 secrets/
 
