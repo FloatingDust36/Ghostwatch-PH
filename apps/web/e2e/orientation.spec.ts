@@ -57,6 +57,26 @@ test('the zoom bar shows the zoom and changes it', async ({ page }) => {
   await expect(pinLabel(page)).toHaveText(/Bulacan/) // the province level
 })
 
+test('the zoom bar lists every level and highlights the one the map is on', async ({ page }) => {
+  await page.goto(MALOLOS)
+  await waitForMap(page)
+  const levels = page.getByTestId('zoom-levels').locator('li') // hidden from screen readers
+  await expect(levels).toHaveText([
+    'Barangay9',
+    'City or municipality',
+    'Province',
+    'Region',
+    'Country',
+  ])
+  await expect(page.getByRole('slider', { name: 'Zoom' })).toHaveAttribute(
+    'aria-valuetext',
+    'Zoom 9, barangay level',
+  )
+  await page.getByRole('slider', { name: 'Zoom' }).fill('5')
+  await expect(levels.nth(1)).toHaveText('City or municipality5')
+  await expect(levels.nth(1)).toHaveAttribute('data-current', 'true')
+})
+
 for (const [width, height] of [
   [1920, 910],
   [390, 844],

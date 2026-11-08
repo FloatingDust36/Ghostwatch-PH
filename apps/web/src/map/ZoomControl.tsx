@@ -1,12 +1,22 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useControl, useMap } from 'react-map-gl/maplibre'
+import { LEVEL_FROM_ZOOM, levelAt, type Level } from './levels'
 import { appZoom, mapZoom, MAX_ZOOM } from './view'
 import styles from './ZoomControl.module.css'
 
+/** The levels, closest first (as on the bar: zooming in is up), with their names. */
+const LADDER: { level: Level; name: string }[] = [
+  { level: 'barangay', name: 'Barangay' },
+  { level: 'municipality', name: 'City or municipality' },
+  { level: 'province', name: 'Province' },
+  { level: 'region', name: 'Region' },
+  { level: 'country', name: 'Country' },
+]
+
 /**
- * The zoom bar: zoom in, a slider showing (and setting) the zoom in whole steps, zoom out. The
- * current zoom stands beside the slider's handle.
+ * The zoom bar: zoom in, a slider showing (and setting) the zoom in whole steps, zoom out. Beside
+ * it, every level the map describes (levels.ts), the one it is on highlighted with the zoom.
  */
 export function ZoomControl() {
   const { current: ref } = useMap()
@@ -39,6 +49,8 @@ export function ZoomControl() {
 
   const shown = String(Math.round(zoom) || 0) // whole steps (design.md "Zoom scale"); never "-0"
   const atLimit = (limit: number) => shown === String(limit)
+  const level = levelAt(Number(shown))
+  const levelName = LADDER.find((l) => l.level === level)!.name
   // Passing the browser event marks these as the user's own zooms (like the wheel), so the
   // center pin stays down.
   const gesture = (event: { nativeEvent: Event }) => ({ originalEvent: event.nativeEvent })
@@ -65,7 +77,7 @@ export function ZoomControl() {
             step={1}
             value={Math.round(zoom)}
             aria-label="Zoom"
-            aria-valuetext={`Zoom ${shown}`}
+            aria-valuetext={`Zoom ${shown}, ${levelName.toLowerCase()} level`}
             onChange={(event) =>
               map?.jumpTo({ zoom: mapZoom(map, Number(event.target.value)) }, gesture(event))
             }
@@ -82,14 +94,24 @@ export function ZoomControl() {
           <span className="maplibregl-ctrl-icon" aria-hidden />
         </button>
       </div>
-      <output
-        className={styles.value}
-        style={{ '--at': Number(shown) / MAX_ZOOM } as CSSProperties}
-        data-testid="zoom-level"
-        aria-hidden // the slider already tells screen readers; this would announce every frame
-      >
-        {shown}
-      </output>
+      {/* The slider already tells screen readers the level; this would announce every frame. */}
+      <ol className={styles.levels} aria-hidden data-testid="zoom-levels">
+        {LADDER.map((l) => (
+          <li
+            key={l.level}
+            className={styles.level}
+            data-current={l.level === level || undefined}
+            title={`From zoom ${LEVEL_FROM_ZOOM[l.level]}`}
+          >
+            {l.name}
+            {l.level === level && (
+              <output className={styles.value} data-testid="zoom-level">
+                {shown}
+              </output>
+            )}
+          </li>
+        ))}
+      </ol>
     </>,
     container,
   )
