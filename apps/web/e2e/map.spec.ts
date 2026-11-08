@@ -27,6 +27,17 @@ test('the national map loads the real data', async ({ page }) => {
   )
 })
 
+test('the map opens flat and north up, and the link stays bare until it moves', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await waitForMap(page)
+  await page.waitForTimeout(500) // the first view has been reported by now
+  expect(new URL(page.url()).search).toBe('')
+  await page.getByRole('button', { name: 'Zoom in' }).click() // zooming keeps the angle
+  await expect(page).toHaveURL(/zoom=1&pitch=0&bearing=0/)
+})
+
 test('columns stay after switching the theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto(MALOLOS)

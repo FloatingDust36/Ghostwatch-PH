@@ -87,15 +87,14 @@ for (const [width, height] of [
     await page.goto('/')
     await waitForMap(page)
     await expect(page.getByTestId('zoom-level')).toHaveText('0')
-    // The link is written once the basemap has loaded, which takes a while for the whole country.
-    await expect(page).toHaveURL(/zoom=0&/, { timeout: 30_000 })
     await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
-    // Try hard to zoom out further: the map itself must not move, not just the readout.
+    // Try hard to zoom out further: the map itself must not move, not just the readout. Still the
+    // opening view, the link stays bare.
     await page.mouse.move(width / 2, height / 2)
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 800)
     await page.waitForTimeout(800)
     await expect(page.getByTestId('zoom-level')).toHaveText('0')
-    await expect(page).toHaveURL(/zoom=0&/)
+    expect(new URL(page.url()).search).toBe('')
     const zoom = await page.evaluate(() => {
       type Zooms = { getZoom(): number; getMinZoom(): number }
       const map = (window.__ghostwatch!.overlay as unknown as { _map: Zooms })._map

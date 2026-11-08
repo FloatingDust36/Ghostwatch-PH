@@ -15,8 +15,12 @@ export const PHILIPPINES: [number, number, number, number] = [116.9, 4.6, 126.6,
 /** The Philippines plus some sea, [west, south, east, north]: where "my location" counts as here. */
 export const MAX_BOUNDS: [number, number, number, number] = [109, -1, 135, 26]
 
-/** The tilt every view opens with (as in the design explorations), so heights read at once. */
-export const OPENING_TILT = { pitch: 55, bearing: -18 }
+/** The national view opens flat and north up, the whole country as on a paper map. */
+export const NATIONAL_ANGLE = { pitch: 0, bearing: 0 }
+
+/** The tilt a flight to a place or a project lands at (as in the design explorations), so
+ * heights read at once. */
+export const PLACE_TILT = { pitch: 55, bearing: -18 }
 
 /** The map's id, for reaching it with react-map-gl's useMap() from outside the map. */
 export const MAP_ID = 'projects'
@@ -43,13 +47,14 @@ const mercatorY = (lat: number) =>
 
 /**
  * The MapLibre zoom at which the whole country fits a screen this size, seen from above at the
- * opening angle (as MapLibre's cameraForBounds would fit it).
+ * bearing flights land at (ADR 0017; as MapLibre's cameraForBounds would fit it). Flat and north
+ * up, the country fits with a little room to spare.
  */
 export function countryZoom(width: number, height: number): number {
   const [west, south, east, north] = PHILIPPINES
   const across = (east - west) / 360
   const down = mercatorY(south) - mercatorY(north)
-  const angle = (Math.abs(OPENING_TILT.bearing) * Math.PI) / 180
+  const angle = (Math.abs(PLACE_TILT.bearing) * Math.PI) / 180
   const wide = across * Math.cos(angle) + down * Math.sin(angle)
   const tall = across * Math.sin(angle) + down * Math.cos(angle)
   const fit = Math.min(
@@ -65,6 +70,18 @@ export function nationalCenter(): { longitude: number; latitude: number } {
   const y = (mercatorY(south) + mercatorY(north)) / 2
   const latitude = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI
   return { longitude: (west + east) / 2, latitude }
+}
+
+/** Whether a view is the national view the map opens on: the whole country, flat, north up. */
+export function isNationalView(view: View): boolean {
+  const { longitude, latitude } = nationalCenter()
+  return (
+    view.zoom === 0 &&
+    Math.round(view.pitch) === NATIONAL_ANGLE.pitch &&
+    Math.round(view.bearing) === NATIONAL_ANGLE.bearing &&
+    Math.abs(view.longitude - longitude) < 1e-4 &&
+    Math.abs(view.latitude - latitude) < 1e-4
+  )
 }
 
 interface Sized {
@@ -103,7 +120,7 @@ export function flyToArea(
   /** Called once the flight has landed (not when it starts, nor when an earlier one is cut short). */
   onArrive?: () => void,
 ) {
-  const camera = map.cameraForBounds(bbox, { padding, pitch: 0, bearing: OPENING_TILT.bearing })
+  const camera = map.cameraForBounds(bbox, { padding, pitch: 0, bearing: PLACE_TILT.bearing })
   if (!camera?.center) return
   const duration = flightDuration()
   const fit = (camera.zoom ?? Infinity) + TILT_ZOOM_GAIN
@@ -114,7 +131,7 @@ export function flyToArea(
     // Tilted, the place is foreshortened top to bottom, so it fits a little closer than flat.
     // Then down to a whole step (design.md "Zoom scale"), so all of the place still fits.
     zoom: mapZoom(map, Math.floor(appZoom(map, Math.min(fit, mapZoom(map, maxZoom))) + 1e-6)),
-    ...OPENING_TILT,
+    ...PLACE_TILT,
     duration,
   })
   if (!onArrive) return

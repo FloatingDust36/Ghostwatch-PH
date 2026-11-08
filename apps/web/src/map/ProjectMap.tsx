@@ -30,7 +30,7 @@ import {
   mapZoom,
   MAX_ZOOM,
   nationalCenter,
-  OPENING_TILT,
+  NATIONAL_ANGLE,
   PHILIPPINES,
   type View,
 } from './view'
@@ -261,7 +261,7 @@ export function ProjectMap({
       initialViewState={
         initialView
           ? { ...initialView, zoom: country + clamp(Math.round(initialView.zoom), 0, MAX_ZOOM) }
-          : { ...nationalCenter(), zoom: country, ...OPENING_TILT }
+          : { ...nationalCenter(), zoom: country, ...NATIONAL_ANGLE }
       }
       // From the whole country (GhostWatch's 0) to a single street, on any screen.
       minZoom={country}

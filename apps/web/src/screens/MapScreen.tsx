@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { AnimatePresence, MotionConfig } from 'motion/react'
-import { Suspense, use, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapProvider, useMap } from 'react-map-gl/maplibre'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Legend } from '../components/Legend'
@@ -29,6 +29,7 @@ import type { MunicipalityMatch } from '../map/municipalities'
 import {
   COLUMNS_FROM_ZOOM,
   flyToArea,
+  isNationalView,
   MAP_ID,
   searchFromView,
   viewFromSearch,
@@ -180,11 +181,15 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     setLocateSignal((n) => n + 1) // "my location" flies there and keeps following
   }
 
+  // A bare address opens the national view, so the link stays bare until the map first leaves it.
+  const bareLink = useRef(initialView === undefined)
   const onViewChange = useCallback(
     (next: View) => {
       setView(next)
       setMoving(false)
       setFocus((current) => (current !== null && leftFocus(current, next) ? null : current))
+      if (bareLink.current && isNationalView(next)) return
+      bareLink.current = false
       void navigate({ search: (prev) => ({ ...prev, ...searchFromView(next) }), replace: true })
     },
     [navigate],

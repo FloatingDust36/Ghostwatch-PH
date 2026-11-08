@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   countryZoom,
   hexRadiusMeters,
+  isNationalView,
   nationalCenter,
   searchFromView,
   viewFromSearch,
@@ -68,5 +69,20 @@ describe('nationalCenter', () => {
     const { longitude, latitude } = nationalCenter()
     expect(longitude).toBeCloseTo(121.75, 5)
     expect(latitude).toBeCloseTo(12.9867, 3) // north of the plain average (12.85): Mercator
+  })
+})
+
+describe('isNationalView', () => {
+  const national = { ...nationalCenter(), zoom: 0, pitch: 0, bearing: 0 }
+
+  it('is the whole country, flat and north up', () => {
+    expect(isNationalView(national)).toBe(true)
+    expect(isNationalView({ ...national, pitch: 0.2, bearing: -0.3 })).toBe(true) // as the link rounds
+  })
+
+  it('is not any other zoom, angle, or center', () => {
+    expect(isNationalView({ ...national, zoom: 1 })).toBe(false)
+    expect(isNationalView({ ...national, pitch: 55, bearing: -18 })).toBe(false)
+    expect(isNationalView({ ...national, latitude: national.latitude + 0.5 })).toBe(false)
   })
 })
