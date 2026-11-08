@@ -4,7 +4,8 @@ handles the project, not where it is built (ADR 0015).
 
 `location_method`:
 - `coordinates`: at least one component placed from its `components[].coordinates.latitude` /
-  `.longitude` (on land, or in the water at the nearest barangay, ADR 0021);
+  `.longitude` (on land, or in the water within 15 km at the nearest barangay, ADR 0021; far
+  offshore counts at its labels, ADR 0024);
 - `labels`: none placed from coordinates, at least one from `components[].province` /
   `components[].region`;
 - `none`: no component placed anywhere (including projects with no components).
@@ -12,7 +13,7 @@ handles the project, not where it is built (ADR 0015).
 
 import duckdb
 
-FROM_COORDINATES = ("coordinates", "municipal_waters", "nearest_offshore")
+FROM_COORDINATES = ("coordinates", "municipal_waters")
 
 
 def locate_projects(con: duckdb.DuckDBPyConnection) -> dict:

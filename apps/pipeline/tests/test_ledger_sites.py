@@ -102,7 +102,8 @@ def test_each_component_is_placed_from_its_own_fields(tmp_path, raw_record, writ
     water, offshore = placed[3], placed[4]
     assert water[1:7] == ("0301410001", *MALOLOS, "barangay", "municipal_waters")
     assert 5_000 < water[7] < 6_000
-    assert offshore[1:7] == ("0301410001", *MALOLOS, "barangay", "nearest_offshore")
+    # Far offshore (ADR 0024): its own labels, never the nearest barangay; keeps its distance
+    assert offshore[1:7] == (None, None, "0301400000", "0300000000", "province", "labels")
     assert 50_000 < offshore[7] < 60_000
     assert placed[5:] == [
         (6, None, None, "0301400000", "0300000000", "province", "labels", None),
@@ -116,8 +117,7 @@ def test_each_component_is_placed_from_its_own_fields(tmp_path, raw_record, writ
     assert counts["placed_by"] == {
         "coordinates": 3,
         "municipal_waters": 1,
-        "nearest_offshore": 1,
-        "labels": 2,
+        "labels": 3,
         "nowhere": 2,
     }
     provenance = con.execute("select distinct snapshot_id from components").fetchall()
@@ -154,9 +154,15 @@ def test_the_real_snapshot():
     assert counts["in_a_barangay_shape"] == 249_410
     assert counts["in_a_barangay_shape_share"] >= 0.99
     assert counts["placed_by"]["municipal_waters"] == 2_209
-    assert counts["placed_by"]["nearest_offshore"] == 64
-    assert counts["placed_by"]["labels"] == 32_505
+    assert "nearest_offshore" not in counts["placed_by"]
+    assert counts["placed_by"]["labels"] == 32_505 + 64  # no coordinates, and far offshore
     assert counts["placed_by"]["nowhere"] == 14
+    far = con.execute(
+        "select psgc_province, psgc_region, placed_by, water_m from components "
+        "where contract_id = '22FC0015'"
+    ).fetchone()
+    assert far[:3] == ("0501600000", "0500000000", "labels")  # Camarines Norte, Region V
+    assert 275_000 < far[3] < 285_000
     hilongos = con.execute(
         "select count(*) from components where contract_id = '24I00011'"
     ).fetchone()[0]

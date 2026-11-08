@@ -19,7 +19,7 @@ import duckdb
 import pyogrio
 
 from ghostwatch_pipeline.ledger.placenames import PlaceNames
-from ghostwatch_pipeline.ledger.sites import PROVINCE_LABEL, REGION_LABEL, load
+from ghostwatch_pipeline.ledger.sites import MUNICIPAL_WATERS_M, PROVINCE_LABEL, REGION_LABEL, load
 
 # Placements sure enough to judge a label by (ADR 0021: not beyond 15 km offshore).
 CHECKED = ("coordinates", "municipal_waters")
@@ -101,7 +101,7 @@ def component_flags(row: tuple, check: LabelCheck) -> list[tuple]:
     flags = []
     if latitude is None or longitude is None:
         flags.append((position, "no_coordinates", "components[].coordinates", None, None))
-    elif placed_by == "nearest_offshore":
+    elif water_m is not None and water_m > MUNICIPAL_WATERS_M:
         flags.append(
             (
                 position,

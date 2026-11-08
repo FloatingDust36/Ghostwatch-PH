@@ -115,7 +115,10 @@ def test_the_real_snapshot():
     place_components(con, BarangayShapes.read(PLACES / "barangays-detail.fgb"), psgc, names)
     counts = locate_projects(con)
     methods = counts["location_method"]
-    assert methods["coordinates"] == 214_747  # every project with at least one coordinate
+    # Every project with coordinates on land or within 15 km of it; 39 projects whose only
+    # coordinates are far offshore count at their labels (ADR 0024).
+    assert methods["coordinates"] == 214_708
+    assert methods["labels"] == 26_922
     assert methods["none"] >= 6_791  # at least every project with no components
     assert sum(methods.values()) == 248_421
     # Criterion 12: the head-office project 19C00039 is where its components are

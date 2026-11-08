@@ -1,15 +1,15 @@
-"""Where each component is (A1 step 5; ADR 0020, ADR 0021). Each component is one site; nothing is
-fused, and nothing is read from `components[].description`.
+"""Where each component is (A1 step 5; ADR 0020, ADR 0021, ADR 0024). Each component is one site;
+nothing is fused, and nothing is read from `components[].description`.
 
 - **Coordinates inside a barangay shape** (NAMRIA's full-detail shapes, ADR 0016): that barangay
   and its city or municipality; their province and region from PSA. A shape with no barangay code
   (land PSA lists as no barangay) gives the city or municipality only.
-- **Coordinates in no shape** (the shapes cover land only, so these are in the water): the nearest
-  shape's barangay, with the distance. Within 15 km, a city's or municipality's municipal waters
-  under RA 8550; beyond it, far offshore (a red flag, step 6).
-- **No coordinates:** the place `components[].province` names (else `components[].region`), as a
-  whole label matched to PSA; never a barangay, city, or municipality. A label naming more than one
-  place ("MAGUINDANAO", now two provinces) gives what they share.
+- **Coordinates in the water within 15 km of a shape** (the shapes cover land only): the nearest
+  shape's barangay, with the distance (`water_m`): municipal waters under RA 8550.
+- **No coordinates, or coordinates in the water more than 15 km out:** the place
+  `components[].province` names (else `components[].region`), as a whole label matched to PSA;
+  never a barangay, city, or municipality. A label naming more than one place ("MAGUINDANAO", now
+  two provinces) gives what they share. Far offshore keeps its `water_m` (a red flag, step 6).
 """
 
 import csv
@@ -137,17 +137,10 @@ def place_components(
 
     placed = []
     for k, (contract_id, position, _, _, province_label, region_label) in enumerate(rows):
-        if shape[k] >= 0:
+        water_m = round(float(distance[k])) if shape[k] >= 0 and distance[k] > 0 else None
+        if shape[k] >= 0 and distance[k] <= MUNICIPAL_WATERS_M:
             barangay = shapes.barangay[shape[k]] or None
             town = shapes.town[shape[k]]
-            water = distance[k] > 0
-            by = (
-                "coordinates"
-                if not water
-                else "municipal_waters"
-                if distance[k] <= MUNICIPAL_WATERS_M
-                else "nearest_offshore"
-            )
             placed.append(
                 (
                     contract_id,
@@ -157,17 +150,18 @@ def place_components(
                     psgc.province_of(town),
                     psgc.region_of(town),
                     "barangay" if barangay else "municipality",
-                    by,
-                    round(float(distance[k])) if water else None,
+                    "coordinates" if water_m is None else "municipal_waters",
+                    water_m,
                 )
             )
             continue
+        # No coordinates, or far offshore (ADR 0024): the place its own labels name.
         named = names.label(province_label, PROVINCE_LABEL) or names.label(
             region_label, REGION_LABEL
         )
         code = names.shared(named)
         if code is None:
-            placed.append((contract_id, position, *[None] * 7))
+            placed.append((contract_id, position, *[None] * 6, water_m))
             continue
         _, municipality, province, region = names.codes(code)
         placed.append(
@@ -180,7 +174,7 @@ def place_components(
                 region,
                 names.places[code].level,
                 "labels",
-                None,
+                water_m,  # set when far offshore
             )
         )
 
