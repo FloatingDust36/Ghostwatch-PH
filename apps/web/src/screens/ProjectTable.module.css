@@ -1,0 +1,187 @@
+/* The table view: a full-width tile under the top bar, over the map (which stays loaded). */
+.panel {
+  composes: tile from '../styles/tile.module.css';
+  position: absolute;
+  top: 88px;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-xl);
+  z-index: 4; /* under the top bar, filter panel, and project card */
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  text-align: left;
+  border-bottom: var(--border) solid var(--edge);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--edge);
+  vertical-align: top;
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--raised);
+}
+
+.sort {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-label);
+  color: var(--text);
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.arrow {
+  display: inline-block;
+  width: 1em;
+  margin-left: var(--space-1);
+}
+
+.numeric {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.description {
+  min-width: 280px;
+  max-width: 520px;
+}
+
+.missing {
+  color: var(--faint);
+}
+
+.open {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-label);
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.flags {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.swatch[data-band='0'] {
+  background: var(--b0);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.swatch[data-band='1'] {
+  background: var(--b1);
+}
+
+.swatch[data-band='2'] {
+  background: var(--b2);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.pageButton {
+  composes: tile press from '../styles/tile.module.css';
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: var(--weight-label);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pageButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+/* The Map / Table switch. */
+.switch {
+  composes: tile from '../styles/tile.module.css';
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: var(--radius-lg);
+}
+
+.switch button {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-label);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.switch button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Phones: the panel fills the screen under the bar. */
+@media (max-width: 720px) {
+  .panel {
+    top: 76px;
+    padding: var(--space-3);
+  }
+}

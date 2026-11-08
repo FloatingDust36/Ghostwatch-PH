@@ -36,6 +36,8 @@ export const mapSearchSchema = z.object({
   region: words,
   band: words,
   flag: words,
+  /** The table instead of the map (the same projects and filters). */
+  view: z.enum(['table']).optional().catch(undefined),
 })
 
 export type MapSearch = z.infer<typeof mapSearchSchema>

@@ -63,6 +63,7 @@ import {
   projectPlace,
   useOpenProject,
 } from './useOpenProject'
+import { ProjectTable, ViewSwitch } from './ProjectTable'
 import { Welcome } from './Welcome'
 
 export function MapScreen() {
@@ -122,6 +123,9 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const [locateSignal, setLocateSignal] = useState(0)
   const lookup = usePlaceLookup(data)
   const { [MAP_ID]: map } = useMap()
+  const table = search.view === 'table'
+  const showTable = (on: boolean) =>
+    void navigate({ search: (prev) => ({ ...prev, view: on ? ('table' as const) : undefined }) })
 
   const [filters, setFiltersState] = useState(() => filtersFromSearch(search, data.manifest))
   const [filtering, setFiltering] = useState(false) // the panel is open
@@ -322,7 +326,14 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         <AreaFocus focus={focus} colors={mapColors} />
       </ProjectMap>
       {/* The card names the place while it is open, so the pin steps aside. */}
-      {!open && <CenterPin lifted={moving} place={place} />}
+      {!open && !table && <CenterPin lifted={moving} place={place} />}
+      {table && (
+        <ProjectTable
+          data={data}
+          keep={matched?.projects ?? null}
+          onOpen={(index) => show(index, null, 'stay')}
+        />
+      )}
       <AnimatePresence custom={returnTo}>
         {open && (
           <ProjectCard
@@ -366,6 +377,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           />
         }
       >
+        <ViewSwitch table={table} onChange={showTable} />
         <FilterButton
           active={activeCount}
           open={filtering}
@@ -391,7 +403,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           />
         )}
       </AnimatePresence>
-      {summary && !open && (
+      {summary && !open && !table && (
         <AreaSummary
           text={summary.text}
           unpinned={summary.unpinned.length}
@@ -400,12 +412,16 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           }
         />
       )}
-      <Legend
-        bands={data.manifest.lookups.bands}
-        grouped={zoom < COLUMNS_FROM_ZOOM}
-        unmapped={data.manifest.counts.unmapped}
-        showing={active ? { shown: mapped.projectCount, total: allMapped.projectCount } : undefined}
-      />
+      {!table && (
+        <Legend
+          bands={data.manifest.lookups.bands}
+          grouped={zoom < COLUMNS_FROM_ZOOM}
+          unmapped={data.manifest.counts.unmapped}
+          showing={
+            active ? { shown: mapped.projectCount, total: allMapped.projectCount } : undefined
+          }
+        />
+      )}
       <Notice message={notice} onDone={clearNotice} />
       <AnimatePresence>
         {welcome && (
