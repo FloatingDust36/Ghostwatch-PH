@@ -47,6 +47,7 @@ export function ProjectCard({
   sites = [],
   currentSite = null,
   onShowSite = () => {},
+  publishedReports = null,
   from,
   onClose,
 }: {
@@ -65,6 +66,8 @@ export function ProjectCard({
   sites?: SiteItem[]
   currentSite?: number | null
   onShowSite?: (row: number) => void
+  /** How many citizen reports about it are published (null until known). */
+  publishedReports?: number | null
   /** The clicked column on screen, for the grow animation; null when opened from a link. */
   from: ScreenPoint | null
   onClose: () => void
@@ -148,6 +151,16 @@ export function ProjectCard({
           >
             Report what you see at this project
           </a>
+          {publishedReports !== null && publishedReports > 0 && (
+            <a
+              className={styles.reports}
+              href={`/reports?project=${encodeURIComponent(project.contract_id)}`}
+            >
+              {publishedReports === 1
+                ? '1 published citizen report'
+                : `${publishedReports} published citizen reports`}
+            </a>
+          )}
         </>
       ) : (
         <div className={styles.loading} aria-label="Loading the project">

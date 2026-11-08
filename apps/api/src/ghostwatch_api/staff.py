@@ -31,6 +31,8 @@ class Publish(BaseModel):
     place_name: str | None = Field(default=None, max_length=200)
     # Positions (1–3) of the photos to publish: only ones with no faces, house or plate numbers.
     photos: list[int] = Field(default_factory=list, max_length=3)
+    # The project the reviewer links the report to (the suggestion, another candidate, or none).
+    contract_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{1,40}$")
 
 
 class Reject(BaseModel):
@@ -98,6 +100,7 @@ def add_staff_routes(app: FastAPI, db: Supabase) -> None:
                     "p_body": decision.body.strip(),
                     "p_place_name": (decision.place_name or "").strip() or None,
                     "p_photo_paths": copied,
+                    "p_contract_id": decision.contract_id.upper() if decision.contract_id else None,
                 },
             )
         except Exception:

@@ -12,6 +12,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from ghostwatch_api import codes, photos
+from ghostwatch_api.matching import match
+from ghostwatch_api.projects import projects
 from ghostwatch_api.settings import settings
 from ghostwatch_api.staff import add_staff_routes
 from ghostwatch_api.supabase import Supabase, SupabaseError
@@ -107,7 +109,33 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
         if report_id is None:  # over the limit by the time it was saved
             db.remove(ORIGINALS, stored)
             raise HTTPException(429, TOO_MANY)
-        return {"code": code}
+        return {
+            "code": code,
+            "match": suggest_project(report_id, latitude, longitude, text, contract_id),
+        }
+
+    def suggest_project(report_id, latitude, longitude, text, contract_id) -> dict | None:
+        """Which project the report seems to be about (ADR 0027), stored for the reviewer and told
+        to the reporter. A failure here never loses the report: a reviewer then picks."""
+        try:
+            found = match(
+                projects(), latitude, longitude, text, contract_id.upper() if contract_id else None
+            )
+            db.rpc(
+                "record_match",
+                {
+                    "p_report_id": report_id,
+                    "p_contract_id": found.contract_id,
+                    "p_confidence": found.confidence,
+                    "p_candidates": found.candidates_json(),
+                },
+            )
+        except (OSError, ValueError, SupabaseError):
+            return None
+        if not found.contract_id:
+            return None
+        chosen = next(c for c in found.candidates if c.contract_id == found.contract_id)
+        return {"contract_id": chosen.contract_id, "description": chosen.description}
 
     @app.get("/track/{code}")
     def track(code: str) -> dict:

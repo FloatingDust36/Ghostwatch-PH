@@ -36,6 +36,8 @@ export interface NewReport {
 export interface TrackedReport {
   status: ReportStatus
   sent_at: string
+  /** The project the report seems to be about, or null: a reviewer matches it. */
+  matched_contract_id: string | null
   history: { status: ReportStatus; reason: string | null; at: string }[]
   published: {
     body: string
@@ -60,8 +62,14 @@ async function detail(response: Response): Promise<string> {
   return 'The report couldn’t be sent. Please try again.'
 }
 
-/** Send a report; resolves to its tracking code, shown once. */
-export async function sendReport(report: NewReport, fetcher = fetch): Promise<string> {
+/** What sending returns: the code (shown once) and the project the report seems to be about, or
+ * null when a reviewer will match it (ADR 0027). */
+export interface Sent {
+  code: string
+  match: { contract_id: string; description: string } | null
+}
+
+export async function sendReport(report: NewReport, fetcher = fetch): Promise<Sent> {
   const form = new FormData()
   form.set('body', report.body)
   form.set('latitude', String(report.latitude))
@@ -77,7 +85,7 @@ export async function sendReport(report: NewReport, fetcher = fetch): Promise<st
     throw new ReportError('The report couldn’t be sent: check your connection and try again.')
   }
   if (response.status !== 201) throw new ReportError(await detail(response))
-  return ((await response.json()) as { code: string }).code
+  return (await response.json()) as Sent
 }
 
 /** A report's status and history by its code, or null if no report has that code. */

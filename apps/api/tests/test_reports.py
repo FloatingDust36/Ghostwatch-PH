@@ -43,8 +43,11 @@ def test_a_report_is_saved_with_its_photo_cleaned_and_a_code_to_track_it(client,
     assert response.status_code == 201
     code = response.json()["code"]
     assert codes.CODE.match(code)
+    # The reporter named the project (from its card), so it is the match, told at once.
+    assert response.json()["match"]["contract_id"] == "24MC0100"
 
     tracked = client.get(f"/track/{code}").json()
+    assert tracked["matched_contract_id"] == "24MC0100"
     assert tracked["status"] == "received"
     assert [h["status"] for h in tracked["history"]] == ["received"]
     assert tracked["published"] is None

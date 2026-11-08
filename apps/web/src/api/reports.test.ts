@@ -18,8 +18,9 @@ const REPORT = {
 
 describe('sendReport', () => {
   it('sends every field as a form and returns the code', async () => {
-    const fetcher = answer(201, { code: 'GW-7KQ4M-2XP9D' })
-    expect(await sendReport(REPORT, fetcher)).toBe('GW-7KQ4M-2XP9D')
+    const match = { contract_id: '24MC0100', description: 'CONSTRUCTION OF RAINWATER COLLECTOR' }
+    const fetcher = answer(201, { code: 'GW-7KQ4M-2XP9D', match })
+    expect(await sendReport(REPORT, fetcher)).toEqual({ code: 'GW-7KQ4M-2XP9D', match })
     const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe(`${API_URL}/reports`)
     const form = init.body as FormData

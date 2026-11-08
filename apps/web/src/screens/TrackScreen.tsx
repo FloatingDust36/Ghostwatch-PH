@@ -136,6 +136,11 @@ function Result({
         {STATUS_LABELS[report.status]}
       </p>
       <p>{MEANING[report.status]}</p>
+      <p data-testid="track-match">
+        {report.matched_contract_id
+          ? `It looks like it’s about project ${report.matched_contract_id}.`
+          : 'A reviewer will find the project it’s about.'}
+      </p>
       {report.status === 'not_published' && last?.reason && (
         <p>
           <strong>Why:</strong> {last.reason}

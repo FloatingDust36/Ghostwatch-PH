@@ -23,6 +23,7 @@
     "@deck.gl/layers": "^9.4.0",
     "@deck.gl/mapbox": "^9.4.0",
     "@fontsource-variable/nunito": "^5.3.0",
+    "@supabase/supabase-js": "^2.119.0",
     "@tanstack/react-router": "^1.170.44",
     "maplibre-gl": "^6.14.0",
     "motion": "^14.3.0",

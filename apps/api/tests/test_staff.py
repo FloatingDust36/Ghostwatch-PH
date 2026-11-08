@@ -62,7 +62,14 @@ def test_publishing_shows_only_the_moderated_text_and_chosen_photo(client, accou
     assert client.get(f"/track/{code}").json()["status"] == "under_review"
 
     edited = "The rainwater collector listed for this project is not at the barangay hall."
-    decision = {"body": edited, "place_name": "Matalam, Cotabato", "photos": [2]}
+    assert opened["matched_contract_id"] == "24MC0100"  # the suggestion the reviewer sees
+    assert opened["match_candidates"][0]["contract_id"] == "24MC0100"
+    decision = {
+        "body": edited,
+        "place_name": "Matalam, Cotabato",
+        "photos": [2],
+        "contract_id": "24MC0100",
+    }
     assert (
         client.post(f"/staff/reports/{rid}/publish", json=decision, headers=staff).status_code
         == 200
@@ -75,6 +82,7 @@ def test_publishing_shows_only_the_moderated_text_and_chosen_photo(client, accou
     public = {"apikey": settings().supabase_publishable_key, "Accept-Profile": "test"}
     feed = httpx.get(f"{db.url}/rest/v1/published_reports?report_id=eq.{rid}", headers=public)
     assert feed.json()[0]["body"] == edited  # the public sees the edit, never the original
+    assert feed.json()[0]["contract_id"] == "24MC0100"
     assert httpx.get(db.public_url("report-photos", path)).status_code == 200
     again = client.post(f"/staff/reports/{rid}/publish", json=decision, headers=staff)
     assert again.status_code == 409

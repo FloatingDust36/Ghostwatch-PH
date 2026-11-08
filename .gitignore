@@ -63,3 +63,6 @@ docs/
 .DS_Store
 Thumbs.db
 *.log
+
+# TanStack Router's temporary files while generating routes
+.tanstack/

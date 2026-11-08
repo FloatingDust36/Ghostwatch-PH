@@ -1,7 +1,13 @@
 import { Link, useSearch } from '@tanstack/react-router'
 import { Suspense, use, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import Map, { type MapRef } from 'react-map-gl/maplibre'
-import { KIND_LABELS, ReportError, sendReport, type ReportKind } from '../api/reports'
+import {
+  KIND_LABELS,
+  ReportError,
+  sendReport,
+  type ReportKind,
+  type Sent as SentReport,
+} from '../api/reports'
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
 import { StatusPanel } from '../components/StatusPanel'
@@ -100,7 +106,7 @@ function ReportForm({ theme }: { theme: Theme }) {
   const [photos, setPhotos] = useState<File[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
-  const [sent, setSent] = useState<string | null>(null)
+  const [sent, setSent] = useState<SentReport | null>(null)
 
   // Opened from a project's card: start at its site (the move then sets the point).
   useEffect(() => {
@@ -125,7 +131,7 @@ function ReportForm({ theme }: { theme: Theme }) {
     setProblem(null)
     setSending(true)
     try {
-      const code = await sendReport({
+      const result = await sendReport({
         body: text,
         latitude: point.lat,
         longitude: point.lng,
@@ -134,8 +140,8 @@ function ReportForm({ theme }: { theme: Theme }) {
         kind: kind || null,
         photos,
       })
-      rememberReport(code)
-      setSent(code)
+      rememberReport(result.code)
+      setSent(result)
     } catch (error) {
       setProblem(error instanceof ReportError ? error.message : 'The report couldn’t be sent.')
     } finally {
@@ -143,7 +149,7 @@ function ReportForm({ theme }: { theme: Theme }) {
     }
   }
 
-  if (sent) return <Sent code={sent} />
+  if (sent) return <Sent code={sent.code} match={sent.match} />
 
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
@@ -309,7 +315,7 @@ function ReportForm({ theme }: { theme: Theme }) {
 }
 
 /** The report went through: its code, shown once, and where to follow it. */
-function Sent({ code }: { code: string }) {
+function Sent({ code, match }: SentReport) {
   const [copied, setCopied] = useState(false)
   return (
     <section className={styles.sent} aria-labelledby="sent-title">
@@ -317,6 +323,16 @@ function Sent({ code }: { code: string }) {
       <p>This is its tracking code. Save it: it’s the only way to follow your report.</p>
       <p className={styles.code} data-testid="tracking-code">
         {code}
+      </p>
+      <p data-testid="report-match">
+        {match ? (
+          <>
+            It looks like it’s about project <strong>{match.contract_id}</strong>:{' '}
+            {match.description}. A reviewer will check.
+          </>
+        ) : (
+          'A reviewer will read it and find the project it’s about.'
+        )}
       </p>
       <div className={styles.find}>
         <button

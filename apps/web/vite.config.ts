@@ -71,6 +71,9 @@ function localData(): Plugin {
 export default defineConfig({
   // The router plugin must run before the React plugin.
   plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), localData()],
+  // The repo root's .env; Vite hands the browser only the VITE_ names (public values), never the
+  // secret key or the pepper.
+  envDir: '../..',
   server: local,
   preview: local,
   test: {

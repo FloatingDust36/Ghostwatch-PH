@@ -58,6 +58,7 @@ import {
   projectPlace,
   useOpenProject,
 } from './useOpenProject'
+import { publishedCount } from '../api/feed'
 import { ProjectTable, ViewSwitch } from './ProjectTable'
 import { Welcome } from './Welcome'
 
@@ -244,6 +245,21 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     onNotice: setNotice,
     onFocus: setFocus,
   })
+  // How many published citizen reports the open project has (shown on its card).
+  const [reportCount, setReportCount] = useState<{ id: string; count: number } | null>(null)
+  const openId = open?.project?.contract_id
+  useEffect(() => {
+    if (!openId) return
+    let cancelled = false
+    publishedCount(openId)
+      .then((count) => !cancelled && setReportCount({ id: openId, count }))
+      .catch(() => {
+        // The count is extra: the card works without it.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [openId])
   // With no place picked, the place the pin lands on is put in focus, and the focus follows the
   // pin. Not over the sea, nor while a card is open: then the open project is what is in focus.
   useEffect(() => {
@@ -342,6 +358,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             place={projectPlace(data, lookup, open.index, open.project, open.site)}
             onMap={pinnedSites(data, open.index).length > 0}
             offMap={offMapPlace(data, lookup, open.index, open.project)}
+            publishedReports={reportCount && reportCount.id === openId ? reportCount.count : null}
             sites={openSites}
             currentSite={open.site}
             onShowSite={showSite}
