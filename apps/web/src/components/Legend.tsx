@@ -28,8 +28,8 @@ export function Legend({
       )}
       <p className={styles.lead}>
         {grouped
-          ? 'Nearby projects are grouped. Height shows how many are worth a closer look; color compares their share with the whole country.'
-          : 'Taller columns mean more red flags in a project’s records.'}
+          ? 'Nearby projects are grouped. Height shows how many red flags they have together; color compares their share of flagged projects with the whole country.'
+          : 'Each kind of red flag in a project’s record makes its column taller.'}
       </p>
       <ul className={styles.list}>
         {labels.map((label, band) => (
@@ -38,16 +38,10 @@ export function Legend({
             {label}
           </li>
         ))}
-        {!grouped && (
-          <li className={styles.unscored}>
-            <i className={styles.swatch} data-band="none" aria-hidden />
-            Not yet scored (still in procurement)
-          </li>
-        )}
       </ul>
       {unmapped > 0 && (
         <p className={styles.note}>
-          {number.format(unmapped)} projects have no location and aren’t on the map.
+          {number.format(unmapped)} projects have no coordinates and aren’t pinned on the map.
         </p>
       )}
     </aside>

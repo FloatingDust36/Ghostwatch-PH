@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // Where a project is built comes from its sites; the office that handles it is on the card
-// (ADR 0015). Examples are from the generated mock data (fixed seed).
+// (ADR 0015, 0020). Examples are real projects from the published snapshot.
 // City level (levels.ts): the summary and the badge are about Malolos City.
 const MALOLOS = '/?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18'
 
@@ -20,35 +20,6 @@ async function openProject(page: Page, id: string) {
   await searchBox(page).fill(id)
   await searchBox(page).press('Enter')
   await expect(card(page)).toContainText(id)
-}
-
-interface Example {
-  id: string
-  sites: { latitude: number | null; longitude: number | null }[]
-  labelled?: string
-  found?: string
-}
-
-/** The first project in the mock data of a kind, so tests survive a regenerated dataset. */
-function findExample(page: Page, kind: 'three sites' | 'mislabelled site'): Promise<Example> {
-  return page.evaluate(async (kind) => {
-    type Site = { latitude: number | null; longitude: number | null }
-    type Signal = { code: string; sites?: number[]; labelled?: string; found?: string }
-    type Record = { contract_id: string; sites: Site[]; risk: { signals: Signal[] } | null }
-    for (const chunk of ['0000', '0001', '0002', '0003']) {
-      const records: Record[] = await (await fetch(`/data/mock/details/${chunk}.json`)).json()
-      for (const r of records) {
-        if (kind === 'three sites' && r.sites.length === 3 && r.sites.every((s) => s.latitude)) {
-          return { id: r.contract_id, sites: r.sites }
-        }
-        const flag = r.risk?.signals.find((s) => s.code === 'location_mismatch')
-        if (kind === 'mislabelled site' && flag?.sites?.length === 1) {
-          return { id: r.contract_id, sites: r.sites, labelled: flag.labelled, found: flag.found }
-        }
-      }
-    }
-    throw new Error(`no ${kind} example in the mock data`)
-  }, kind)
 }
 
 /** The map's center (from the link) ends up close to this spot. */
@@ -70,78 +41,79 @@ async function expectViewNear(page: Page, lat: number, lng: number, zoom?: numbe
 test('a contract with several sites lists them, and each one flies there', async ({ page }) => {
   await page.goto(MALOLOS)
   await waitForMap(page)
-  const example = await findExample(page, 'three sites')
-  await openProject(page, example.id)
+  // 24I00011: three components, each pinned at its own coordinates.
+  const [first, second] = [
+    [10.3771629, 124.7404404],
+    [10.3771334, 124.7404938],
+  ]
+  await openProject(page, '24I00011')
   await expect(card(page)).toContainText('one of 3 sites')
-  const [first, second] = example.sites
-  await expectViewNear(page, first.latitude!, first.longitude!, 10) // the first site, close up
+  await expectViewNear(page, first[0], first[1], 10) // the first site, close up
   await card(page)
     .getByRole('button', { name: /^Sites/ })
     .click()
   const sites = card(page).getByRole('listitem')
   await expect(sites).toHaveCount(3)
   await sites.nth(1).getByRole('button').click()
-  await expectViewNear(page, second.latitude!, second.longitude!)
+  await expectViewNear(page, second[0], second[1])
 })
 
 test('the card says who handles a project, apart from where it is built', async ({ page }) => {
   await page.goto(MALOLOS)
   await waitForMap(page)
-  await openProject(page, 'MOCK-004129') // handled by the head office, built in Region III
+  await openProject(page, '19C00039') // handled by the head office, built in Pampanga
   await card(page)
     .getByRole('button', { name: /^Full record/ })
     .click()
-  await expect(card(page)).toContainText(
-    'Roads Management Cluster II (Multilateral), DPWH Central Office',
-  )
+  await expect(card(page)).toContainText('Flood Control Management Cluster, DPWH Central Office')
+  await expect(card(page)).toContainText('Pampanga')
 })
 
-test('a site labelled with the wrong province is flagged', async ({ page }) => {
+test('components labelled with the wrong province are flagged', async ({ page }) => {
   await page.goto(MALOLOS)
   await waitForMap(page)
-  const example = await findExample(page, 'mislabelled site')
-  await openProject(page, example.id)
+  await openProject(page, '24MC0100')
   await card(page)
-    .getByRole('button', { name: /^What we noticed/ })
+    .getByRole('button', { name: /^Red flags/ })
     .click()
   await expect(card(page)).toContainText(
-    `1 site is labelled ${example.labelled}, but its map point is in ${example.found}`,
+    '3 of 12 components are labelled CAPIZ, but their coordinates are in Cotabato',
   )
 })
 
-test('a city shows how many projects are not pinned, and lists them', async ({ page }) => {
+test('a city counts only pinned projects, so it has no not-pinned badge', async ({ page }) => {
   await page.goto(MALOLOS)
   await waitForMap(page)
-  const badge = page.getByRole('button', { name: /not pinned in Malolos City/ })
+  await expect(page.getByTestId('area-summary')).toContainText('Malolos City')
+  await expect(page.getByTestId('unpinned-badge')).toHaveCount(0)
+})
+
+test('a province shows how many projects are not pinned, and lists them', async ({ page }) => {
+  await page.goto('/?lat=14.8433&lng=120.8114&zoom=4&pitch=55&bearing=-18')
+  await waitForMap(page)
+  const badge = page.getByRole('button', { name: /567 not pinned in Bulacan/ })
   await expect(badge).toBeVisible()
   await expect(page.getByTestId('unpinned-badge')).toHaveCount(1) // only the place the summary is about
   await badge.click()
-  const list = page.getByRole('dialog', { name: /not pinned in Malolos City/ })
+  const list = page.getByRole('dialog', { name: /not pinned in Bulacan/ })
   await expect(list).toBeVisible()
   await list.getByRole('listitem').first().getByRole('button').click()
   await expect(list).toHaveCount(0)
   await expect(card(page)).toContainText('Not on the map.')
 })
 
-test('a region and a province show their not-pinned badge too', async ({ page }) => {
-  for (const [zoom, place] of [
-    [2, 'Central Luzon'],
-    [4, 'Bulacan'],
-  ] as const) {
-    await page.goto(`/?lat=14.8433&lng=120.8114&zoom=${zoom}&pitch=55&bearing=-18`)
-    await waitForMap(page)
-    await expect(
-      page.getByRole('button', { name: new RegExp(`not pinned in ${place}`) }),
-    ).toBeVisible()
-  }
+test('a region shows its not-pinned badge too', async ({ page }) => {
+  await page.goto('/?lat=14.8433&lng=120.8114&zoom=2&pitch=55&bearing=-18')
+  await waitForMap(page)
+  await expect(page.getByRole('button', { name: /not pinned in Central Luzon/ })).toBeVisible()
 })
 
 test('the area summary counts what is not pinned and opens the same list', async ({ page }) => {
-  await page.goto(MALOLOS)
+  await page.goto('/?lat=14.8433&lng=120.8114&zoom=4&pitch=55&bearing=-18')
   await waitForMap(page)
   const summary = page.getByTestId('area-summary')
   await summary.getByRole('button', { name: /not pinned/ }).click()
-  await expect(page.getByRole('dialog', { name: /not pinned in Malolos City/ })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: /not pinned in Bulacan/ })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: /not pinned/ })).toHaveCount(0)
 })

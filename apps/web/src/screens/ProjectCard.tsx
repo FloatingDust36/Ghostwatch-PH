@@ -48,31 +48,25 @@ export function ProjectCard({
   currentSite = null,
   onShowSite = () => {},
   from,
-  mock = false,
-  onOpenRelated = () => {},
   onClose,
 }: {
   /** The full record, or null while it loads. */
   project: Project | null
-  /** 0–2, or null when the project is not scored. Known before the record loads. */
+  /** 0–2, from its kinds of red flag. Known before the record loads. */
   band: number | null
   bandLabel: string
   /** Where the site in view is. */
   place: string
   /** Whether any of the project's sites is on the map. */
   onMap?: boolean
-  /** For a project with no site on the map: the barangay, or city or municipality, the map shows instead. */
-  offMap?: { kind: 'barangay' | 'municipality'; name: string } | null
+  /** For a project with no pin: the province (or region) the map shows instead. */
+  offMap?: { kind: 'province' | 'region'; name: string } | null
   /** All of the project's sites (listed when there are several), and the one in view. */
   sites?: SiteItem[]
   currentSite?: number | null
   onShowSite?: (row: number) => void
   /** The clicked column on screen, for the grow animation; null when opened from a link. */
   from: ScreenPoint | null
-  /** Running on mock data: document links are placeholders, not real files. */
-  mock?: boolean
-  /** Open another project named in a signal (a near-duplicate). */
-  onOpenRelated?: (contractId: string) => void
   onClose: () => void
 }) {
   const id = useId()
@@ -144,8 +138,6 @@ export function ProjectCard({
           </dl>
           <CardDetails
             project={project}
-            mock={mock}
-            onOpenRelated={onOpenRelated}
             sites={sites}
             currentSite={currentSite}
             onShowSite={onShowSite}

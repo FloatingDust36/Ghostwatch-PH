@@ -11,7 +11,7 @@ type Kind = keyof Filters
 const SECTIONS: { kind: Kind; title: string }[] = [
   { kind: 'groups', title: 'Kind of project' },
   { kind: 'bands', title: 'Risk' },
-  { kind: 'signals', title: 'What we noticed' },
+  { kind: 'redFlags', title: 'Red flags' },
   { kind: 'regions', title: 'Region' },
 ]
 

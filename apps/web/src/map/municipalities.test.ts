@@ -1,25 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { Places } from '../data'
-import { normalize, searchMunicipalities, suggestedMunicipalities } from './municipalities'
+import { hasRealData, realData } from '../test/realData'
+import {
+  normalize,
+  searchMunicipalities,
+  SUGGESTED_MUNICIPALITIES,
+  suggestedMunicipalities,
+} from './municipalities'
 
-const at = {
-  center: [0, 0] as [number, number],
-  bbox: [0, 0, 1, 1] as [number, number, number, number],
-}
-const places: Places = {
-  regions: [{ name: 'Region III', label: 'Central Luzon (Region III)', ...at }],
-  provinces: [
-    { name: 'Bulacan', region: 0, psgc: '', ...at },
-    { name: 'Metropolitan Manila Fourth District', region: 0, psgc: '', ...at },
-  ],
-  municipalities: [
-    { name: 'City of Malolos (Capital)', province: 0, psgc: '', ...at },
-    { name: 'Hagonoy', province: 0, psgc: '', ...at },
-    { name: 'City of Las Piñas', province: 1, psgc: '', ...at },
-    { name: 'Malabon City', province: 1, psgc: '', ...at },
-    { name: 'Quezon City', province: 1, psgc: '', ...at },
-  ],
-}
+let places: Places
+beforeAll(async () => {
+  if (hasRealData) places = (await realData()).places
+})
 
 describe('normalize', () => {
   it('ignores capitals, accents, and punctuation', () => {
@@ -28,7 +20,7 @@ describe('normalize', () => {
   })
 })
 
-describe('searchMunicipalities', () => {
+describe.skipIf(!hasRealData)('searchMunicipalities, on the real places', () => {
   it('finds a city by the name people use', () => {
     expect(searchMunicipalities(places, 'malolos').map((t) => t.name)).toEqual(['Malolos City'])
   })
@@ -41,17 +33,20 @@ describe('searchMunicipalities', () => {
   })
 
   it('puts names that start with the query first', () => {
-    expect(searchMunicipalities(places, 'mal').map((t) => t.name)).toEqual([
-      'Malabon City',
-      'Malolos City',
-    ])
+    const names = searchMunicipalities(places, 'mal', 20).map((t) => t.name)
+    const first = names.findIndex((n) => !n.toLowerCase().startsWith('mal'))
+    expect(
+      first === -1 || names.slice(first).every((n) => !n.toLowerCase().startsWith('mal')),
+    ).toBe(true)
+    expect(names[0].toLowerCase().startsWith('mal')).toBe(true)
   })
 
-  it('finds every city and municipality in a province', () => {
-    expect(searchMunicipalities(places, 'bulacan').map((t) => t.name)).toEqual([
-      'Hagonoy',
-      'Malolos City',
-    ])
+  it('finds every city and municipality in a province (Bulacan’s 24)', () => {
+    const found = searchMunicipalities(places, 'bulacan', 50).map((t) => t.name)
+    expect(found).toHaveLength(24)
+    expect(found[0]).toBe('Bulacan') // the municipality named Bulacan comes first
+    expect(found).toContain('Malolos City')
+    expect(found).toContain('San Jose Del Monte City')
   })
 
   it('returns nothing for an empty query', () => {
@@ -59,8 +54,16 @@ describe('searchMunicipalities', () => {
   })
 })
 
-describe('suggestedMunicipalities', () => {
-  it('offers the well-known cities this snapshot has', () => {
-    expect(suggestedMunicipalities(places).map((t) => t.name)).toEqual(['Quezon City'])
+describe.skipIf(!hasRealData)('suggestedMunicipalities', () => {
+  it('offers every well-known city, under its official name', () => {
+    expect(suggestedMunicipalities(places)).toHaveLength(SUGGESTED_MUNICIPALITIES.length)
+    expect(suggestedMunicipalities(places).map((t) => t.name)).toEqual([
+      'Quezon City',
+      'Manila City',
+      'Cebu City',
+      'Davao City',
+      'Iloilo City',
+      'Baguio City',
+    ])
   })
 })

@@ -11,7 +11,6 @@ import { TopBar } from '../components/TopBar'
 import {
   DataFormatError,
   loadPublicData,
-  NOT_SCORED,
   retryPublicData,
   type AreaKind,
   type PublicData,
@@ -150,7 +149,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     })
   }
   const activeCount =
-    filters.groups.length + filters.regions.length + filters.bands.length + filters.signals.length
+    filters.groups.length + filters.regions.length + filters.bands.length + filters.redFlags.length
 
   // The place picked (any level): its border drawn, the rest faded, until the map leaves it.
   const [focus, setFocus] = useState<PlaceFocus | null>(null)
@@ -243,7 +242,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     return open.project.sites.map((site, k) => ({
       row: first + k,
       place: projectPlace(data, lookup, open.index, open.project, first + k),
-      work: [...new Set(site.components.map((c) => c.type_of_work ?? 'Work'))].join(', '),
+      work: site.type_of_work ?? site.infra_type ?? 'Work',
       onMap: !Number.isNaN(data.sites.lng[first + k]),
     }))
   }, [open, data, lookup])
@@ -292,24 +291,14 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           <ProjectCard
             key={open.index}
             project={open.project}
-            band={openBand === NOT_SCORED ? null : openBand}
-            bandLabel={
-              openBand === NOT_SCORED || openBand === null
-                ? 'Not yet scored'
-                : data.manifest.lookups.bands[openBand]
-            }
+            band={openBand}
+            bandLabel={openBand === null ? '' : data.manifest.lookups.bands[openBand]}
             place={projectPlace(data, lookup, open.index, open.project, open.site)}
             onMap={pinnedSites(data, open.index).length > 0}
             offMap={offMapPlace(data, lookup, open.index, open.project)}
             sites={openSites}
             currentSite={open.site}
             onShowSite={showSite}
-            mock={data.manifest.kind === 'mock'}
-            onOpenRelated={(contractId) =>
-              void data.indexOf(contractId).then((index) => {
-                if (index !== undefined) show(index, null, 'fly')
-              })
-            }
             from={open.from}
             onClose={close}
           />
@@ -327,7 +316,6 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         )}
       </AnimatePresence>
       <TopBar
-        mock={data.manifest.kind === 'mock'}
         search={
           <SearchBox
             data={data}

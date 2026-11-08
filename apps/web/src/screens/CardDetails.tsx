@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useId, useState, type ReactNode } from 'react'
 import type { Project } from '../data'
 import { contractorName, NOT_RECORDED, pesoExact } from '../format/record'
-import { documentName, explainSignal } from '../format/signals'
+import { documentName, explainRedFlags } from '../format/redFlags'
 import { gapHeight, gapText, shortDate, timeline } from '../format/timeline'
 import styles from './CardDetails.module.css'
 
@@ -52,22 +52,14 @@ function Disclosure({
   )
 }
 
-function Signals({
-  project,
-  onOpenRelated,
-}: {
-  project: Project
-  onOpenRelated: (contractId: string) => void
-}) {
-  const signals = project.risk?.signals ?? []
+function RedFlags({ project }: { project: Project }) {
   return (
-    <ul className={styles.signals}>
-      {signals.map((signal, k) => {
-        const text = explainSignal(signal)
+    <ul className={styles.redFlags}>
+      {explainRedFlags(project).map((text, k) => {
         return (
           <motion.li
-            key={signal.code}
-            className={styles.signal}
+            key={text.title}
+            className={styles.redFlag}
             initial={{ opacity: 0, y: 10, scale: 0.97 }}
             animate={{
               opacity: 1,
@@ -78,15 +70,6 @@ function Signals({
           >
             <strong>{text.title}</strong>
             <span>{text.detail}</span>
-            {text.related && (
-              <button
-                type="button"
-                className={styles.related}
-                onClick={() => onOpenRelated(text.related!)}
-              >
-                Open {text.related}
-              </button>
-            )}
           </motion.li>
         )
       })}
@@ -222,7 +205,7 @@ const DOCUMENTS = [
   'advertisement',
 ] as const
 
-function Documents({ project, mock }: { project: Project; mock: boolean }) {
+function Documents({ project }: { project: Project }) {
   return (
     <ul className={styles.documents}>
       {DOCUMENTS.map((doc) => {
@@ -234,10 +217,6 @@ function Documents({ project, mock }: { project: Project; mock: boolean }) {
             {!url ? (
               <span data-missing>
                 {label} <small>{NOT_RECORDED}</small>
-              </span>
-            ) : mock ? (
-              <span>
-                {label} <small className={styles.mockDoc}>Mock document</small>
               </span>
             ) : (
               <a href={url} target="_blank" rel="noopener noreferrer">
@@ -254,33 +233,25 @@ function Documents({ project, mock }: { project: Project; mock: boolean }) {
 /** The card's full record, opened a section at a time. */
 export function CardDetails({
   project,
-  mock,
-  onOpenRelated,
   sites = [],
   currentSite = null,
   onShowSite = () => {},
 }: {
   project: Project
-  mock: boolean
-  onOpenRelated: (contractId: string) => void
   /** The project's sites; listed when there is more than one. */
   sites?: SiteItem[]
   currentSite?: number | null
   onShowSite?: (row: number) => void
 }) {
-  const signals = project.risk?.signals ?? []
+  const redFlags = explainRedFlags(project).length
   const documents = DOCUMENTS.filter((doc) => project[`${doc}_url`]).length
   return (
     <div className={styles.details}>
-      {!project.risk ? (
-        <p className={styles.quiet}>
-          Not yet scored: it’s still in procurement, so there’s no award to look at yet.
-        </p>
-      ) : signals.length === 0 ? (
-        <p className={styles.quiet}>Nothing unusual in the records we checked.</p>
+      {redFlags === 0 ? (
+        <p className={styles.quiet}>No red flags in the records we checked.</p>
       ) : (
-        <Disclosure label="What we noticed" count={signals.length} primary>
-          <Signals project={project} onOpenRelated={onOpenRelated} />
+        <Disclosure label="Red flags" count={redFlags} primary>
+          <RedFlags project={project} />
         </Disclosure>
       )}
       {sites.length > 1 && (
@@ -298,7 +269,7 @@ export function CardDetails({
         <Bidders project={project} />
       </Disclosure>
       <Disclosure label="Documents" count={documents}>
-        <Documents project={project} mock={mock} />
+        <Documents project={project} />
       </Disclosure>
     </div>
   )

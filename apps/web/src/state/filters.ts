@@ -1,20 +1,21 @@
-import { NOT_SCORED, type Manifest, type Places, type Projects, type Sites } from '../data'
+import type { Manifest, Places, Projects, Sites } from '../data'
+import { RED_FLAG_LABELS } from '../format/redFlags'
 
 /**
  * Which projects to show. Each list holds indexes into the manifest's lookups; an empty list
- * means "any". `bands` uses NOT_SCORED for projects not scored yet.
+ * means "any".
  */
 export interface Filters {
   groups: number[]
   regions: number[]
   bands: number[]
-  signals: number[]
+  redFlags: number[]
 }
 
-export const NO_FILTERS: Filters = { groups: [], regions: [], bands: [], signals: [] }
+export const NO_FILTERS: Filters = { groups: [], regions: [], bands: [], redFlags: [] }
 
 export const isFiltering = (f: Filters) =>
-  f.groups.length + f.regions.length + f.bands.length + f.signals.length > 0
+  f.groups.length + f.regions.length + f.bands.length + f.redFlags.length > 0
 
 /** "Region III" -> "region-iii": the readable form used in links. */
 export function slug(text: string): string {
@@ -26,14 +27,12 @@ export function slug(text: string): string {
     .replace(/^-|-$/g, '')
 }
 
-export const NOT_SCORED_LABEL = 'Not yet scored'
-
 /**
  * Every filter option, with its label and the slug that stands for it in a link. Regions read as
  * their labels ("Central Luzon (Region III)") but keep DPWH's name in links ("region-iii").
  */
 export function filterOptions(manifest: Manifest, places?: Pick<Places, 'regions'>) {
-  const { category_groups, regions, bands, signals } = manifest.lookups
+  const { category_groups, regions, bands, red_flags } = manifest.lookups
   const options = (labels: string[]) =>
     labels.map((label, value) => ({ value, label, slug: slug(label) }))
   return {
@@ -43,30 +42,16 @@ export function filterOptions(manifest: Manifest, places?: Pick<Places, 'regions
       label: places?.regions[value]?.label ?? name,
       slug: slug(name),
     })),
-    bands: [
-      ...options(bands),
-      { value: NOT_SCORED, label: NOT_SCORED_LABEL, slug: slug(NOT_SCORED_LABEL) },
-    ],
-    signals: signals.map((code, value) => ({
+    bands: options(bands),
+    redFlags: red_flags.map((code, value) => ({
       value,
-      label: SIGNAL_LABELS[code] ?? code,
+      label: RED_FLAG_LABELS[code] ?? code,
       slug: slug(code),
     })),
   }
 }
 
-/** Short names for the signals, for filter options and chips. */
-export const SIGNAL_LABELS: Record<string, string> = {
-  few_bidders: 'Only one bidder',
-  near_ceiling: 'Near the price ceiling',
-  fast_finish: 'Finished unusually fast',
-  near_duplicate: 'Near-duplicate description',
-  concentration: 'One contractor dominates',
-  doc_mismatch: 'Document disagrees with record',
-  location_mismatch: 'Location labels disagree',
-}
-
-type Lists = { category?: string; region?: string; band?: string; signal?: string }
+type Lists = { category?: string; region?: string; band?: string; flag?: string }
 
 /** Filters from a link's words; unknown words are ignored. */
 export function filtersFromSearch(search: Lists, manifest: Manifest): Filters {
@@ -81,7 +66,7 @@ export function filtersFromSearch(search: Lists, manifest: Manifest): Filters {
     groups: pick(search.category, options.groups),
     regions: pick(search.region, options.regions),
     bands: pick(search.band, options.bands),
-    signals: pick(search.signal, options.signals),
+    redFlags: pick(search.flag, options.redFlags),
   }
 }
 
@@ -99,7 +84,7 @@ export function searchFromFilters(filters: Filters, manifest: Manifest): Lists {
     category: words(filters.groups, options.groups),
     region: words(filters.regions, options.regions),
     band: words(filters.bands, options.bands),
-    signal: words(filters.signals, options.signals),
+    flag: words(filters.redFlags, options.redFlags),
   }
 }
 
@@ -107,7 +92,7 @@ export function searchFromFilters(filters: Filters, manifest: Manifest): Lists {
 function projectPasses(projects: Projects, i: number, f: Filters): boolean {
   if (f.groups.length && !f.groups.includes(projects.categoryGroup[i])) return false
   if (f.bands.length && !f.bands.includes(projects.band[i])) return false
-  if (f.signals.length && !f.signals.some((k) => (projects.signals[i] >> k) & 1)) return false
+  if (f.redFlags.length && !f.redFlags.some((k) => (projects.redFlags[i] >>> k) & 1)) return false
   return true
 }
 
@@ -120,7 +105,7 @@ export interface Matches {
 
 /**
  * Apply the filters. Within a kind, any option matches (Roads OR Bridges); across kinds, all must
- * (Roads AND Region III). For signals, any chosen signal must have fired. A region matches the
+ * (Roads AND Region III). For red flags, any chosen one must be raised. A region matches the
  * sites built there, whoever handles the project; a project matches when any of its sites does,
  * and only those sites are shown.
  */

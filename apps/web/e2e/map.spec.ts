@@ -17,12 +17,14 @@ function visibleColumns(page: Page) {
   })
 }
 
-test('the national map loads the mock data', async ({ page }) => {
+test('the national map loads the real data', async ({ page }) => {
   await page.goto('/')
   await waitForMap(page)
-  await expect(page.getByText('Mock data')).toBeVisible()
+  await expect(page.getByText('Mock data')).toHaveCount(0)
   await expect(page.getByLabel('Map legend')).toContainText('Nearby projects are grouped')
-  await expect(page.getByLabel('Map legend')).toContainText(/[\d,]+ projects have no location/)
+  await expect(page.getByLabel('Map legend')).toContainText(
+    '33,674 projects have no coordinates and aren’t pinned on the map.',
+  )
 })
 
 test('columns stay after switching the theme', async ({ page }) => {
@@ -40,7 +42,7 @@ test('columns stay after switching the theme', async ({ page }) => {
 test('a shared link reopens the same view', async ({ page }) => {
   await page.goto(MALOLOS)
   await waitForMap(page)
-  await expect(page.getByLabel('Map legend')).toContainText('Taller columns mean')
+  await expect(page.getByLabel('Map legend')).toContainText('Each kind of red flag')
   await expect(page).toHaveURL(/lat=14\.835/)
 })
 
@@ -62,11 +64,11 @@ test('a broken link still opens the map', async ({ page }) => {
 })
 
 test('a failed data load can be retried', async ({ page }) => {
-  await page.route('**/data/mock/manifest.json', (route) => route.fulfill({ status: 503 }))
+  await page.route('**/data/latest/manifest.json', (route) => route.fulfill({ status: 503 }))
   await page.goto('/')
   await expect(page.getByRole('alert')).toContainText('The map data couldn’t load')
 
-  await page.unroute('**/data/mock/manifest.json')
+  await page.unroute('**/data/latest/manifest.json')
   await page.getByRole('button', { name: 'Try again' }).click()
   await waitForMap(page)
   await expect(page.getByLabel('Map legend')).toBeVisible()

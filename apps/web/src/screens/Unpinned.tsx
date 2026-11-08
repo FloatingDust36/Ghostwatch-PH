@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
 import { useEffect, useId, useState } from 'react'
 import { Marker } from 'react-map-gl/maplibre'
-import { NOT_SCORED, type PublicData } from '../data'
+import type { PublicData } from '../data'
 import offMap from '../components/OffMap.module.css'
 import styles from './Unpinned.module.css'
 
@@ -120,7 +120,7 @@ export function UnpinnedList({
           return (
             <li key={index}>
               <button type="button" onClick={() => onPick(index)}>
-                <i className={styles.band} data-band={band === NOT_SCORED ? 'none' : band} />
+                <i className={styles.band} data-band={band} />
                 <span>
                   <strong>{text?.descriptions[index] ?? '…'}</strong>
                   <small>{text?.ids[index]}</small>

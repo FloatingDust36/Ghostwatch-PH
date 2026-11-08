@@ -25,10 +25,10 @@ export function normalize(text: string): string {
 export const SUGGESTED_MUNICIPALITIES = [
   'Quezon City',
   'City of Manila',
-  'Cebu City',
-  'Davao City',
-  'Iloilo City',
-  'Baguio City',
+  'City of Cebu',
+  'City of Davao',
+  'City of Iloilo',
+  'City of Baguio',
 ]
 
 function match(places: Places, index: number): MunicipalityMatch {

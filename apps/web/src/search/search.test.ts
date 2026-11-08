@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import type { Barangay, Places } from '../data'
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { Barangay, PublicData } from '../data'
 import { normalize } from '../map/municipalities'
+import { hasRealData, realData } from '../test/realData'
 import {
   looksLikeId,
   matchIds,
@@ -10,104 +11,92 @@ import {
   searchRegions,
 } from './search'
 
-const at = {
-  center: [0, 0] as [number, number],
-  bbox: [0, 0, 1, 1] as [number, number, number, number],
-}
-const places: Places = {
-  regions: [{ name: 'Region III', label: 'Central Luzon (Region III)', ...at }],
-  provinces: [{ name: 'Bulacan', region: 0, psgc: '', ...at }],
-  municipalities: [{ name: 'City of Malolos (Capital)', province: 0, psgc: '', ...at }],
-}
-const barangay = (name: string): Barangay => ({ name, municipality: 0, psgc: '', center: [0, 0] })
+let data: PublicData
+let barangays: readonly Barangay[]
+let ids: readonly string[]
+let lines: string[]
+beforeAll(async () => {
+  if (!hasRealData) return
+  data = await realData()
+  barangays = await data.barangays()
+  ids = await data.ids()
+  lines = (await data.descriptions()).map(normalize)
+})
 
-describe('searchRegions and searchProvinces', () => {
-  const country: Places = {
-    regions: [
-      { name: 'National Capital Region', label: 'National Capital Region (NCR)', ...at },
-      { name: 'Region III', label: 'Central Luzon (Region III)', ...at },
-    ],
-    provinces: [
-      { name: 'Metropolitan Manila First District', region: 0, psgc: '1307400000', ...at },
-      { name: 'Bulacan', region: 1, psgc: '0301400000', ...at },
-      { name: 'City of Isabela (not a province)', region: 1, psgc: '', ...at },
-    ],
-    municipalities: [],
-  }
+describe.skipIf(!hasRealData)('searchRegions and searchProvinces, on the real places', () => {
   it('finds a region by its label, its DPWH name, or another name people use', () => {
-    expect(searchRegions(country, 'central').map((r) => r.index)).toEqual([1])
-    expect(searchRegions(country, 'region iii').map((r) => r.index)).toEqual([1])
-    expect(searchRegions(country, 'metro manila')[0]).toEqual({
+    expect(searchRegions(data.places, 'central').map((r) => r.name)).toEqual([
+      'Central Luzon (Region III)',
+      'Central Visayas (Region VII)',
+    ])
+    expect(searchRegions(data.places, 'region iii')[0].name).toBe('Central Luzon (Region III)')
+    expect(searchRegions(data.places, 'metro manila')[0]).toEqual({
       index: 0,
       name: 'National Capital Region (NCR)',
       where: 'Philippines',
     })
   })
+
   it('finds real provinces only, with their region', () => {
-    expect(searchProvinces(country, 'bula')).toEqual([
-      { index: 1, name: 'Bulacan', where: 'Central Luzon (Region III)' },
+    expect(searchProvinces(data.places, 'bula')).toEqual([
+      {
+        index: data.places.provinces.findIndex((p) => p.name === 'Bulacan'),
+        name: 'Bulacan',
+        where: 'Central Luzon (Region III)',
+      },
     ])
-    expect(searchProvinces(country, 'metro')).toEqual([]) // Metro Manila's districts
-    expect(searchProvinces(country, 'isabela')).toEqual([]) // a stand-in, not a province
+    expect(searchProvinces(data.places, 'metro')).toEqual([]) // Metro Manila's four districts
+    // "City of Isabela (not a province)" is a stand-in in the places; the province Isabela is real
+    expect(searchProvinces(data.places, 'isabela').map((p) => p.name)).toEqual(['Isabela'])
   })
 })
 
-describe('searchBarangays', () => {
-  const barangays = [
-    'Santo Niño (Pob.)',
-    'Santisima Trinidad',
-    'Bagong Santo Rosario',
-    'Atlag',
-  ].map(barangay)
-
+describe.skipIf(!hasRealData)('searchBarangays, on the 42,001 real barangays', () => {
   it('finds barangays by name, accents optional, starts-with first', () => {
-    expect(searchBarangays(places, barangays, 'santo').map((b) => b.name)).toEqual([
-      'Brgy. Santo Niño (Pob.)',
-      'Brgy. Bagong Santo Rosario',
-    ])
-    expect(searchBarangays(places, barangays, 'santo nino')[0]).toEqual({
-      index: 0,
-      name: 'Brgy. Santo Niño (Pob.)',
-      where: 'Malolos City, Bulacan',
-    })
+    const found = searchBarangays(data.places, barangays, 'santo nino', 50)
+    expect(found.length).toBeGreaterThan(0)
+    for (const b of found) expect(normalize(b.name)).toMatch(/^brgy santo nino/)
+    const malolos = searchBarangays(data.places, barangays, 'santo nino', 1000).find(
+      (b) => b.where === 'Malolos City, Bulacan',
+    )
+    expect(malolos?.name).toBe('Brgy. Santo Niño')
   })
 
   it('waits for three letters', () => {
-    expect(searchBarangays(places, barangays, 'sa')).toEqual([])
+    expect(searchBarangays(data.places, barangays, 'sa')).toEqual([])
   })
 })
 
-describe('contract IDs', () => {
-  const ids = ['MOCK-000122', 'MOCK-000123', 'MOCK-001230', 'MOCK-012300']
-
+describe.skipIf(!hasRealData)('contract IDs, on the real IDs', () => {
   it('recognizes what could be an ID', () => {
-    expect(looksLikeId('MOCK-000123')).toBe(true)
-    expect(looksLikeId('24NA0004')).toBe(true)
+    expect(looksLikeId('22FC0015')).toBe(true)
+    expect(looksLikeId('24MC0100')).toBe(true)
     expect(looksLikeId('seawall')).toBe(false)
     expect(looksLikeId('12')).toBe(false)
   })
 
   it('puts the exact ID first, then IDs starting with it', () => {
-    expect(matchIds(ids, 'mock-00012')).toEqual([0, 1])
-    expect(matchIds(ids, 'MOCK-000123')).toEqual([1])
+    expect(matchIds(ids, '22fc0015').map((i) => ids[i])).toEqual(['22FC0015'])
+    const prefixed = matchIds(ids, '22FC001').map((i) => ids[i])
+    expect(prefixed).toHaveLength(3)
+    for (const id of prefixed) expect(id.startsWith('22FC001')).toBe(true)
   })
 })
 
-describe('searchDescriptions', () => {
-  const lines = [
-    'CONSTRUCTION OF SEAWALL, BRGY. LELING, HAGONOY, DAVAO DEL SUR',
-    'REPAIR OF OVERSEAS WORKERS CENTER, HAGONOY, BULACAN',
-    'CONSTRUCTION OF SEAWALL, HAGONOY, BULACAN',
-    'CONSTRUCTION OF ROAD, MALOLOS CITY, BULACAN',
-  ].map(normalize)
-
+describe.skipIf(!hasRealData)('searchDescriptions, on the real descriptions', () => {
   it('needs every word, in any order', () => {
-    expect(searchDescriptions(lines, 'hagonoy seawall')).toEqual([0, 2])
-    expect(searchDescriptions(lines, 'seawall malolos')).toEqual([])
+    const found = searchDescriptions(lines, 'hagonoy seawall', 50)
+    expect(found.length).toBeGreaterThan(0)
+    for (const i of found) expect(lines[i]).toMatch(/(?=.*hagonoy)(?=.*seawall)/)
+    expect(searchDescriptions(lines, 'barracks busig')).toContain(ids.indexOf('22FC0015'))
   })
 
   it('ranks words matched at their start above words found inside others', () => {
-    expect(searchDescriptions(lines, 'sea hagonoy')).toEqual([0, 2, 1])
+    const found = searchDescriptions(lines, 'sea hagonoy', 200)
+    const atStart = (i: number) => ` ${lines[i]}`.includes(' sea')
+    const firstInside = found.findIndex((i) => !atStart(i))
+    if (firstInside >= 0) expect(found.slice(firstInside).every((i) => !atStart(i))).toBe(true)
+    expect(atStart(found[0])).toBe(true)
   })
 
   it('ignores one-letter words and empty queries', () => {

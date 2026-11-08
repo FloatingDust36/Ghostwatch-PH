@@ -1,13 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { OffMapBadge } from '../components/OffMap'
-import {
-  DATA_URL,
-  NO_MUNICIPALITY,
-  NO_PROVINCE,
-  NOT_SCORED,
-  type AreaKind,
-  type PublicData,
-} from '../data'
+import { DATA_URL, NO_MUNICIPALITY, NO_PROVINCE, type AreaKind, type PublicData } from '../data'
 import type { PlaceLookup } from '../map/places'
 import { municipalityName, provinceName } from '../map/places'
 import { searchMunicipalities } from '../map/municipalities'
@@ -105,10 +98,7 @@ export function SearchBox({
     }
     return false
   }
-  const bandOf = (index: number) => {
-    const band = data.projects.band[index]
-    return band === NOT_SCORED ? ('none' as const) : band
-  }
+  const bandOf = (index: number) => data.projects.band[index]
   const choose = (pick: () => void) => () => {
     pick()
     setQuery('')

@@ -6,8 +6,8 @@ const parse = (input: Record<string, unknown>) => mapSearchSchema.parse(input)
 describe('mapSearchSchema', () => {
   it('keeps valid values', () => {
     expect(
-      parse({ lat: 14.85, lng: 120.81, zoom: 13, pitch: 55, bearing: -18, project: 'MOCK-0001' }),
-    ).toEqual({ lat: 14.85, lng: 120.81, zoom: 13, pitch: 55, bearing: -18, project: 'MOCK-0001' })
+      parse({ lat: 14.85, lng: 120.81, zoom: 13, pitch: 55, bearing: -18, project: '22FC0015' }),
+    ).toEqual({ lat: 14.85, lng: 120.81, zoom: 13, pitch: 55, bearing: -18, project: '22FC0015' })
   })
 
   it('accepts an empty URL', () => {
@@ -38,7 +38,8 @@ describe('mapSearchSchema', () => {
       band: 'worth-a-closer-look',
     })
     expect(parse({ region: '<script>' }).region).toBeUndefined()
-    expect(parse({ signal: 42 }).signal).toBeUndefined()
+    expect(parse({ flag: 42 }).flag).toBeUndefined()
+    expect(parse({ flag: 'far-offshore' }).flag).toBe('far-offshore')
   })
 
   it('drops unknown keys', () => {

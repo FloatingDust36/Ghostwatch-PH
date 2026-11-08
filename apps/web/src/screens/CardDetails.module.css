@@ -99,9 +99,9 @@
   padding: var(--space-2) var(--space-1) var(--space-1);
 }
 
-/* --- What we noticed --- */
+/* --- Red flags --- */
 
-.signals {
+.redFlags {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -109,7 +109,7 @@
   gap: var(--space-2);
 }
 
-.signal {
+.redFlag {
   display: grid;
   gap: 3px;
   padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
@@ -118,27 +118,14 @@
   border-radius: var(--radius-md);
 }
 
-.signal strong {
+.redFlag strong {
   font-weight: var(--weight-strong);
 }
 
-.signal span {
+.redFlag span {
   font-size: var(--text-sm);
   color: var(--muted);
   line-height: 1.45;
-}
-
-.related {
-  justify-self: start;
-  margin-top: var(--space-1);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-label);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 /* --- Full record --- */
@@ -288,13 +275,6 @@
 .documents a {
   color: var(--accent);
   font-weight: var(--weight-label);
-}
-
-.mockDoc {
-  margin-left: var(--space-1);
-  padding: 1px 7px;
-  border: 1.5px dashed var(--edge);
-  border-radius: var(--radius-pill);
 }
 
 .empty {

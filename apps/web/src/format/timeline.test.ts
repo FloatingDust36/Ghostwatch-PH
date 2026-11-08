@@ -1,21 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { Project } from '../data'
+import { hasRealData, realProject } from '../test/realData'
 import { gapHeight, gapText, shortDate, timeline } from './timeline'
 
-const project = {
-  status: 'Completed',
-  advertisement_date: '2016-07-11',
-  bid_submission_deadline: '2016-08-07',
-  date_of_award: null,
-  contract_effectivity_date: '2016-10-19',
-  start_date: '2016-11-01',
-  completion_date: '2017-02-20',
-  expiry_date: '2017-05-16',
-} as unknown as Project
-
-describe('timeline', () => {
-  it('lists the milestones in order, keeping missing ones in place', () => {
-    const events = timeline(project)
+// 14K00302: completed, every date recorded except the award.
+describe.skipIf(!hasRealData)('timeline, on real projects', () => {
+  it('lists the milestones in order, keeping missing ones in place', async () => {
+    const events = timeline((await realProject('14K00302')).project)
     expect(events.map((e) => e.label)).toEqual([
       'Advertised',
       'Bids due',
@@ -28,15 +18,16 @@ describe('timeline', () => {
     expect(events[2]).toEqual({ label: 'Awarded', date: null, gapDays: null })
   })
 
-  it('counts days from the previous recorded date, skipping a missing one', () => {
-    const events = timeline(project)
-    expect(events[1].gapDays).toBe(27) // advertised -> bids due
-    expect(events[3].gapDays).toBe(73) // bids due -> effective (award date missing)
+  it('counts days from the previous recorded date, skipping a missing one', async () => {
+    const events = timeline((await realProject('14K00302')).project)
+    expect(events[1].gapDays).toBe(48) // advertised 2014-12-18 -> bids due 2015-02-04
+    expect(events[3].gapDays).toBe(425) // bids due -> effective 2016-04-04 (award missing)
     expect(events[0].gapDays).toBeNull()
   })
 
-  it('calls an unfinished project’s end date planned', () => {
-    expect(timeline({ ...project, status: 'On-Going' })[5].label).toBe('Planned completion')
+  it('calls an unfinished project’s end date planned (15B00062, on-going)', async () => {
+    const [, , , , , planned] = timeline((await realProject('15B00062')).project)
+    expect(planned).toEqual({ label: 'Planned completion', date: null, gapDays: null })
   })
 })
 
@@ -47,7 +38,7 @@ describe('gap and date text', () => {
     expect(gapText(111)).toBe('+4 months')
     expect(gapText(430)).toBe('+1 year, 2 months')
     expect(gapText(730)).toBe('+2 years')
-    expect(shortDate('2016-07-11')).toBe('Jul 11, 2016')
+    expect(shortDate('2014-12-18')).toBe('Dec 18, 2014')
   })
 
   it('draws longer gaps taller, within limits', () => {

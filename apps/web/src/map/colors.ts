@@ -2,7 +2,6 @@ export type RGBA = [number, number, number, number]
 
 export interface MapColors {
   bands: [RGBA, RGBA, RGBA]
-  unscored: RGBA
   highlight: RGBA
   /** The place in focus: its border, and the veil over everything outside it (a CSS color). */
   focusBorder: RGBA
@@ -31,7 +30,6 @@ export function readMapColors(
   const token = (name: string, alpha?: number) => hexToRgba(css.getPropertyValue(name), alpha)
   return {
     bands: [token('--b0'), token('--b1'), token('--b2')],
-    unscored: token('--faint', 150),
     highlight: token('--accent'),
     focusBorder: token('--accent', 230),
     focusVeil: css.getPropertyValue('--veil').trim(),

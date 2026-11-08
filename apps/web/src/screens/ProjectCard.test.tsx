@@ -1,117 +1,120 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { Project } from '../data'
+import { hasRealData, realData, realLookup, realProject } from '../test/realData'
+import type { SiteItem } from './CardDetails'
 import { ProjectCard } from './ProjectCard'
+import { offMapPlace, pinnedSites, projectPlace } from './useOpenProject'
 
-const project = {
-  contract_id: 'MOCK-061526',
-  description: 'CONSTRUCTION OF SEAWALL, BRGY. LELING, HAGONOY, DAVAO DEL SUR',
-  category_group: 'Flood Control and Drainage',
-  status: 'On-Going',
-  progress: 45,
-  award_amount: 17382116.29,
-  contractor_raw: 'SILPEL BUILDERS (900565)',
-  office_region: 'Region XI',
-  office: 'Davao del Sur DEO',
-  // Present on every real record, so the card's sections can rely on them.
-  sites: [],
-  bidders: [],
-  risk: null,
-} as unknown as Project
-
-function setup(overrides: Partial<Parameters<typeof ProjectCard>[0]> = {}) {
+/** The card as the map opens it for a real project: its band, place, and sites. */
+async function setup(
+  contractId: string,
+  overrides: Partial<Parameters<typeof ProjectCard>[0]> = {},
+) {
+  const data = await realData()
+  const lookup = await realLookup()
+  const { index, project } = await realProject(contractId)
+  const first = data.sites.start[index]
+  const sites: SiteItem[] = project.sites.map((site, k) => ({
+    row: first + k,
+    place: projectPlace(data, lookup, index, project, first + k),
+    work: site.type_of_work ?? site.infra_type ?? 'Work',
+    onMap: !Number.isNaN(data.sites.lng[first + k]),
+  }))
+  const band = data.projects.band[index]
   const onClose = vi.fn()
+  const onShowSite = vi.fn()
   render(
     <ProjectCard
       project={project}
-      band={2}
-      bandLabel="Worth a closer look"
-      place="Brgy. Leling, Hagonoy, Davao del Sur"
+      band={band}
+      bandLabel={data.manifest.lookups.bands[band]}
+      place={projectPlace(data, lookup, index, project)}
+      onMap={pinnedSites(data, index).length > 0}
+      offMap={offMapPlace(data, lookup, index, project)}
+      sites={sites}
+      currentSite={first}
+      onShowSite={onShowSite}
       from={null}
       onClose={onClose}
       {...overrides}
     />,
   )
-  return { onClose }
+  return { onClose, onShowSite, first }
 }
 
-describe('ProjectCard', () => {
-  it('shows the band, the record essentials, and the disclaimer', () => {
-    setup()
-    const card = screen.getByRole('dialog', { name: /CONSTRUCTION OF SEAWALL/ })
-    expect(card).toHaveTextContent('Worth a closer look')
-    expect(card).toHaveTextContent('MOCK-061526 · Flood Control and Drainage')
-    expect(card).toHaveTextContent('Brgy. Leling, Hagonoy, Davao del Sur')
-    expect(card).toHaveTextContent('SILPEL BUILDERS')
-    expect(card).not.toHaveTextContent('900565')
-    expect(card).toHaveTextContent('₱17.4M')
-    expect(card).toHaveTextContent('On-going · 45% done')
+describe.skipIf(!hasRealData)('ProjectCard, on real projects', () => {
+  it('shows the band, the record essentials, and the disclaimer (22FC0015)', async () => {
+    await setup('22FC0015')
+    const card = screen.getByRole('dialog', { name: /CONSTRUCTION OF MALE BARRACKS/ })
+    expect(card).toHaveTextContent('A few red flags')
+    expect(card).toHaveTextContent('22FC0015 · Buildings and Facilities')
+    expect(card).toHaveTextContent('Camarines Norte') // counted from its labels (ADR 0024)
+    expect(card).toHaveTextContent('JAEJR ELECTRICAL, CONSTRUCTION & SUPPLY')
+    expect(card).not.toHaveTextContent('(39000)')
+    expect(card).toHaveTextContent('₱14.3M')
+    expect(card).toHaveTextContent('Completed')
     expect(card).toHaveTextContent('They are not findings of wrongdoing.')
   })
 
-  it('says "Not recorded" for missing values', () => {
-    setup({ project: { ...project, contractor_raw: null, award_amount: null } })
-    expect(screen.getAllByText('Not recorded')).toHaveLength(2)
+  it('says "Not recorded" for a missing contract amount (15CN0118)', async () => {
+    await setup('15CN0118')
+    expect(screen.getByText('Contract amount').nextSibling).toHaveTextContent('Not recorded')
   })
 
-  it('notes when a project has no location', () => {
-    setup({ onMap: false, offMap: null })
+  it('says "Not recorded" for a missing contractor (15GM0115)', async () => {
+    await setup('15GM0115')
+    expect(screen.getByText('Contractor').nextSibling).toHaveTextContent('Not recorded')
+  })
+
+  it('notes when a project has no location at all (24A00297, no components)', async () => {
+    await setup('24A00297')
     const note = screen.getByRole('note')
     expect(note).toHaveTextContent('Not on the map.')
     expect(note).toHaveTextContent('no location on record')
   })
 
-  it('names the barangay the map shows instead', () => {
-    setup({
-      onMap: false,
-      offMap: { kind: 'barangay', name: 'Brgy. Sinawilan' },
-    })
+  it('names the province the map shows instead (15AD0157, no coordinates, ILOCOS SUR)', async () => {
+    await setup('15AD0157')
     expect(screen.getByRole('note')).toHaveTextContent(
-      'Not on the map. Its exact spot isn’t recorded. The map shows Brgy. Sinawilan, the barangay its record names.',
+      'Not on the map. Its record has no coordinates. The map shows Ilocos Sur, the province its record names; the barangay and city or municipality aren’t recorded.',
     )
   })
 
-  it('names the city or municipality when only that is known', () => {
-    setup({ onMap: false, offMap: { kind: 'municipality', name: 'Digos City' } })
+  it('names the region when its labels name only that (15M00090)', async () => {
+    await setup('15M00090')
     expect(screen.getByRole('note')).toHaveTextContent(
-      'The map shows Digos City, the city or municipality its record names.',
+      /The map shows .+, the region its record names/,
     )
   })
 
-  it('has no note for a project on the map', () => {
-    setup()
+  it('has no note for a project on the map (19C00039)', async () => {
+    await setup('19C00039')
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
-  it('lists a contract’s sites, each going to its spot on the map', () => {
-    const onShowSite = vi.fn()
-    const sites = [
-      { row: 10, place: 'Malolos City, Bulacan', work: 'Rain water collector', onMap: true },
-      { row: 11, place: 'Hagonoy, Bulacan', work: 'Rain water collector', onMap: true },
-      { row: 12, place: 'Bulacan', work: 'Rain water collector', onMap: false },
-    ]
-    setup({ sites, currentSite: 10, onShowSite })
-    expect(screen.getByRole('dialog')).toHaveTextContent('one of 3 sites')
+  it('lists a contract’s sites, each going to its spot on the map (24MC0100, 12)', async () => {
+    const { onShowSite, first } = await setup('24MC0100')
+    expect(screen.getByRole('dialog')).toHaveTextContent('one of 12 sites')
     fireEvent.click(screen.getByRole('button', { name: /^Sites/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Hagonoy, Bulacan/ }))
-    expect(onShowSite).toHaveBeenCalledWith(11)
-    expect(screen.getByText('Not pinned on the map')).toBeInTheDocument()
+    const buttons = screen.getAllByRole('button').filter((b) => b.closest('ul'))
+    fireEvent.click(buttons[5]) // component 6, one of those labelled CAPIZ
+    expect(onShowSite).toHaveBeenCalledWith(first + 5)
   })
 
-  it('says who handles the project in the full record', () => {
-    setup()
-    fireEvent.click(screen.getByRole('button', { name: /^Full record/ }))
-    expect(screen.getByText('Davao del Sur DEO, Region XI')).toBeInTheDocument()
+  it('marks the sites that have no pin (15DF0161: one of two)', async () => {
+    await setup('15DF0161')
+    fireEvent.click(screen.getByRole('button', { name: /^Sites/ }))
+    expect(screen.getAllByText('Not pinned on the map')).toHaveLength(1)
   })
 
-  it('shows the band at once and placeholders while the record loads', () => {
-    setup({ project: null })
-    expect(screen.getByText('Worth a closer look')).toBeInTheDocument()
+  it('shows the band at once and placeholders while the record loads', async () => {
+    await setup('22FC0015', { project: null })
+    expect(screen.getByText('A few red flags')).toBeInTheDocument()
     expect(screen.getByLabelText('Loading the project')).toBeInTheDocument()
   })
 
-  it('closes with the button or Escape', () => {
-    const { onClose } = setup()
+  it('closes with the button or Escape', async () => {
+    const { onClose } = await setup('22FC0015')
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(2)

@@ -4,6 +4,7 @@ import type { MapRef } from 'react-map-gl/maplibre'
 import {
   NO_MUNICIPALITY,
   NO_PROVINCE,
+  NO_REGION,
   type AreaKind,
   type Outline,
   type Project,
@@ -100,7 +101,7 @@ export function useOpenProject({
   /** The contract ID in the link the page opened with, if any. */
   linkedProject: string | undefined
   linkHasView: boolean
-  /** Barangay names and centers, for projects located only by the barangay their text names. */
+  /** Barangay names and centers, for naming where a site is. */
   lookup: PlaceLookup | null
   onNotice: (message: string) => void
   /** The map went to the place a project is located only by: put it in focus. */
@@ -237,37 +238,38 @@ export function useOpenProject({
   return { open, returnTo, show, showSite, close }
 }
 
-/** Where the map can show a project that has no map point: the most precise place it names. */
-export type OffMapPlace =
-  | { kind: 'barangay'; name: string; center: [number, number]; index: number }
-  | { kind: 'municipality'; name: string; bbox: [number, number, number, number]; index: number }
+/** Where the map can show a project that has no pin: the province or region its labels name. */
+export interface OffMapPlace {
+  kind: 'province' | 'region'
+  name: string
+  index: number
+}
 
 /**
- * For a project with no site on the map: the barangay its first site names (from its
- * description), or failing that its city or municipality, or null when it names neither (or has no sites).
+ * For a project with no pin: the province its first component's labels name (ADR 0020), or else
+ * the region, or null when its labels name neither (or it has no components).
  */
 export function offMapPlace(
   data: PublicData,
-  lookup: PlaceLookup | null,
+  _lookup: PlaceLookup | null,
   index: number,
   project: Project | null,
 ): OffMapPlace | null {
-  if (!project || pinnedSites(data, index).length || !project.sites.length) return null
-  const psgc = project.sites[0].psgc_barangay
-  const b = psgc && lookup ? lookup.barangays.findIndex((x) => x.psgc === psgc) : -1
-  if (b >= 0 && lookup) {
-    const barangay = lookup.barangays[b]
-    return { kind: 'barangay', name: `Brgy. ${barangay.name}`, center: barangay.center, index: b }
+  if (!project || pinnedSites(data, index).length) return null
+  const { start } = data.sites
+  if (start[index] === start[index + 1]) return null
+  const row = start[index]
+  const province = data.sites.province[row]
+  if (province !== NO_PROVINCE) {
+    return {
+      kind: 'province',
+      name: provinceName(data.places.provinces[province].name),
+      index: province,
+    }
   }
-  const municipality = data.sites.municipality[data.sites.start[index]]
-  if (municipality === NO_MUNICIPALITY) return null
-  const town = data.places.municipalities[municipality]
-  return {
-    kind: 'municipality',
-    name: municipalityName(town.name),
-    bbox: town.bbox,
-    index: municipality,
-  }
+  const region = data.sites.region[row]
+  if (region === NO_REGION) return null
+  return { kind: 'region', name: data.places.regions[region].label, index: region }
 }
 
 /**
@@ -288,10 +290,11 @@ export function projectPlace(
   const psgc = project?.sites[row - start[index]]?.psgc_barangay
   const barangay = psgc && lookup ? lookup.barangays.find((b) => b.psgc === psgc) : undefined
   if (municipality === NO_MUNICIPALITY) {
+    // Placed from its labels: only the province (or region) they name.
     const province = data.sites.province[row]
-    return province === NO_PROVINCE
-      ? 'Location not recorded'
-      : provinceName(data.places.provinces[province].name)
+    if (province !== NO_PROVINCE) return provinceName(data.places.provinces[province].name)
+    const region = data.sites.region[row]
+    return region === NO_REGION ? 'Location not recorded' : data.places.regions[region].label
   }
   const town = data.places.municipalities[municipality]
   const province = data.places.provinces[town.province]

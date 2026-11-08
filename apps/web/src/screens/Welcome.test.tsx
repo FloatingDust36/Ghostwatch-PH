@@ -1,21 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Places } from '../data'
+import { hasRealData, realData } from '../test/realData'
 import { Welcome } from './Welcome'
 
-const at = {
-  center: [0, 0] as [number, number],
-  bbox: [0, 0, 1, 1] as [number, number, number, number],
-}
-const places: Places = {
-  regions: [{ name: 'Region III', label: 'Central Luzon (Region III)', ...at }],
-  provinces: [{ name: 'Bulacan', region: 0, psgc: '', ...at }],
-  municipalities: [
-    { name: 'City of Malolos (Capital)', province: 0, psgc: '', ...at },
-    { name: 'Hagonoy', province: 0, psgc: '', ...at },
-    { name: 'Quezon City', province: 0, psgc: '', ...at },
-  ],
-}
+let places: Places
+beforeAll(async () => {
+  if (hasRealData) places = (await realData()).places
+})
 
 function setup(onLocate = vi.fn(async () => {})) {
   const onPickMunicipality = vi.fn()
@@ -31,7 +23,7 @@ function setup(onLocate = vi.fn(async () => {})) {
   return { onPickMunicipality, onSkip, onLocate, search: screen.getByRole('combobox') }
 }
 
-describe('Welcome', () => {
+describe.skipIf(!hasRealData)('Welcome, with the real places', () => {
   it('asks where you live', () => {
     setup()
     expect(screen.getByRole('dialog', { name: 'Where do you live?' })).toBeInTheDocument()
@@ -40,11 +32,12 @@ describe('Welcome', () => {
   it('suggests cities before anything is typed', () => {
     setup()
     expect(screen.getByRole('option', { name: /Quezon City/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Cebu City/ })).toBeInTheDocument()
   })
 
   it('finds a city as you type and picks it with Enter', () => {
     const { onPickMunicipality, search } = setup()
-    fireEvent.change(search, { target: { value: 'malo' } })
+    fireEvent.change(search, { target: { value: 'malolos' } })
     expect(screen.getAllByRole('option')).toHaveLength(1)
     fireEvent.keyDown(search, { key: 'Enter' })
     expect(onPickMunicipality).toHaveBeenCalledWith(
@@ -54,12 +47,11 @@ describe('Welcome', () => {
 
   it('moves through results with the arrow keys', () => {
     const { onPickMunicipality, search } = setup()
+    // "bulacan": the municipality named Bulacan first, then the province's others, A to Z.
     fireEvent.change(search, { target: { value: 'bulacan' } })
     fireEvent.keyDown(search, { key: 'ArrowDown' })
     fireEvent.keyDown(search, { key: 'Enter' })
-    expect(onPickMunicipality).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Malolos City' }),
-    )
+    expect(onPickMunicipality).toHaveBeenCalledWith(expect.objectContaining({ name: 'Angat' }))
   })
 
   it('says when nothing matches', () => {

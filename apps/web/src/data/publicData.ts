@@ -22,7 +22,7 @@ export interface DataSource {
 /** The one interface screens use for data. Nothing else reads the files. */
 export interface PublicData {
   manifest: Manifest
-  /** One row per project: risk, category, award. */
+  /** One row per project: red flags, band, category, award. */
   projects: Projects
   /** One row per site: where each project builds. */
   sites: Sites
@@ -70,8 +70,7 @@ const ARRAYS = {
 } as const
 const PROJECT_COLUMNS: Record<string, string> = {
   award: 'award',
-  signals: 'signals',
-  score: 'score',
+  red_flags: 'redFlags',
   band: 'band',
   category_group: 'categoryGroup',
 }
@@ -83,6 +82,7 @@ const SITE_COLUMNS: Record<string, string> = {
   municipality: 'municipality',
   province: 'province',
   region: 'region',
+  water: 'water',
 }
 
 /** Typed-array views onto one downloaded table file, by the manifest's column offsets. */

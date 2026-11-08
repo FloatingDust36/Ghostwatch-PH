@@ -35,7 +35,7 @@ export const mapSearchSchema = z.object({
   category: words,
   region: words,
   band: words,
-  signal: words,
+  flag: words,
 })
 
 export type MapSearch = z.infer<typeof mapSearchSchema>

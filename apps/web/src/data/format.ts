@@ -4,24 +4,32 @@
  */
 import { z } from 'zod'
 
-export const FORMAT_VERSION = 2
-export const NOT_SCORED = 255
+export const FORMAT_VERSION = 3
 export const NO_REGION = 255
 export const NO_PROVINCE = 255
 export const NO_MUNICIPALITY = 65535
 export const NO_BARANGAY = 65535
-export const SCORE_SCALE = 250
+/** sites.water for a site without coordinates. */
+export const NO_PIN = 255
 
-export const SIGNAL_CODES = [
-  'few_bidders',
-  'near_ceiling',
-  'fast_finish',
-  'near_duplicate',
-  'concentration',
-  'doc_mismatch',
+/** The ledger's red flag codes; bit k of projects.redFlags is RED_FLAG_CODES[k]. */
+export const RED_FLAG_CODES = [
+  'no_components',
+  'no_coordinates',
+  'far_offshore',
+  'province_empty',
+  'region_empty',
   'location_mismatch',
+  'placeholder_date',
+  'budget_zero',
+  'completed_before_start',
+  'awarded_before_advertised',
 ] as const
-export type SignalCode = (typeof SIGNAL_CODES)[number]
+export type RedFlagCode = (typeof RED_FLAG_CODES)[number]
+
+/** Where a site's pin is (sites.water): an index into this list, or NO_PIN. */
+export const WATER = ['land', 'municipal_waters', 'far_offshore'] as const
+export const FAR_OFFSHORE = WATER.indexOf('far_offshore')
 
 const columnType = z.enum(['float32', 'uint32', 'uint16', 'uint8'])
 const table = z.object({
@@ -32,7 +40,7 @@ const table = z.object({
 
 export const manifestSchema = z.object({
   format_version: z.number(),
-  kind: z.enum(['mock', 'real']),
+  /** The ledger snapshot these files were built from ("v2"). */
   snapshot_id: z.string(),
   generated_at: z.string(),
   counts: z.object({
@@ -54,8 +62,9 @@ export const manifestSchema = z.object({
   lookups: z.object({
     category_groups: z.array(z.string()),
     regions: z.array(z.string()),
-    signals: z.array(z.enum(SIGNAL_CODES)),
+    red_flags: z.array(z.enum(RED_FLAG_CODES)),
     bands: z.array(z.string()).length(3),
+    water: z.array(z.enum(WATER)),
   }),
   projects: table,
   sites: table,
@@ -80,15 +89,17 @@ export type Manifest = z.infer<typeof manifestSchema>
 export interface Projects {
   count: number
   award: Float32Array
-  signals: Uint16Array
-  score: Uint8Array
+  /** Bit k set: red flag lookups.red_flags[k] raised (each kind once, however often). */
+  redFlags: Uint32Array
+  /** Index into lookups.bands, from the number of kinds of red flag: 0, 1–2, 3 or more. */
   band: Uint8Array
   categoryGroup: Uint8Array
 }
 
 /**
- * One row per site (a distinct spot a project builds at), ordered by project. A site with a map
- * point counts where the point is; one without counts where its labels say.
+ * One row per site (one component of a project), ordered by project. A site placed from its
+ * coordinates counts where they are; one placed from its labels (no coordinates, or far offshore)
+ * counts at the province or region they name.
  */
 export interface Sites {
   count: number
@@ -100,6 +111,8 @@ export interface Sites {
   municipality: Uint16Array
   province: Uint8Array
   region: Uint8Array
+  /** Where its pin is: an index into WATER, or NO_PIN. */
+  water: Uint8Array
   /** Project `i`'s sites are rows `start[i]` up to (not including) `start[i + 1]`. */
   start: Uint32Array
 }
@@ -109,7 +122,7 @@ type BBox = [number, number, number, number]
 
 export interface Places {
   /** Regions north to south: DPWH's name, and the label people read. */
-  regions: { name: string; label: string; center: LngLat; bbox: BBox }[]
+  regions: { name: string; label: string; psgc: string; center: LngLat; bbox: BBox }[]
   provinces: { name: string; region: number; psgc: string; center: LngLat; bbox: BBox }[]
   municipalities: { name: string; province: number; psgc: string; center: LngLat; bbox: BBox }[]
   /** The country's land, to tell a gap between simplified barangay borders from the sea. */
@@ -140,40 +153,41 @@ export type AreaKind = 'region' | 'province' | 'municipality' | 'barangay'
 /** Lines between places, each a list of [lng, lat]. */
 export type Lines = LngLat[][]
 
-export type Signal =
-  | { code: 'few_bidders'; bidders: number }
-  | { code: 'near_ceiling'; award_to_abc: number }
-  | { code: 'fast_finish'; days: number; peer_median_days: number; peers: string }
-  | { code: 'near_duplicate'; similar_to: string; similarity: number }
-  | { code: 'concentration'; share: number; area: string; period: string }
-  | {
-      code: 'doc_mismatch'
-      field: string
-      record_value: number
-      document_value: number
-      document: string
-    }
-  | {
-      code: 'location_mismatch'
-      /** Positions in the project's `sites`. */
-      sites: number[]
-      field: 'province' | 'region'
-      labelled: string
-      found: string
-      by: string
-    }
+/** One red flag, as the ledger writes it. */
+export interface RedFlag {
+  code: RedFlagCode
+  /** The component's position in the record's sites (counting from 1), or null for the project. */
+  component: number | null
+  /** The record's field: "components[].province", "budget". */
+  field: string
+  /** What the record says, or null when it says nothing. */
+  value: string | null
+  /** What was found instead, or null. */
+  found: string | null
+}
 
-/** Where a project builds: one distinct spot (or, with no map point, one place its parts name). */
+/** One component of a project: where it is, and how the ledger placed it. */
 export interface ProjectSite {
-  /** As the components name them; can disagree with the map point (a location_mismatch). */
-  region: string | null
-  province: string | null
+  /** Its place in the record, counting from 1 (what red_flags[].component names). */
+  position: number
+  component_id: string | null
+  description: string | null
+  infra_type: string | null
+  type_of_work: string | null
+  /** components[].region and components[].province as written (they can be wrong). */
+  region_label: string | null
+  province_label: string | null
   latitude: number | null
   longitude: number | null
   psgc_barangay: string | null
   psgc_municipality: string | null
   psgc_province: string | null
-  components: { description: string; type_of_work: string | null }[]
+  psgc_region: string | null
+  placed_level: 'barangay' | 'municipality' | 'province' | 'region' | null
+  /** How it was placed, or null when it was placed nowhere. */
+  placed_by: 'coordinates' | 'municipal_waters' | 'labels' | null
+  /** Metres from the nearest barangay, for coordinates in the water. */
+  water_m: number | null
 }
 
 export interface Bidder {
@@ -190,6 +204,7 @@ export interface Project {
   category: string
   category_group: string
   status: string
+  procurement_status: string | null
   infra_year: number
   program_name: string | null
   source_of_funds: string | null
@@ -205,12 +220,14 @@ export interface Project {
   expiry_date: string | null
   progress: number | null
   contractor_raw: string | null
-  contractor_id: string | null
+  /** Every ID in contractor_raw, with DPWH's revoked mark. */
+  contractor_ids: { id: string; revoked: boolean }[]
   /** Who handles it: a region (or "Central Office") and its office. Never the location. */
   office_region: string
   office: string
-  location_method: 'coordinates' | 'text' | 'none'
-  /** Where it is built, in the same order as its rows in the sites table. */
+  /** coordinates (a component placed from its coordinates), labels, or none (no components). */
+  location_method: 'coordinates' | 'labels' | 'none'
+  /** Its components, in record order: the same order as its rows in the sites table. */
   sites: ProjectSite[]
   contract_agreement_url: string | null
   notice_of_award_url: string | null
@@ -219,8 +236,10 @@ export interface Project {
   has_images: boolean
   total_images: number
   report_count: number | null
+  red_flags: RedFlag[]
+  /** Index into lookups.bands. */
+  band: number
   bidders: Bidder[]
-  risk: { score: number; band: number; model_version: string; signals: Signal[] } | null
   source: string
   snapshot_id: string
   retrieved_at: string

@@ -1,4 +1,4 @@
-import { createReadStream, statSync } from 'node:fs'
+import { createReadStream, readdirSync, statSync } from 'node:fs'
 import type { ServerResponse } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,10 +18,28 @@ const CONTENT_TYPES: Record<string, string> = {
   '.bin': 'application/octet-stream',
 }
 
-/** Serves data/public/ at /data/ on the local dev and preview servers. */
+/** The newest published snapshot folder (v1, v2, …), or undefined when there is none. */
+function latestSnapshot(): string | undefined {
+  let names: string[]
+  try {
+    names = readdirSync(DATA_ROOT).filter((name) => /^v\d+$/.test(name))
+  } catch {
+    return undefined
+  }
+  return names.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))).at(-1)
+}
+
+/**
+ * Serves data/public/ at /data/ on the local dev and preview servers. /data/latest/ is the newest
+ * published snapshot, so the app never names one.
+ */
 function localData(): Plugin {
   const serve: Connect.NextHandleFunction = (req, res: ServerResponse, next) => {
-    const relative = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\/+/, '')
+    let relative = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\/+/, '')
+    if (relative.startsWith('latest/')) {
+      const latest = latestSnapshot()
+      if (latest) relative = latest + relative.slice('latest'.length)
+    }
     const path = resolve(DATA_ROOT, relative)
     if (!path.startsWith(DATA_ROOT + sep)) {
       res.statusCode = 403 // outside the data folder

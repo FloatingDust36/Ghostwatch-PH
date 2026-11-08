@@ -1,4 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest'
+import { hasRealData, realData, realProject } from '../test/realData'
 import { insidePhilippinesArea, locationProblem } from './location'
 
 describe('locationProblem', () => {
@@ -9,11 +10,15 @@ describe('locationProblem', () => {
   })
 })
 
-describe('insidePhilippinesArea', () => {
-  it('accepts places in the Philippines, including the far islands', () => {
-    expect(insidePhilippinesArea(120.81, 14.84)).toBe(true) // Malolos
-    expect(insidePhilippinesArea(121.97, 20.45)).toBe(true) // Batanes
-    expect(insidePhilippinesArea(119.78, 5.04)).toBe(true) // Tawi-Tawi
+describe.skipIf(!hasRealData)('insidePhilippinesArea', () => {
+  it('accepts every barangay in the country, the farthest islands included', async () => {
+    const barangays = await (await realData()).barangays()
+    expect(barangays.filter((b) => !insidePhilippinesArea(...b.center))).toEqual([])
+  })
+
+  it('accepts a project pinned far out at sea (22FC0015)', async () => {
+    const [site] = (await realProject('22FC0015')).project.sites
+    expect(insidePhilippinesArea(site.longitude!, site.latitude!)).toBe(true)
   })
 
   it('rejects places far outside', () => {

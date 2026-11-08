@@ -33,8 +33,9 @@ test('clicking a column opens its card, and the link names it', async ({ page })
   await page.mouse.click(spot.x, spot.y)
 
   await expect(card(page)).toBeVisible()
-  await expect(card(page)).toContainText(/MOCK-\d{6}/)
-  await expect(page).toHaveURL(/project=MOCK-\d{6}/)
+  await expect(page).toHaveURL(/project=[A-Z0-9-]+/)
+  const id = new URL(page.url()).searchParams.get('project')!
+  await expect(card(page)).toContainText(id)
 
   await page.keyboard.press('Escape')
   await expect(card(page)).toBeHidden()
@@ -74,20 +75,15 @@ test('a project picked from search flies there and lands centered', async ({ pag
 test('the card opens its full record a section at a time', async ({ page }) => {
   await page.goto(MALOLOS)
   await waitForMap(page)
-  // A project with signals, found in the data itself.
-  const id = await page.evaluate(async () => {
-    const records = await (await fetch('/data/mock/details/0000.json')).json()
-    return records.find((r: { risk: { signals: unknown[] } | null }) => r.risk?.signals.length)
-      .contract_id
-  })
-  await page.goto(`${MALOLOS}&project=${id}`)
+  // 24MC0100: components labelled CAPIZ with coordinates in Cotabato, bidders, a full timeline.
+  await page.goto(`${MALOLOS}&project=24MC0100`)
   await waitForMap(page)
-  await expect(card(page)).toContainText(id)
+  await expect(card(page)).toContainText('24MC0100')
 
   await card(page)
-    .getByRole('button', { name: /What we noticed/ })
+    .getByRole('button', { name: /Red flags/ })
     .click()
-  await expect(card(page).getByRole('listitem').first()).toBeVisible()
+  await expect(card(page)).toContainText('labelled CAPIZ, but their coordinates are in Cotabato')
   await card(page)
     .getByRole('button', { name: /Timeline/ })
     .click()
@@ -99,15 +95,15 @@ test('the card opens its full record a section at a time', async ({ page }) => {
 })
 
 test('a shared link reopens the same project', async ({ page }) => {
-  await page.goto(`${MALOLOS}&project=MOCK-000123`)
+  await page.goto(`${MALOLOS}&project=22FC0015`)
   await waitForMap(page)
-  await expect(card(page)).toContainText('MOCK-000123')
+  await expect(card(page)).toContainText('22FC0015')
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(card(page)).toBeHidden()
 })
 
 test('a link to a project that is not in the data says so', async ({ page }) => {
-  await page.goto(`${MALOLOS}&project=MOCK-999999`)
+  await page.goto(`${MALOLOS}&project=ZZ999999`)
   // Looked for at once, not after the map loads: the notice hides itself after a few seconds.
   await expect(page.getByText('The project in this link isn’t in the current data.')).toBeVisible({
     timeout: 30_000,

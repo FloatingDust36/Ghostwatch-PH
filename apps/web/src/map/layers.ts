@@ -1,13 +1,6 @@
 import { HexagonLayer } from '@deck.gl/aggregation-layers'
 import { ColumnLayer, PathLayer } from '@deck.gl/layers'
-import {
-  NOT_SCORED,
-  SCORE_SCALE,
-  type Lines,
-  type Outline,
-  type Projects,
-  type Sites,
-} from '../data'
+import { type Lines, type Outline, type Projects, type Sites } from '../data'
 import type { MapColors } from './colors'
 import { inFocus, type Focus } from './focus'
 import type { BorderChunk } from './levelBorders'
@@ -68,10 +61,19 @@ export function distinctProjects(rows: ArrayLike<number>, project: Uint32Array):
   return [...seen]
 }
 
-/** Column height in meters: a floor so every project shows, then rising with the risk score. */
-export function columnHeight(scoreByte: number): number {
-  if (scoreByte === NOT_SCORED) return 20
-  return 30 + (scoreByte / SCORE_SCALE) ** 1.5 * 1100
+/** How many kinds of red flag a project has: the bits set in its red_flags. */
+export function redFlagKinds(bits: number): number {
+  let kinds = 0
+  for (let rest = bits >>> 0; rest; rest &= rest - 1) kinds++
+  return kinds
+}
+
+/** Meters a column rises per kind of red flag (ADR 0025; tuned on the real map). */
+export const METERS_PER_KIND = 300
+
+/** Column height in meters: a floor so every project shows, then one step per kind of red flag. */
+export function columnHeight(kinds: number): number {
+  return 30 + kinds * METERS_PER_KIND
 }
 
 /** How much a project counts toward its hex-bin's color: mostly the top band. */
@@ -98,12 +100,12 @@ export function hexShare(projects: ArrayLike<number>, band: Uint8Array, average:
   return (sum + SMOOTHING * average) / (projects.length + SMOOTHING)
 }
 
-/** A hex's height value: how many projects there warrant a closer look, square-rooted so the
- * densest cities don't flatten the rest of the country. */
-export function hexHeight(projects: ArrayLike<number>, band: Uint8Array): number {
-  let flagged = 0
-  for (let k = 0; k < projects.length; k++) if (band[projects[k]] === 2) flagged++
-  return Math.sqrt(flagged)
+/** A hex's height value: the kinds of red flag of all its projects, added up, square-rooted so
+ * the densest cities don't flatten the rest of the country. */
+export function hexHeight(projects: ArrayLike<number>, redFlags: Uint32Array): number {
+  let kinds = 0
+  for (let k = 0; k < projects.length; k++) kinds += redFlagKinds(redFlags[projects[k]])
+  return Math.sqrt(kinds)
 }
 
 interface LayerOptions {
@@ -278,7 +280,7 @@ function siteLayers({
           extruded: true,
           pickable: true, // clicking a hex zooms into it
           gpuAggregation: false, // custom per-hex values below need CPU aggregation
-          getElevationValue: (rows: number[]) => hexHeight(projectsIn(rows), projects.band),
+          getElevationValue: (rows: number[]) => hexHeight(projectsIn(rows), projects.redFlags),
           elevationRange: [0, radius * 8],
           getColorValue: (rows: number[]) => hexShare(projectsIn(rows), projects.band, average),
           // Average or below: calm. 1.5× the national share: amber. 2× or more: red.
@@ -296,10 +298,9 @@ function siteLayers({
       id: 'project-columns',
       data: index,
       getPosition: position,
-      getElevation: (row) => columnHeight(projects.score[sites.project[row]]),
+      getElevation: (row) => columnHeight(redFlagKinds(projects.redFlags[sites.project[row]])),
       getFillColor: (row) => {
-        const band = projects.band[sites.project[row]]
-        const color = band === NOT_SCORED ? colors.unscored : colors.bands[band]
+        const color = colors.bands[projects.band[sites.project[row]]]
         if (inFocus(sites, row, focus)) return color
         return [color[0], color[1], color[2], Math.round(color[3] * FADED_OUTSIDE_FOCUS)]
       },

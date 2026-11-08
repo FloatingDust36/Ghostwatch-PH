@@ -57,15 +57,6 @@
   background: var(--b2);
 }
 
-.swatch[data-band='none'] {
-  background: var(--faint);
-  opacity: 0.6;
-}
-
-.unscored {
-  color: var(--muted);
-}
-
 .note {
   margin: var(--space-2) 0 0;
   padding-top: var(--space-2);

@@ -29,7 +29,7 @@ async function pick(page: Page, query: string, group: string, option: RegExp) {
 async function placeIndex(page: Page, list: string, name: string): Promise<number> {
   return page.evaluate(
     async ([list, name]) => {
-      const places = await (await fetch('/data/mock/places.json')).json()
+      const places = await (await fetch('/data/latest/places.json')).json()
       return places[list].findIndex((p: { name: string }) => p.name === name)
     },
     [list, name],
@@ -124,9 +124,9 @@ test('moving the center off the barangay’s border lets go, even within its box
 
   // A spot inside the barangay's box but outside its border (its full-detail one, as drawn).
   const spot = await page.evaluate(async (index) => {
-    const barangays = await (await fetch('/data/mock/barangays.json')).json()
+    const barangays = await (await fetch('/data/latest/barangays.json')).json()
     const file = String(barangays[index].municipality).padStart(4, '0')
-    const town = await (await fetch(`/data/mock/municipality-outlines/${file}.json`)).json()
+    const town = await (await fetch(`/data/latest/municipality-outlines/${file}.json`)).json()
     const entry = town.barangays.find((b: { barangay: number }) => b.barangay === index)
     const inside = (x: number, y: number) =>
       entry.polygons.some(([outer]: number[][][]) => {

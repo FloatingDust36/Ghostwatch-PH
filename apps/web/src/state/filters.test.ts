@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { NOT_SCORED, type Manifest, type Projects, type Sites } from '../data'
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { PublicData } from '../data'
+import { hasRealData, realData, realProject } from '../test/realData'
 import {
   filterOptions,
   filtersFromSearch,
@@ -11,105 +12,108 @@ import {
   toggle,
 } from './filters'
 
-const manifest = {
-  lookups: {
-    category_groups: ['Buildings and Facilities', 'Roads', 'Flood Control and Drainage', 'Other'],
-    regions: ['National Capital Region', 'Region III'],
-    bands: ['Nothing unusual', 'A few red flags', 'Worth a closer look'],
-    signals: ['few_bidders', 'near_ceiling', 'fast_finish'],
-  },
-} as unknown as Manifest
-
-// Four projects: a flagged road with one bidder and sites in Region III and NCR; an NCR
-// building; an unscored road not yet bid (no sites); a Region III building.
-const projects = {
-  count: 4,
-  categoryGroup: Uint8Array.from([1, 0, 1, 0]),
-  band: Uint8Array.from([2, 0, NOT_SCORED, 0]),
-  signals: Uint16Array.from([0b011, 0, 0, 0]),
-} as unknown as Projects
-const sites = {
-  count: 4,
-  project: Uint32Array.from([0, 0, 1, 3]),
-  region: Uint8Array.from([1, 0, 0, 1]),
-  start: Uint32Array.from([0, 2, 3, 3, 4]),
-} as unknown as Sites
-const showing = (f: typeof NO_FILTERS) => {
-  const m = matches(projects, sites, f)
-  return [0, 1, 2, 3].filter((i) => m.projects[i])
-}
+// Counts computed separately, in Python, from the same published files (data/public/v2).
+let data: PublicData
+beforeAll(async () => {
+  if (hasRealData) data = await realData()
+})
+const group = (name: string) => data.manifest.lookups.category_groups.indexOf(name)
+const flag = (code: string) => data.manifest.lookups.red_flags.indexOf(code as never)
+const REGION_III = 4
+const count = (f: typeof NO_FILTERS) => matches(data.projects, data.sites, f).count
 
 describe('slug', () => {
   it('makes readable link words', () => {
     expect(slug('Region III')).toBe('region-iii')
     expect(slug('Flood Control and Drainage')).toBe('flood-control-and-drainage')
-    expect(slug('few_bidders')).toBe('few-bidders')
+    expect(slug('far_offshore')).toBe('far-offshore')
   })
 })
 
-describe('filters in links', () => {
+describe.skipIf(!hasRealData)('filters in links, with the real lookups', () => {
   it('round-trips through readable words', () => {
-    const filters = { groups: [1, 2], regions: [1], bands: [2, NOT_SCORED], signals: [0] }
-    const words = searchFromFilters(filters, manifest)
+    const filters = {
+      groups: [group('Roads'), group('Flood Control and Drainage')],
+      regions: [REGION_III],
+      bands: [2],
+      redFlags: [flag('far_offshore')],
+    }
+    const words = searchFromFilters(filters, data.manifest)
     expect(words).toEqual({
       category: 'roads,flood-control-and-drainage',
       region: 'region-iii',
-      band: 'worth-a-closer-look,not-yet-scored',
-      signal: 'few-bidders',
+      band: 'worth-a-closer-look',
+      flag: 'far-offshore',
     })
-    expect(filtersFromSearch(words, manifest)).toEqual(filters)
+    expect(filtersFromSearch(words, data.manifest)).toEqual(filters)
   })
 
   it('ignores unknown or repeated words', () => {
-    expect(filtersFromSearch({ category: 'roads,spaceships,roads' }, manifest).groups).toEqual([1])
+    expect(filtersFromSearch({ category: 'roads,spaceships,roads' }, data.manifest).groups).toEqual(
+      [group('Roads')],
+    )
   })
 
   it('leaves empty lists out of the link', () => {
-    expect(searchFromFilters(NO_FILTERS, manifest)).toEqual({
+    expect(searchFromFilters(NO_FILTERS, data.manifest)).toEqual({
       category: undefined,
       region: undefined,
       band: undefined,
-      signal: undefined,
+      flag: undefined,
+    })
+  })
+
+  it('offers every red flag by its short name', () => {
+    const options = filterOptions(data.manifest).redFlags
+    expect(options).toHaveLength(10)
+    expect(options[flag('far_offshore')].label).toBe('Coordinates far out at sea')
+  })
+
+  it('reads regions as labels but keeps DPWH names in links', () => {
+    const central = filterOptions(data.manifest, data.places).regions[REGION_III]
+    expect(central).toEqual({
+      value: REGION_III,
+      label: 'Central Luzon (Region III)',
+      slug: 'region-iii',
     })
   })
 })
 
-describe('region options', () => {
-  it('read as labels but keep DPWH names in links', () => {
-    const places = {
-      regions: [
-        { label: 'National Capital Region (NCR)' },
-        { label: 'Central Luzon (Region III)' },
-      ],
-    }
-    const [, central] = filterOptions(manifest, places as never).regions
-    expect(central).toEqual({ value: 1, label: 'Central Luzon (Region III)', slug: 'region-iii' })
-  })
-})
-
-describe('matches', () => {
-  it('shows everything without filters, including projects with no sites', () => {
-    expect(showing(NO_FILTERS)).toEqual([0, 1, 2, 3])
-    expect(matches(projects, sites, NO_FILTERS).count).toBe(4)
+describe.skipIf(!hasRealData)('matches, on the real projects', () => {
+  it('shows everything without filters, including projects with no components', () => {
+    expect(count(NO_FILTERS)).toBe(248_421)
     expect(isFiltering(NO_FILTERS)).toBe(false)
   })
 
   it('matches any option within a kind, and all kinds together', () => {
-    expect(showing({ ...NO_FILTERS, groups: [1] })).toEqual([0, 2])
-    expect(showing({ ...NO_FILTERS, groups: [0, 1] })).toEqual([0, 1, 2, 3])
-    expect(showing({ ...NO_FILTERS, groups: [1], regions: [1], bands: [2] })).toEqual([0])
+    expect(count({ ...NO_FILTERS, groups: [group('Roads')] })).toBe(87_897)
+    expect(
+      count({ ...NO_FILTERS, groups: [group('Roads'), group('Flood Control and Drainage')] }),
+    ).toBe(121_952)
+    expect(count({ ...NO_FILTERS, groups: [group('Roads')], regions: [REGION_III] })).toBe(8_488)
+    expect(count({ ...NO_FILTERS, groups: [group('Roads')], bands: [2] })).toBe(2)
   })
 
-  it('matches a region by where sites are built, showing only those sites', () => {
-    expect(showing({ ...NO_FILTERS, regions: [0] })).toEqual([0, 1]) // project 0 has an NCR site
-    expect(showing({ ...NO_FILTERS, regions: [1] })).toEqual([0, 3])
-    const m = matches(projects, sites, { ...NO_FILTERS, regions: [1] })
-    expect([...m.sites]).toEqual([1, 0, 0, 1]) // project 0's NCR site is hidden
+  it('matches a region by where sites are, showing only those sites', async () => {
+    const m = matches(data.projects, data.sites, { ...NO_FILTERS, regions: [REGION_III] })
+    expect(m.count).toBe(24_927)
+    expect(m.sites.reduce((n, shown) => n + shown, 0)).toBe(27_576)
+    // 24MC0100 is in Cotabato, Region XII: not shown under Region III, though labelled Region VI
+    const { index } = await realProject('24MC0100')
+    expect(m.projects[index]).toBe(0)
   })
 
-  it('filters by signals that fired, and by not-yet-scored', () => {
-    expect(showing({ ...NO_FILTERS, signals: [1] })).toEqual([0])
-    expect(showing({ ...NO_FILTERS, bands: [NOT_SCORED] })).toEqual([2])
+  it('filters by the red flags raised', async () => {
+    expect(count({ ...NO_FILTERS, redFlags: [flag('far_offshore')] })).toBe(58)
+    expect(count({ ...NO_FILTERS, redFlags: [flag('far_offshore'), flag('budget_zero')] })).toBe(
+      7_323,
+    )
+    const m = matches(data.projects, data.sites, {
+      ...NO_FILTERS,
+      redFlags: [flag('far_offshore')],
+    })
+    expect(m.projects[(await realProject('22FC0015')).index]).toBe(1)
+    expect(count({ ...NO_FILTERS, bands: [2] })).toBe(19)
   })
 
   it('toggles an option in and out', () => {
