@@ -1,8 +1,9 @@
-"""Philippine administrative geography from the official places (ADR 0016): NAMRIA's barangay
-shapes with PSA's codes and names, as built by ghostwatch_pipeline.places.
+"""The map's places, from the official places (ADR 0016): NAMRIA's barangay shapes with PSA's
+codes and names, as built by ghostwatch_pipeline.places.
 
-Towns, provinces, and regions are built from the barangays themselves, so every level nests
-exactly. Region names are converted to the ones DPWH uses.
+Cities and municipalities, provinces, and regions are built from the barangays themselves, so every
+level nests exactly. Region names are converted to the ones DPWH uses. `map_places` turns them into
+the map's place files (docs/public-data.md).
 """
 
 import json
@@ -13,13 +14,8 @@ import numpy as np
 import pyogrio
 import shapely
 
-from ghostwatch_pipeline.places.regions import (  # noqa: F401 (re-exported for the mock)
-    BARMM,
-    DPWH_REGION_NAMES,
-    REGION_LABELS,
-    REGION_ORDER,
-    dpwh_region,
-)
+from ghostwatch_pipeline.places.regions import REGION_LABELS, REGION_ORDER, dpwh_region
+from ghostwatch_pipeline.publish import format as fmt
 
 # The levels whose borders the map draws, largest first (apps/web/src/map/levels.ts).
 LEVELS = ("region", "province", "municipality", "barangay")
@@ -126,30 +122,6 @@ class Geography:
             except shapely.errors.GEOSException:  # a coverage with overlaps: join the slow way
                 joined.append(shapely.union_all(members))
         return joined
-
-    def barangays_in_region(self) -> dict[int, np.ndarray]:
-        town_region = [self.provinces[t.parent].parent for t in self.towns]
-        regions = np.array([town_region[b.parent] for b in self.barangays])
-        return {r: np.flatnonzero(regions == r) for r in range(len(self.regions))}
-
-    def sample_points(self, barangay: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-        """One random point inside each given barangay's polygon, as an (n, 2) lng/lat array."""
-        points = np.empty((len(barangay), 2))
-        order = np.argsort(barangay, kind="stable")
-        ids, starts, sizes = np.unique(barangay[order], return_index=True, return_counts=True)
-        for b, start, size in zip(ids, starts, sizes, strict=True):
-            shape = self.shapes[b]
-            west, south, east, north = self.barangays[b].bbox
-            found = np.empty((0, 2))
-            while len(found) < size:
-                tries = max(16, (size - len(found)) * 4)
-                # Round first, so the published (rounded) point is the one checked to be inside.
-                xs = np.round(rng.uniform(west, east, tries), 6)
-                ys = np.round(rng.uniform(south, north, tries), 6)
-                inside = shapely.contains_xy(shape, xs, ys)
-                found = np.vstack([found, np.column_stack([xs[inside], ys[inside]])])
-            points[order[start : start + size]] = found[:size]
-        return points
 
 
 def _merge_extent(areas: list[Area], children: list[Area]) -> None:
@@ -273,3 +245,91 @@ def _country(folder: Path):
     if not path.exists():
         return None  # optional: without it, the app can't tell a gap from the sea
     return shapely.geometry.shape(json.loads(path.read_text(encoding="utf-8"))["geometry"])
+
+
+def _retrieved(source_folder: str) -> str:
+    """The retrieval date of a raw download, from its date-stamped folder (raw/<source>/<date>)."""
+    return Path(source_folder.replace("\\", "/")).name
+
+
+def sources(folder: Path) -> list[dict]:
+    """Where the places come from, with the dates their raw files were downloaded."""
+    provenance = json.loads((folder / "PROVENANCE.json").read_text(encoding="utf-8"))
+    return [
+        {
+            "name": "Philippines Subnational Administrative Boundaries "
+            "(NAMRIA and PSA, published by OCHA)",
+            "url": "https://data.humdata.org/dataset/cod-ab-phl",
+            "license": "CC BY-IGO 3.0",
+            "retrieved_at": _retrieved(provenance["shapes_source"]),
+        },
+        {
+            "name": "Philippine Standard Geographic Code (PSA)",
+            "url": "https://psa.gov.ph/classification/psgc",
+            "license": "Acknowledgement of the PSA as the source",
+            "retrieved_at": _retrieved(provenance["codes_source"]),
+        },
+    ]
+
+
+def map_places(geo: Geography) -> dict:
+    """The place parts of a public snapshot (the fmt.Snapshot fields of the same names)."""
+
+    def extent(area: Area) -> dict:
+        return {"center": list(area.center), "bbox": list(area.bbox)}
+
+    places = {
+        "regions": [
+            {"name": r.name, "label": REGION_LABELS[r.name], **extent(r)} for r in geo.regions
+        ],
+        "provinces": [
+            {"name": p.name, "region": p.parent, "psgc": p.psgc, **extent(p)} for p in geo.provinces
+        ],
+        "municipalities": [
+            {"name": t.name, "province": t.parent, "psgc": t.psgc, **extent(t)} for t in geo.towns
+        ],
+    }
+    if geo.country is not None:
+        places["country"] = fmt.outline(geo.country)
+    return {
+        "regions": [r.name for r in geo.regions],
+        "places": places,
+        "barangays": [
+            {"name": b.name, "municipality": b.parent, "psgc": b.psgc, "center": list(b.center)}
+            for b in geo.barangays
+        ],
+        "barangay_outlines": [fmt.outline(shape) for shape in geo.shapes],
+        "municipality_outlines": _municipality_outlines(geo),
+        "region_outlines": [
+            None if s is None else fmt.outline(s) for s in geo.area_shapes("region")
+        ],
+        "province_outlines": [
+            None if s is None else fmt.outline(s) for s in geo.area_shapes("province")
+        ],
+        "borders": geo.borders(),
+    }
+
+
+def _municipality_outlines(geo: Geography) -> list[dict | None] | None:
+    """Each city's or municipality's full-detail outline, with its barangays at full detail when
+    they're known."""
+    if geo.town_shapes is None:
+        return None
+    members: dict[int, list[int]] = {}
+    for b, barangay in enumerate(geo.barangays):
+        members.setdefault(barangay.parent, []).append(b)
+    detail = geo.barangay_detail
+    outlines = []
+    for t, shape in enumerate(geo.town_shapes):
+        if shape is None:
+            outlines.append(None)
+            continue
+        entry = fmt.outline(shape)
+        if detail is not None:
+            entry["barangays"] = [
+                {"barangay": b, **fmt.outline(detail[b])}
+                for b in members.get(t, [])
+                if detail[b] is not None and not detail[b].is_empty
+            ]
+        outlines.append(entry)
+    return outlines

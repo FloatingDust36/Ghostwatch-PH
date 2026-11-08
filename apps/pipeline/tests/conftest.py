@@ -5,24 +5,19 @@ from pathlib import Path
 import duckdb
 import pytest
 from ghostwatch_pipeline.ledger.raw import RAW_SCHEMA
-from ghostwatch_pipeline.mock import generate
-from ghostwatch_pipeline.mock.fixture import squares, squares_profile
-from ghostwatch_pipeline.mock.geography import Geography
+from ghostwatch_pipeline.paths import PLACES
+from ghostwatch_pipeline.publish import geography
 
 
 @pytest.fixture(scope="session")
-def geo() -> Geography:
-    return squares()
+def geo() -> geography.Geography:
+    """The real map geography from the official places."""
+    return geography.load(PLACES)
 
 
 @pytest.fixture(scope="session")
-def profile() -> dict:
-    return squares_profile()
-
-
-@pytest.fixture(scope="session")
-def result(geo, profile) -> generate.Result:
-    return generate.generate(profile, geo, count=20_000)
+def map_places(geo) -> dict:
+    return geography.map_places(geo)
 
 
 def _raw_record(**fields) -> dict:
