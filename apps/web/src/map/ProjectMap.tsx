@@ -1,9 +1,5 @@
-import 'maplibre-gl/dist/maplibre-gl.css'
-
 import type { PickingInfo } from '@deck.gl/core'
 import { MapboxOverlay, type MapboxOverlayProps } from '@deck.gl/mapbox'
-import * as maplibre from 'maplibre-gl'
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Map, {
   NavigationControl,
@@ -18,6 +14,7 @@ import type { PlaceFocus } from './focus'
 import type { BorderChunk } from './levelBorders'
 import { levelAt } from './levels'
 import { projectLayers, type MappedSites } from './layers'
+import { maplibre, STYLES } from './maplibre'
 import { MyLocation } from './MyLocation'
 import { ZoomControl } from './ZoomControl'
 import { LEVEL_FROM_ZOOM, type Level } from './levels'
@@ -34,16 +31,6 @@ import {
   PHILIPPINES,
   type View,
 } from './view'
-
-// MapLibre finds its worker next to its own file, which Vite's dependency bundling moves; point it
-// at the worker explicitly (as OpenFreeMap's Vite instructions say). `?worker&url` makes Vite
-// treat the file as a worker: no dev client injected into it, and bundled in production builds.
-maplibre.setWorkerUrl(workerUrl)
-
-const STYLES: Record<Theme, string> = {
-  light: '/map-styles/bright-quiet.json',
-  dark: '/map-styles/bright-dark.json',
-}
 
 declare global {
   interface Window {

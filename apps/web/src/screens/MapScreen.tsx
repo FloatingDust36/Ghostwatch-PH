@@ -8,16 +8,11 @@ import { Notice } from '../components/Notice'
 import { StatusPanel } from '../components/StatusPanel'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { TopBar } from '../components/TopBar'
-import {
-  DataFormatError,
-  loadPublicData,
-  retryPublicData,
-  type AreaKind,
-  type PublicData,
-} from '../data'
+import { DataFormatError, loadPublicData, retryPublicData, type AreaKind } from '../data'
 import { CenterPin } from '../map/CenterPin'
 import { mappedSites } from '../map/layers'
-import { BarangayIndex, describePlace, type PlaceLookup } from '../map/places'
+import { describePlace } from '../map/places'
+import { usePlaceLookup } from '../map/usePlaceLookup'
 import { currentPosition } from '../map/location'
 import { readMapColors } from '../map/colors'
 import { ProjectMap } from '../map/ProjectMap'
@@ -438,29 +433,4 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       </AnimatePresence>
     </div>
   )
-}
-
-/**
- * Place names for the center pin. Starts approximate (nearest barangay center) as soon as the
- * barangay list arrives, then exact once the borders have loaded in the background.
- */
-function usePlaceLookup(data: PublicData): PlaceLookup | null {
-  const [lookup, setLookup] = useState<PlaceLookup | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      const barangays = await data.barangays()
-      if (cancelled) return
-      setLookup({ places: data.places, barangays, index: null })
-      const outlines = await data.barangayOutlines()
-      if (cancelled || !outlines) return
-      setLookup({ places: data.places, barangays, index: new BarangayIndex(outlines) })
-    })().catch(() => {
-      // Names are a convenience: without them the pin still marks the spot.
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [data])
-  return lookup
 }

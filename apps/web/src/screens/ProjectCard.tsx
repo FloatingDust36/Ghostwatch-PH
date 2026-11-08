@@ -142,6 +142,12 @@ export function ProjectCard({
             currentSite={currentSite}
             onShowSite={onShowSite}
           />
+          <a
+            className={styles.report}
+            href={`/report?project=${encodeURIComponent(project.contract_id)}`}
+          >
+            Report what you see at this project
+          </a>
         </>
       ) : (
         <div className={styles.loading} aria-label="Loading the project">

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Suspense, use } from 'react'
-import { Logo } from '../components/Logo'
-import { ThemeToggle } from '../components/ThemeToggle'
+import { PageBar } from '../components/PageBar'
+import page from '../components/Page.module.css'
 import { loadPublicData, type PublicData } from '../data'
 import { pesoShort } from '../format/record'
 import { useTheme } from '../theme/useTheme'
@@ -16,21 +16,12 @@ const number = new Intl.NumberFormat('en-PH')
 export function Landing() {
   const { theme, toggle } = useTheme()
   return (
-    <div className={styles.page}>
-      <header className={styles.bar}>
-        <span className={styles.brand}>
-          <Logo size={32} label="GhostWatch" />
-          <span className={styles.word}>
-            <span className={styles.ghost}>Ghost</span>Watch PH
-          </span>
-        </span>
-        <span className={styles.actions}>
-          <Link to="/map" className={styles.secondary}>
-            Open the map
-          </Link>
-          <ThemeToggle theme={theme} onToggle={toggle} />
-        </span>
-      </header>
+    <div className={page.page}>
+      <PageBar theme={theme} onToggleTheme={toggle}>
+        <Link to="/map" className={page.secondary}>
+          Open the map
+        </Link>
+      </PageBar>
 
       <main className={styles.main}>
         <section className={styles.hero}>
@@ -41,11 +32,14 @@ export function Landing() {
             red flag is a reason to look, not a finding of wrongdoing.
           </p>
           <div className={styles.ctas}>
-            <Link to="/map" className={styles.primary}>
+            <Link to="/map" className={page.primary}>
               Explore the map
             </Link>
-            <Link to="/map" search={{ view: 'table' }} className={styles.secondary}>
+            <Link to="/map" search={{ view: 'table' }} className={page.secondary}>
               Browse as a table
+            </Link>
+            <Link to="/report" className={page.secondary}>
+              Report a project
             </Link>
           </div>
         </section>
@@ -75,8 +69,9 @@ export function Landing() {
             <li className={styles.step}>
               <h3>People</h3>
               <p>
-                Citizens will be able to report what they see on the ground, anonymously. Trained
-                reviewers check each report before anything is published.
+                Anyone can report what they see on the ground, without an account, and follow it
+                with a tracking code. Reviewers remove names, faces, and plate numbers before
+                anything is published. <Link to="/track">Track a report</Link>
               </p>
             </li>
           </ol>

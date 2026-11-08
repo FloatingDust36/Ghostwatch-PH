@@ -61,7 +61,8 @@ export function ProjectTable({
     [projects, manifest],
   )
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT)
-  const [pageNumber, setPageNumber] = useState(0)
+  // The page, remembered with the list it belongs to: a new list or order starts at the first page.
+  const [paging, setPaging] = useState<{ rows?: Uint32Array; sort?: Sort; n: number }>({ n: 0 })
   const rows = useMemo(() => tableRows(projects.count, keep), [projects, keep])
   const sorted = useMemo(
     () =>
@@ -69,7 +70,6 @@ export function ProjectTable({
     [rows, sort, text, placeNames, categories, projects],
   )
   // Back to the first page whenever the list or its order changes.
-  useEffect(() => setPageNumber(0), [rows, sort])
 
   const sortBy = (key: SortKey) =>
     setSort((current) =>
@@ -77,6 +77,10 @@ export function ProjectTable({
         ? { key, descending: !current.descending }
         : { key, descending: key === 'amount' || key === 'redFlags' },
     )
+
+  const pageNumber = paging.rows === rows && paging.sort === sort ? paging.n : 0
+  const setPageNumber = (change: (n: number) => number) =>
+    setPaging({ rows, sort, n: change(pageNumber) })
 
   if (!sorted || !text) {
     return (

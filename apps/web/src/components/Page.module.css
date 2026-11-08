@@ -1,0 +1,82 @@
+/* Pages outside the map (home, report, track): the scrolling page, its top bar, and its buttons. */
+.page {
+  height: 100%;
+  overflow-y: auto;
+  background: var(--surface);
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--gutter);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--edge);
+}
+
+.brand {
+  color: inherit;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.brand img {
+  border-radius: 9px;
+}
+
+.word {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+.ghost {
+  font-weight: var(--weight-body);
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.primary,
+.secondary {
+  composes: press from '../styles/tile.module.css';
+  display: inline-block;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-lg);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--ledge-accent);
+}
+
+.primary:active {
+  box-shadow: var(--ledge-accent-pressed);
+}
+
+.secondary {
+  background: var(--surface);
+  color: var(--text);
+  border: var(--border) solid var(--edge);
+  box-shadow: var(--ledge);
+}
+
+/* Phones: the wordmark gives way to the buttons. */
+@media (max-width: 520px) {
+  .word {
+    display: none;
+  }
+}

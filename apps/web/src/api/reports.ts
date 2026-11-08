@@ -1,0 +1,94 @@
+/**
+ * The reports API (apps/api): sending a report and tracking it by code. Spec:
+ * docs/specs/A12-B8-reports.md. The address comes from VITE_API_URL in deployed builds.
+ */
+export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
+
+export type ReportKind = 'not_built' | 'unfinished' | 'poor_quality' | 'abandoned' | 'other'
+export type ReportStatus = 'received' | 'under_review' | 'published' | 'not_published' | 'closed'
+
+export const KIND_LABELS: Record<ReportKind, string> = {
+  not_built: 'Not built',
+  unfinished: 'Unfinished',
+  poor_quality: 'Poor quality',
+  abandoned: 'Abandoned',
+  other: 'Something else',
+}
+
+export const STATUS_LABELS: Record<ReportStatus, string> = {
+  received: 'Received',
+  under_review: 'Under review',
+  published: 'Published',
+  not_published: 'Not published',
+  closed: 'Closed',
+}
+
+export interface NewReport {
+  body: string
+  latitude: number
+  longitude: number
+  placeName: string | null
+  contractId: string | null
+  kind: ReportKind | null
+  photos: File[]
+}
+
+export interface TrackedReport {
+  status: ReportStatus
+  sent_at: string
+  history: { status: ReportStatus; reason: string | null; at: string }[]
+  published: {
+    body: string
+    place_name: string | null
+    contract_id: string | null
+    kind: ReportKind | null
+    photo_paths: string[]
+    published_at: string
+  } | null
+}
+
+/** The API said no, with a message meant for the person (or the network failed). */
+export class ReportError extends Error {}
+
+async function detail(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { detail?: unknown }
+    if (typeof body.detail === 'string') return body.detail
+  } catch {
+    // not JSON: fall through to the general message
+  }
+  return 'The report couldn’t be sent. Please try again.'
+}
+
+/** Send a report; resolves to its tracking code, shown once. */
+export async function sendReport(report: NewReport, fetcher = fetch): Promise<string> {
+  const form = new FormData()
+  form.set('body', report.body)
+  form.set('latitude', String(report.latitude))
+  form.set('longitude', String(report.longitude))
+  if (report.placeName) form.set('place_name', report.placeName)
+  if (report.contractId) form.set('contract_id', report.contractId)
+  if (report.kind) form.set('kind', report.kind)
+  for (const photo of report.photos) form.append('photo', photo)
+  let response: Response
+  try {
+    response = await fetcher(`${API_URL}/reports`, { method: 'POST', body: form })
+  } catch {
+    throw new ReportError('The report couldn’t be sent: check your connection and try again.')
+  }
+  if (response.status !== 201) throw new ReportError(await detail(response))
+  return ((await response.json()) as { code: string }).code
+}
+
+/** A report's status and history by its code, or null if no report has that code. */
+export async function trackReport(code: string, fetcher = fetch): Promise<TrackedReport | null> {
+  let response: Response
+  try {
+    response = await fetcher(`${API_URL}/track/${encodeURIComponent(code.trim())}`)
+  } catch {
+    throw new ReportError('Couldn’t check the report: check your connection and try again.')
+  }
+  if (response.status === 404) return null
+  if (!response.ok) throw new ReportError(await detail(response))
+  return (await response.json()) as TrackedReport
+}

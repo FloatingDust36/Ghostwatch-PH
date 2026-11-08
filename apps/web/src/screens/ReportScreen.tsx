@@ -1,0 +1,340 @@
+import { Link, useSearch } from '@tanstack/react-router'
+import { Suspense, use, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import Map, { type MapRef } from 'react-map-gl/maplibre'
+import { KIND_LABELS, ReportError, sendReport, type ReportKind } from '../api/reports'
+import page from '../components/Page.module.css'
+import { PageBar } from '../components/PageBar'
+import { StatusPanel } from '../components/StatusPanel'
+import { loadPublicData, type PublicData } from '../data'
+import { CenterPin } from '../map/CenterPin'
+import { currentPosition } from '../map/location'
+import { maplibre, STYLES } from '../map/maplibre'
+import { searchMunicipalities } from '../map/municipalities'
+import { describePlace } from '../map/places'
+import { usePlaceLookup } from '../map/usePlaceLookup'
+import { nationalCenter } from '../map/view'
+import { rememberReport } from '../state/myReports'
+import type { Theme } from '../theme/theme'
+import { useTheme } from '../theme/useTheme'
+import styles from './ReportScreen.module.css'
+
+const MAX_PHOTOS = 3
+const MIN_TEXT = 20
+const MAX_TEXT = 4000
+
+/**
+ * Send a report, anonymously: what you saw, where, and optionally which project, what kind of
+ * problem, and up to 3 photos. Spec: docs/specs/A12-B8-reports.md (1, 2).
+ */
+export function ReportScreen() {
+  const { theme, toggle } = useTheme()
+  return (
+    <div className={page.page}>
+      <PageBar theme={theme} onToggleTheme={toggle}>
+        <Link to="/track" className={page.secondary}>
+          Track a report
+        </Link>
+      </PageBar>
+      <main className={styles.main}>
+        <h1 className={styles.title}>Report a project</h1>
+        <p className={styles.lead}>
+          Tell us what you see at a public works project. You don’t need an account, and nothing you
+          send shows who you are.
+        </p>
+        <Suspense fallback={<StatusPanel title="Loading the map…" busy />}>
+          <ReportForm theme={theme} />
+        </Suspense>
+      </main>
+    </div>
+  )
+}
+
+interface Point {
+  lng: number
+  lat: number
+}
+
+/** The project the report is about, when the form was opened from its card. */
+function useLinkedProject(data: PublicData, contractId: string | undefined) {
+  const [linked, setLinked] = useState<{ id: string; description: string; at: Point | null }>()
+  useEffect(() => {
+    if (!contractId) return
+    let cancelled = false
+    void (async () => {
+      const index = await data.indexOf(contractId.toUpperCase())
+      if (index === undefined || cancelled) return
+      const project = await data.project(index)
+      const site = project.sites.find((s) => s.latitude !== null && s.longitude !== null)
+      if (cancelled) return
+      setLinked({
+        id: project.contract_id,
+        description: project.description,
+        at: site ? { lng: site.longitude!, lat: site.latitude! } : null,
+      })
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [data, contractId])
+  return linked
+}
+
+function ReportForm({ theme }: { theme: Theme }) {
+  const { project: contractId } = useSearch({ from: '/report' })
+  const data = use(loadPublicData())
+  const lookup = usePlaceLookup(data)
+  const linked = useLinkedProject(data, contractId)
+  const map = useRef<MapRef>(null)
+  const ids = useId()
+
+  const [point, setPoint] = useState<Point>(() => {
+    const { longitude, latitude } = nationalCenter()
+    return { lng: longitude, lat: latitude }
+  })
+  const [pinned, setPlaced] = useState(false) // the pin has been put somewhere on purpose
+  const [moving, setMoving] = useState(false)
+  const [query, setQuery] = useState('')
+  const [locating, setLocating] = useState(false)
+  const [body, setBody] = useState('')
+  const [kind, setKind] = useState<ReportKind | ''>('')
+  const [photos, setPhotos] = useState<File[]>([])
+  const [problem, setProblem] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState<string | null>(null)
+
+  // Opened from a project's card: start at its site (the move then sets the point).
+  useEffect(() => {
+    if (linked?.at) map.current?.jumpTo({ center: [linked.at.lng, linked.at.lat], zoom: 15 })
+  }, [linked])
+  const placed = pinned || Boolean(linked?.at)
+
+  const goTo = (at: Point, zoom: number) => {
+    map.current?.flyTo({ center: [at.lng, at.lat], zoom, duration: 1200 })
+    setPlaced(true)
+  }
+  const place = lookup && placed ? describePlace(lookup, point.lng, point.lat, 10) : null
+  const placeName = place ? [place.primary, place.secondary].filter(Boolean).join(', ') : null
+  const matches = query.trim() ? searchMunicipalities(data.places, query, 5) : []
+  const text = body.trim()
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!placed) return setProblem('Move the map so the pin is on the spot, or search for a place.')
+    if (text.length < MIN_TEXT)
+      return setProblem(`Describe what you saw in at least ${MIN_TEXT} characters.`)
+    setProblem(null)
+    setSending(true)
+    try {
+      const code = await sendReport({
+        body: text,
+        latitude: point.lat,
+        longitude: point.lng,
+        placeName,
+        contractId: linked?.id ?? null,
+        kind: kind || null,
+        photos,
+      })
+      rememberReport(code)
+      setSent(code)
+    } catch (error) {
+      setProblem(error instanceof ReportError ? error.message : 'The report couldn’t be sent.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  if (sent) return <Sent code={sent} />
+
+  return (
+    <form className={styles.form} onSubmit={submit} noValidate>
+      <section className={styles.where} aria-labelledby={`${ids}-where`}>
+        <h2 id={`${ids}-where`}>Where is it?</h2>
+        {linked && (
+          <p className={styles.project} data-testid="report-project">
+            About project <strong>{linked.id}</strong>: {linked.description}
+          </p>
+        )}
+        <div className={styles.find}>
+          <input
+            type="search"
+            className={styles.input}
+            placeholder="Search a city or municipality"
+            aria-label="Search a city or municipality"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <button
+            type="button"
+            className={page.secondary}
+            disabled={locating}
+            onClick={async () => {
+              setLocating(true)
+              try {
+                goTo(await currentPosition(), 16)
+              } catch (error) {
+                setProblem(
+                  error instanceof Error ? error.message : 'Your location couldn’t be found.',
+                )
+              } finally {
+                setLocating(false)
+              }
+            }}
+          >
+            {locating ? 'Finding you…' : 'Use my location'}
+          </button>
+        </div>
+        {matches.length > 0 && (
+          <ul className={styles.matches} aria-label="Places">
+            {matches.map((m) => (
+              <li key={m.index}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const [lng, lat] = data.places.municipalities[m.index].center
+                    goTo({ lng, lat }, 13)
+                    setQuery('')
+                  }}
+                >
+                  <strong>{m.name}</strong> {m.province}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className={styles.map}>
+          <Map
+            ref={map}
+            mapLib={maplibre}
+            mapStyle={STYLES[theme]}
+            initialViewState={{ longitude: point.lng, latitude: point.lat, zoom: 4.5 }}
+            onMoveStart={() => setMoving(true)}
+            onMoveEnd={(event) => {
+              const center = event.target.getCenter()
+              setPoint({ lng: center.lng, lat: center.lat })
+              setMoving(false)
+              // A drag or zoom by hand also puts the pin on purpose.
+              if (event.originalEvent) setPlaced(true)
+            }}
+            dragRotate={false}
+            attributionControl={{ compact: true }}
+          >
+            <CenterPin lifted={moving} place={placed ? place : null} />
+          </Map>
+        </div>
+        <p className={styles.hint}>
+          {placed
+            ? 'Move the map until the pin is on the spot.'
+            : 'Search for a place or use your location, then move the map until the pin is on the spot.'}
+        </p>
+      </section>
+
+      <section className={styles.what} aria-labelledby={`${ids}-what`}>
+        <h2 id={`${ids}-what`}>What did you see?</h2>
+        <label className={styles.label} htmlFor={`${ids}-body`}>
+          Describe it in your own words
+        </label>
+        <textarea
+          id={`${ids}-body`}
+          className={styles.textarea}
+          rows={7}
+          maxLength={MAX_TEXT}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          placeholder="What is there, or not there? Since when? Anything that would help someone check."
+        />
+        <p className={styles.count} aria-live="polite">
+          {text.length < MIN_TEXT
+            ? `At least ${MIN_TEXT - text.length} more characters`
+            : `${text.length.toLocaleString('en-PH')} of ${MAX_TEXT.toLocaleString('en-PH')}`}
+        </p>
+
+        <label className={styles.label} htmlFor={`${ids}-kind`}>
+          What kind of problem? (optional)
+        </label>
+        <select
+          id={`${ids}-kind`}
+          className={styles.input}
+          value={kind}
+          onChange={(event) => setKind(event.target.value as ReportKind | '')}
+        >
+          <option value="">Choose one</option>
+          {Object.entries(KIND_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+
+        <label className={styles.label} htmlFor={`${ids}-photos`}>
+          Photos (optional, up to {MAX_PHOTOS})
+        </label>
+        <input
+          id={`${ids}-photos`}
+          type="file"
+          accept="image/jpeg,image/png"
+          multiple
+          onChange={(event) => {
+            const chosen = Array.from(event.target.files ?? [])
+            setPhotos(chosen.slice(0, MAX_PHOTOS))
+            setProblem(
+              chosen.length > MAX_PHOTOS
+                ? `Only the first ${MAX_PHOTOS} photos will be sent.`
+                : null,
+            )
+          }}
+        />
+        <p className={styles.hint}>
+          Where a photo was taken is removed from it before it is stored.
+        </p>
+
+        <div className={styles.notice}>
+          <p>
+            <strong>Before you send:</strong> reviewers read every report. If they publish it, they
+            first remove names of private persons, faces, house and plate numbers. Who sent it is
+            never shown. Please describe what you saw, and don’t accuse anyone by name.
+          </p>
+        </div>
+
+        {problem && (
+          <p className={styles.problem} role="alert">
+            {problem}
+          </p>
+        )}
+        <button type="submit" className={page.primary} disabled={sending}>
+          {sending ? 'Sending…' : 'Send report'}
+        </button>
+      </section>
+    </form>
+  )
+}
+
+/** The report went through: its code, shown once, and where to follow it. */
+function Sent({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <section className={styles.sent} aria-labelledby="sent-title">
+      <h2 id="sent-title">Your report was sent</h2>
+      <p>This is its tracking code. Save it: it’s the only way to follow your report.</p>
+      <p className={styles.code} data-testid="tracking-code">
+        {code}
+      </p>
+      <div className={styles.find}>
+        <button
+          type="button"
+          className={page.secondary}
+          onClick={() => {
+            void navigator.clipboard?.writeText(code).then(() => setCopied(true))
+          }}
+        >
+          {copied ? 'Copied' : 'Copy the code'}
+        </button>
+        <Link to="/track" search={{ code }} className={page.primary}>
+          Track it
+        </Link>
+      </div>
+      <p className={styles.hint}>
+        This browser also keeps it under “My reports” on the track page.
+      </p>
+    </section>
+  )
+}

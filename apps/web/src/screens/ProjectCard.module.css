@@ -141,6 +141,19 @@
   overflow-wrap: anywhere;
 }
 
+/* "Report what you see at this project": opens the report form with the project filled in. */
+.report {
+  composes: tile press from '../styles/tile.module.css';
+  display: block;
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  text-align: center;
+  font-weight: var(--weight-strong);
+  color: var(--accent);
+  text-decoration: none;
+}
+
 .disclaimer {
   margin: var(--space-4) 0 0;
   font-size: var(--text-xs);

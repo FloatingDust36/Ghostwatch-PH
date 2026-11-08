@@ -1,0 +1,159 @@
+/* The report and track pages: one centered column, the form in two parts side by side on wide
+   screens (where, then what). */
+.main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--space-7) var(--gutter) 72px;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title);
+}
+
+.lead {
+  margin: var(--space-2) 0 var(--space-5);
+  color: var(--muted);
+  max-width: 44em;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.where,
+.what,
+.sent {
+  composes: tile from '../styles/tile.module.css';
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.where h2,
+.what h2,
+.sent h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+.project {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  font-size: var(--text-sm);
+}
+
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.find .input {
+  flex: 1 1 200px;
+}
+
+.input,
+.textarea {
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--border) solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 140px;
+}
+
+.matches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--border) solid var(--edge);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.matches button {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: var(--surface);
+  text-align: left;
+  color: var(--muted);
+}
+
+.matches button strong {
+  color: var(--text);
+  margin-right: var(--space-2);
+}
+
+.matches button:hover {
+  background: var(--raised);
+}
+
+.map {
+  position: relative;
+  height: 340px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: var(--border) solid var(--edge);
+}
+
+.label {
+  font-weight: var(--weight-label);
+}
+
+.hint,
+.count {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.count {
+  text-align: right;
+}
+
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  font-size: var(--text-sm);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.problem {
+  margin: 0;
+  color: var(--b2);
+  font-weight: var(--weight-label);
+}
+
+.sent {
+  max-width: 560px;
+}
+
+.sent p {
+  margin: 0;
+}
+
+.code {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
