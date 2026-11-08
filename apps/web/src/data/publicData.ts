@@ -73,6 +73,7 @@ const PROJECT_COLUMNS: Record<string, string> = {
   red_flags: 'redFlags',
   band: 'band',
   category_group: 'categoryGroup',
+  status: 'status',
 }
 const SITE_COLUMNS: Record<string, string> = {
   lng: 'lng',

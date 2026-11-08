@@ -14,7 +14,7 @@ describe.skipIf(!hasRealData)('openPublicData, on the real snapshot', () => {
   it('loads the manifest, projects, sites, and places', async () => {
     const data = await openPublicData(realSource())
     const { projects, sites, manifest } = data
-    expect(manifest.format_version).toBe(3)
+    expect(manifest.format_version).toBe(4)
     expect(manifest.lookups.red_flags).toEqual([...RED_FLAG_CODES])
     expect(projects.count).toBe(248_421)
     expect(projects.redFlags).toHaveLength(projects.count)
@@ -47,6 +47,7 @@ describe.skipIf(!hasRealData)('openPublicData, on the real snapshot', () => {
           project.category_group,
         )
         expect(projects.band[i]).toBe(project.band)
+        expect(manifest.lookups.statuses[projects.status[i]]).toBe(project.status)
         const bits = project.red_flags.reduce(
           (sum, f) => (sum | (1 << manifest.lookups.red_flags.indexOf(f.code))) >>> 0,
           0,
@@ -184,7 +185,7 @@ describe.skipIf(!hasRealData)('openPublicData, on the real snapshot', () => {
   it('refuses another data format, saying which it reads', async () => {
     const manifest = await manifestWith((m) => (m.format_version = 2))
     await expect(openPublicData(realSource({ 'manifest.json': manifest }))).rejects.toThrow(
-      'This app reads data format 3; the data is format 2.',
+      'This app reads data format 4; the data is format 2.',
     )
   })
 })

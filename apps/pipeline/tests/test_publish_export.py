@@ -62,7 +62,7 @@ def test_counts_match_the_ledger(con, manifest):  # 1
         "select count(distinct contract_id) from components where latitude is not null "
         "and longitude is not null"
     ).fetchone()[0]
-    assert manifest["format_version"] == 3
+    assert manifest["format_version"] == 4
     assert manifest["snapshot_id"] == LEDGER.name
     assert manifest["counts"] == {
         "projects": 248_421,
@@ -123,6 +123,21 @@ def test_every_projects_red_flags_are_the_ledgers(con, projects, ids):  # 3
     np.testing.assert_array_equal(projects["band"], [fmt.band(k) for k in kinds])
     bands = np.bincount(projects["band"], minlength=3).tolist()
     assert bands == [209_529, 38_873, 19]  # 0, 1–2, and 3 or more kinds (ADR 0025)
+
+
+def test_every_projects_status_is_the_ledgers(con, projects, ids):
+    rows = con.execute("select contract_id, status from projects order by contract_id").fetchall()
+    assert [r[0] for r in rows] == ids
+    expected = np.array([fmt.STATUSES.index(status) for _, status in rows], np.uint8)
+    np.testing.assert_array_equal(projects["status"], expected)
+    counts = np.bincount(projects["status"], minlength=len(fmt.STATUSES)).tolist()
+    assert dict(zip(fmt.STATUSES, counts, strict=True)) == {
+        "For Procurement": 6_800,
+        "Not Yet Started": 853,
+        "On-Going": 34_730,
+        "Completed": 205_109,
+        "Terminated": 929,
+    }
 
 
 def test_every_record_is_its_ledger_project(con, ids):  # 3

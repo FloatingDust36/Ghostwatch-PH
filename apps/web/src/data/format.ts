@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 
-export const FORMAT_VERSION = 3
+export const FORMAT_VERSION = 4
 export const NO_REGION = 255
 export const NO_PROVINCE = 255
 export const NO_MUNICIPALITY = 65535
@@ -65,6 +65,7 @@ export const manifestSchema = z.object({
     red_flags: z.array(z.enum(RED_FLAG_CODES)),
     bands: z.array(z.string()).length(3),
     water: z.array(z.enum(WATER)),
+    statuses: z.array(z.string()),
   }),
   projects: table,
   sites: table,
@@ -94,6 +95,8 @@ export interface Projects {
   /** Index into lookups.bands, from the number of kinds of red flag: 0, 1–2, 3 or more. */
   band: Uint8Array
   categoryGroup: Uint8Array
+  /** Index into lookups.statuses ("Completed", "On-Going", …). */
+  status: Uint8Array
 }
 
 /**

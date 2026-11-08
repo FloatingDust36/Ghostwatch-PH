@@ -168,6 +168,7 @@ def build(ledger: Path, places: Path, generated_at: str) -> fmt.Snapshot:
             "category_group": np.array(
                 [fmt.CATEGORY_GROUPS.index(r["category_group"]) for r in records], np.uint8
             ),
+            "status": np.array([fmt.STATUSES.index(p["status"]) for p in projects], np.uint8),
         },
         sites={
             "lng": np.array(

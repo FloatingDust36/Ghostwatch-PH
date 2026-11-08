@@ -13,7 +13,7 @@ import numpy as np
 
 from ghostwatch_pipeline.ledger.redflags import CODES
 
-FORMAT_VERSION = 3
+FORMAT_VERSION = 4
 # The levels whose borders are published, and the file each goes in (borders/).
 BORDER_FILES = {
     "region": "regions.json",
@@ -31,6 +31,8 @@ CATEGORY_GROUPS = [
     "Water Provision and Storage",
     "Other",
 ]
+# The DPWH statuses (projects.bin status is the index); the ledger has no other value.
+STATUSES = ["For Procurement", "Not Yet Started", "On-Going", "Completed", "Terminated"]
 # The ledger's red flag codes; bit k of projects.bin's red_flags is RED_FLAGS[k].
 RED_FLAGS = list(CODES)
 # Bands by the number of different kinds of red flag (ADR 0025): 0, 1–2, 3 or more.
@@ -50,6 +52,7 @@ PROJECT_COLUMNS = [
     ("red_flags", "uint32"),
     ("band", "uint8"),
     ("category_group", "uint8"),
+    ("status", "uint8"),
 ]
 SITE_COLUMNS = [
     ("lng", "float32"),
@@ -173,6 +176,7 @@ def write(snapshot: Snapshot, out: Path) -> dict:
             "red_flags": RED_FLAGS,
             "bands": BANDS,
             "water": WATER,
+            "statuses": STATUSES,
         },
         **{
             table: {
