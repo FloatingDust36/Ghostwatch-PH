@@ -55,6 +55,7 @@ CLAUDE.md
 CLAUDE.local.md
 AGENTS.md
 .claude/
+skills-lock.json
 docs/
 
 # ── OS / editor ─────────────────────────────────────────────────────
