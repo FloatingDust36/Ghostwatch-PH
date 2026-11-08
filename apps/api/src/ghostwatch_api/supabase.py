@@ -61,6 +61,55 @@ class Supabase:
         if response.status_code != 200:
             raise SupabaseError(f"remove from {bucket}: {response.status_code}")
 
+    def copy(self, bucket: str, path: str, to_bucket: str, to_path: str) -> None:
+        response = self.client.post(
+            f"{self.url}/storage/v1/object/copy",
+            json={
+                "bucketId": bucket,
+                "sourceKey": path,
+                "destinationBucket": to_bucket,
+                "destinationKey": to_path,
+            },
+        )
+        if response.status_code != 200:
+            raise SupabaseError(f"copy {bucket}/{path}: {response.status_code}")
+
+    def signed_url(self, bucket: str, path: str, seconds: int = 600) -> str:
+        """A link to a private file that stops working after a few minutes."""
+        response = self.client.post(
+            f"{self.url}/storage/v1/object/sign/{bucket}/{path}", json={"expiresIn": seconds}
+        )
+        if response.status_code != 200:
+            raise SupabaseError(f"sign {bucket}/{path}: {response.status_code}")
+        return f"{self.url}/storage/v1{response.json()['signedURL']}"
+
+    def public_url(self, bucket: str, path: str) -> str:
+        return f"{self.url}/storage/v1/object/public/{bucket}/{path}"
+
+    def invite_link(self, email: str, redirect_to: str) -> tuple[str, str]:
+        """Create an invited account and return (user id, the link that lets them set a password).
+        No email is sent: the admin passes the link on (Supabase's built-in mail only reaches the
+        project's own team)."""
+        response = self.client.post(
+            f"{self.url}/auth/v1/admin/generate_link",
+            json={"type": "invite", "email": email, "redirect_to": redirect_to},
+        )
+        if response.status_code == 422:
+            raise ValueError("This email already has an account.")
+        if response.status_code != 200:
+            raise SupabaseError(f"invite: {response.status_code} {response.text[:200]}")
+        data = response.json()
+        user_id = data.get("id") or data.get("user", {}).get("id")
+        link = data.get("action_link") or data.get("properties", {}).get("action_link")
+        if not user_id or not link:
+            raise SupabaseError("invite: unexpected answer")
+        return user_id, link
+
+    def delete_user(self, user_id: str) -> None:
+        response = self.client.delete(f"{self.url}/auth/v1/admin/users/{user_id}")
+        if response.status_code not in (200, 404):
+            raise SupabaseError(f"delete user: {response.status_code}")
+
     def files(self, bucket: str, folder: str) -> list[str]:
         """Every file under a folder (one level of subfolders, as the API stores photos)."""
         found: list[str] = []

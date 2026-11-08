@@ -4,7 +4,9 @@ an empty test schema and removes the photos it stored.
 """
 
 import itertools
+import secrets
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from ghostwatch_api.app import ORIGINALS, create_app
@@ -49,3 +51,44 @@ def rows(db):
         return response.json()
 
     return read
+
+
+@pytest.fixture(scope="session")
+def accounts(db):
+    """Throwaway accounts, signed in for real: an investigator, an administrator, and someone who
+    isn't staff. Deleted (with anything invited during the run) at the end."""
+    s = settings()
+    created: list[str] = []
+    tokens: dict[str, str] = {}
+    ids: dict[str, str] = {}
+    for name in ("investigator", "administrator", "outsider"):
+        email = f"gw-test-{name}-{secrets.token_hex(4)}@example.com"
+        password = secrets.token_urlsafe(18)
+        user = db.client.post(
+            f"{s.supabase_url}/auth/v1/admin/users",
+            json={"email": email, "password": password, "email_confirm": True},
+        )
+        user.raise_for_status()
+        ids[name] = user.json()["id"]
+        created.append(ids[name])
+        session = httpx.post(
+            f"{s.supabase_url}/auth/v1/token?grant_type=password",
+            headers={"apikey": s.supabase_publishable_key},
+            json={"email": email, "password": password},
+        )
+        session.raise_for_status()
+        tokens[name] = session.json()["access_token"]
+        if name != "outsider":
+            db.rpc(
+                "set_staff",
+                {
+                    "p_actor": ids[name],
+                    "p_user_id": ids[name],
+                    "p_email": email,
+                    "p_role": name,
+                    "p_active": True,
+                },
+            )
+    yield {"tokens": tokens, "ids": ids, "created": created}
+    for user_id in created:
+        db.delete_user(user_id)

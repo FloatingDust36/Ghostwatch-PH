@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from ghostwatch_api import codes, photos
 from ghostwatch_api.settings import settings
+from ghostwatch_api.staff import add_staff_routes
 from ghostwatch_api.supabase import Supabase, SupabaseError
 
 ORIGINALS = "report-originals"
@@ -39,6 +40,8 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
     @app.exception_handler(SupabaseError)
     def supabase_failed(request: Request, error: SupabaseError) -> JSONResponse:
         return JSONResponse({"detail": "The service is having trouble. Please try again."}, 502)
+
+    add_staff_routes(app, db)
 
     @app.get("/health")
     def health() -> dict:

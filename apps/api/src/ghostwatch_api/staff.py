@@ -1,0 +1,173 @@
+"""Staff endpoints: the moderation queue, a report as sent, publish or not, staff management, and
+the audit log. Spec: docs/specs/A12-B8-reports.md (4, 5, 7, 9). Every action is audited by the
+database function that performs it.
+"""
+
+import os
+from typing import Annotated, Literal
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+
+from ghostwatch_api.auth import Role, staff_member
+from ghostwatch_api.supabase import Supabase
+
+ORIGINALS = "report-originals"
+PUBLISHED = "report-photos"
+# Where an invited staff member lands to set their password (the web app's staff page).
+STAFF_PAGE = os.environ.get("GHOSTWATCH_STAFF_URL", "http://127.0.0.1:5173/staff")
+
+# What the reporter is told when a report isn't published (spec 5).
+REASONS = {
+    "names_person": "It names or shows a private person.",
+    "not_public_works": "It isn’t about a public works project.",
+    "duplicate": "It repeats a report that was already sent.",
+    "not_enough_detail": "It doesn’t have enough detail to check.",
+}
+
+
+class Publish(BaseModel):
+    body: str = Field(min_length=20, max_length=4000)
+    place_name: str | None = Field(default=None, max_length=200)
+    # Positions (1–3) of the photos to publish: only ones with no faces, house or plate numbers.
+    photos: list[int] = Field(default_factory=list, max_length=3)
+
+
+class Reject(BaseModel):
+    reason: Literal["names_person", "not_public_works", "duplicate", "not_enough_detail"]
+
+
+class Invite(BaseModel):
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
+    role: Role
+
+
+class Change(BaseModel):
+    role: Role
+    active: bool
+
+
+def add_staff_routes(app: FastAPI, db: Supabase) -> None:
+    @app.post("/staff/session")
+    def signed_in(request: Request) -> dict:
+        """Called once after signing in: who this is, and their role. Audited."""
+        me = staff_member(db, request)
+        db.rpc("record_action", {"p_actor": me.user_id, "p_action": "sign_in"})
+        return {"email": me.email, "role": me.role}
+
+    @app.get("/staff/queue")
+    def queue(request: Request) -> list:
+        staff_member(db, request)
+        return db.rpc("moderation_queue", {})
+
+    @app.get("/staff/reports/{report_id}")
+    def open_report(report_id: int, request: Request) -> dict:
+        """The report as sent, with links to its photos that work for ten minutes."""
+        me = staff_member(db, request)
+        report = db.rpc("open_report", {"p_actor": me.user_id, "p_report_id": report_id})
+        if not report:
+            raise HTTPException(404, "No report with this number.")
+        for photo in report["photos"]:
+            photo["url"] = db.signed_url(ORIGINALS, photo.pop("storage_path"))
+        return report
+
+    @app.post("/staff/reports/{report_id}/publish")
+    def publish(report_id: int, decision: Publish, request: Request) -> dict:
+        me = staff_member(db, request)
+        report = db.rpc("open_report", {"p_actor": me.user_id, "p_report_id": report_id})
+        if not report:
+            raise HTTPException(404, "No report with this number.")
+        if report["status"] not in ("received", "under_review"):
+            raise HTTPException(409, "This report already has a decision.")
+        originals = {p["position"]: p for p in report["photos"]}
+        chosen = sorted(set(decision.photos))
+        if any(n not in originals for n in chosen):
+            raise HTTPException(422, "Choose photos this report has.")
+        copied: list[str] = []
+        try:
+            for n in chosen:
+                source = originals[n]["storage_path"]
+                target = f"{db.schema}/{report_id}/{n}.{source.rsplit('.', 1)[-1]}"
+                db.copy(ORIGINALS, source, PUBLISHED, target)
+                copied.append(target)
+            done = db.rpc(
+                "publish_report",
+                {
+                    "p_actor": me.user_id,
+                    "p_report_id": report_id,
+                    "p_body": decision.body.strip(),
+                    "p_place_name": (decision.place_name or "").strip() or None,
+                    "p_photo_paths": copied,
+                },
+            )
+        except Exception:
+            db.remove(PUBLISHED, copied)
+            raise
+        if not done:
+            db.remove(PUBLISHED, copied)
+            raise HTTPException(409, "This report already has a decision.")
+        return {"status": "published"}
+
+    @app.post("/staff/reports/{report_id}/reject")
+    def reject(report_id: int, decision: Reject, request: Request) -> dict:
+        me = staff_member(db, request)
+        done = db.rpc(
+            "reject_report",
+            {"p_actor": me.user_id, "p_report_id": report_id, "p_reason": REASONS[decision.reason]},
+        )
+        if not done:
+            raise HTTPException(409, "This report already has a decision, or doesn’t exist.")
+        return {"status": "not_published"}
+
+    @app.get("/staff/members")
+    def members(request: Request) -> list:
+        staff_member(db, request, need="administrator")
+        return db.rpc("list_staff", {})
+
+    @app.post("/staff/members", status_code=201)
+    def invite(invite: Invite, request: Request) -> dict:
+        """Create an invited account and give the admin the link to pass on."""
+        me = staff_member(db, request, need="administrator")
+        email = invite.email.strip().lower()
+        if any(m["email"] == email for m in db.rpc("list_staff", {})):
+            raise HTTPException(409, "This email is already on the staff.")
+        try:
+            user_id, link = db.invite_link(email, STAFF_PAGE)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+        db.rpc(
+            "set_staff",
+            {
+                "p_actor": me.user_id,
+                "p_user_id": user_id,
+                "p_email": email,
+                "p_role": invite.role,
+                "p_active": True,
+            },
+        )
+        return {"user_id": user_id, "invite_link": link}
+
+    @app.post("/staff/members/{user_id}")
+    def change(user_id: str, change: Change, request: Request) -> dict:
+        me = staff_member(db, request, need="administrator")
+        if user_id == me.user_id:
+            raise HTTPException(409, "You can’t change your own role or access.")
+        current = next((m for m in db.rpc("list_staff", {}) if m["user_id"] == user_id), None)
+        if not current:
+            raise HTTPException(404, "No staff member with this id.")
+        db.rpc(
+            "set_staff",
+            {
+                "p_actor": me.user_id,
+                "p_user_id": user_id,
+                "p_email": current["email"],
+                "p_role": change.role,
+                "p_active": change.active,
+            },
+        )
+        return {"role": change.role, "active": change.active}
+
+    @app.get("/staff/audit")
+    def audit(request: Request, before: Annotated[int | None, Query(ge=1)] = None) -> list:
+        staff_member(db, request, need="administrator")
+        return db.rpc("audit_page", {"p_before": before, "p_limit": 50})

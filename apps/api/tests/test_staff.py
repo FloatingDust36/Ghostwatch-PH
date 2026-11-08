@@ -1,0 +1,131 @@
+"""Staff: sign-in checks, the queue, moderation, staff management, and the audit trail
+(spec: docs/specs/A12-B8-reports.md, criteria 4–7). Real accounts, signed in through Supabase Auth.
+"""
+
+import io
+
+import httpx
+from ghostwatch_api.settings import settings
+from PIL import Image
+
+REPORT = {
+    "body": "The rainwater collector listed here is not at the barangay hall; nothing was built.",
+    "latitude": "7.2546",
+    "longitude": "124.99802",
+    "place_name": "Brgy. New Alimodian, Matalam, Cotabato",
+    "contract_id": "24MC0100",
+    "kind": "not_built",
+}
+
+
+def photo(color) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (16, 16), color).save(out, "JPEG")
+    return out.getvalue()
+
+
+def as_(accounts, name: str) -> dict:
+    return {"Authorization": f"Bearer {accounts['tokens'][name]}"}
+
+
+def send(client, photos=0) -> str:
+    files = [("photo", (f"p{n}.jpg", photo((n * 80, 90, 40)), "image/jpeg")) for n in range(photos)]
+    response = client.post("/reports", data=REPORT, files=files or None)
+    assert response.status_code == 201
+    return response.json()["code"]
+
+
+def report_id(client, accounts, code) -> int:
+    """The newest queued report (the one just sent: sent from its own address, in order)."""
+    queue = client.get("/staff/queue", headers=as_(accounts, "investigator")).json()
+    return queue[-1]["id"]
+
+
+def test_staff_pages_need_a_staff_account(client, accounts):
+    assert client.get("/staff/queue").status_code == 401
+    bad = {"Authorization": "Bearer not.a.token"}
+    assert client.get("/staff/queue", headers=bad).status_code == 401
+    assert client.get("/staff/queue", headers=as_(accounts, "outsider")).status_code == 403
+    me = client.post("/staff/session", headers=as_(accounts, "investigator")).json()
+    assert me["role"] == "investigator"
+
+
+def test_publishing_shows_only_the_moderated_text_and_chosen_photo(client, accounts, db):
+    code = send(client, photos=2)
+    rid = report_id(client, accounts, code)
+    staff = as_(accounts, "investigator")
+
+    opened = client.get(f"/staff/reports/{rid}", headers=staff).json()
+    assert opened["body"] == REPORT["body"]
+    assert [p["position"] for p in opened["photos"]] == [1, 2]
+    assert httpx.get(opened["photos"][0]["url"]).status_code == 200  # a short-lived link works
+    assert client.get(f"/track/{code}").json()["status"] == "under_review"
+
+    edited = "The rainwater collector listed for this project is not at the barangay hall."
+    decision = {"body": edited, "place_name": "Matalam, Cotabato", "photos": [2]}
+    assert (
+        client.post(f"/staff/reports/{rid}/publish", json=decision, headers=staff).status_code
+        == 200
+    )
+
+    tracked = client.get(f"/track/{code}").json()
+    assert tracked["status"] == "published"
+    assert tracked["published"]["body"] == edited
+    [path] = tracked["published"]["photo_paths"]
+    public = {"apikey": settings().supabase_publishable_key, "Accept-Profile": "test"}
+    feed = httpx.get(f"{db.url}/rest/v1/published_reports?report_id=eq.{rid}", headers=public)
+    assert feed.json()[0]["body"] == edited  # the public sees the edit, never the original
+    assert httpx.get(db.public_url("report-photos", path)).status_code == 200
+    again = client.post(f"/staff/reports/{rid}/publish", json=decision, headers=staff)
+    assert again.status_code == 409
+
+
+def test_not_publishing_tells_the_reporter_why(client, accounts):
+    code = send(client)
+    rid = report_id(client, accounts, code)
+    staff = as_(accounts, "investigator")
+    answer = client.post(
+        f"/staff/reports/{rid}/reject", json={"reason": "names_person"}, headers=staff
+    )
+    assert answer.status_code == 200
+    tracked = client.get(f"/track/{code}").json()
+    assert tracked["status"] == "not_published"
+    assert tracked["history"][-1]["reason"] == "It names or shows a private person."
+    assert tracked["published"] is None
+
+
+def test_only_administrators_manage_staff_and_read_the_audit_log(client, accounts):
+    investigator, admin = as_(accounts, "investigator"), as_(accounts, "administrator")
+    assert client.get("/staff/members", headers=investigator).status_code == 403
+    assert client.get("/staff/audit", headers=investigator).status_code == 403
+
+    invited = client.post(
+        "/staff/members",
+        json={"email": "gw-test-invited@example.com", "role": "investigator"},
+        headers=admin,
+    )
+    assert invited.status_code == 201
+    accounts["created"].append(invited.json()["user_id"])
+    assert "/auth/v1/verify" in invited.json()["invite_link"]
+    again = client.post(
+        "/staff/members",
+        json={"email": "gw-test-invited@example.com", "role": "investigator"},
+        headers=admin,
+    )
+    assert again.status_code == 409
+
+    user_id = invited.json()["user_id"]
+    changed = client.post(
+        f"/staff/members/{user_id}", json={"role": "investigator", "active": False}, headers=admin
+    )
+    assert changed.status_code == 200
+    me = accounts["ids"]["administrator"]
+    own = client.post(
+        f"/staff/members/{me}", json={"role": "investigator", "active": True}, headers=admin
+    )
+    assert own.status_code == 409
+
+    log = client.get("/staff/audit", headers=admin).json()
+    actions = {(entry["action"], entry["actor"]) for entry in log}
+    assert ("set_staff", me) in actions
+    assert ("publish_report", accounts["ids"]["investigator"]) in actions
