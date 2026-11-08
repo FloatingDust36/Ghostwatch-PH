@@ -4,8 +4,9 @@ import { LEVEL_FROM_ZOOM, type Level } from './levels'
 import { insideOutline, municipalityName, provinceName, regionName, type PlaceName } from './places'
 
 /**
- * The place in focus: picked in search, the welcome, or as where a project with no map point is.
- * `index` is into places.regions, places.provinces, places.municipalities, or barangays.json.
+ * The place in focus: picked in search, the welcome, or as where a project with no map point is;
+ * or, when none is picked, the place the center pin lands on. `index` is into places.regions,
+ * places.provinces, places.municipalities, or barangays.json.
  */
 export interface Focus {
   kind: AreaKind
@@ -42,6 +43,21 @@ export interface PlaceFocus extends Focus {
   bbox: [number, number, number, number]
   /** Where the map's center was when the focus started (the fit may not center on the place). */
   home: [number, number]
+  /** Set by the center pin landing, not picked: it follows the pin to the next place. */
+  auto?: boolean
+}
+
+/**
+ * Whether a site keeps its full color: inside the place in focus, or one of the open project's
+ * sites (while its card is open, the project is what is in focus).
+ */
+export function keepsColor(
+  sites: Sites,
+  row: number,
+  focus: Focus | null,
+  openProject: number | null = null,
+): boolean {
+  return inFocus(sites, row, focus) || sites.project[row] === openProject
 }
 
 /**

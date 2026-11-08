@@ -2,7 +2,7 @@ import { HexagonLayer } from '@deck.gl/aggregation-layers'
 import { ColumnLayer, PathLayer } from '@deck.gl/layers'
 import { type Lines, type Outline, type Projects, type Sites } from '../data'
 import type { MapColors } from './colors'
-import { inFocus, type Focus } from './focus'
+import { inFocus, keepsColor, type Focus } from './focus'
 import type { BorderChunk } from './levelBorders'
 import { COLUMNS_FROM_ZOOM, hexRadiusMeters, PHILIPPINES } from './view'
 
@@ -158,6 +158,12 @@ export const HEX_NEAR_FROM_ZOOM = 3
  */
 export const hexReach = (zoom: number) => 30 / 2 ** zoom
 
+/** sitesNear, the same array while the center and reach are the same. */
+const nearCenter = lastResult(
+  (index: Uint32Array, sites: Sites, lng: number, lat: number, reach: number) =>
+    sitesNear(index, sites, [lng, lat], reach),
+)
+
 /** The sites (rows of `index`) within `reach` degrees of a center. */
 export function sitesNear(
   index: Uint32Array,
@@ -172,6 +178,40 @@ export function sitesNear(
   }
   return Uint32Array.from(near)
 }
+
+/**
+ * Remembers its last result, and gives it again while called with the same arguments. deck.gl
+ * groups every site into hex-bins again whenever their data or value functions are new, which
+ * takes about a second for the whole country; the layers are rebuilt on every move.
+ */
+function lastResult<A extends unknown[], R>(compute: (...args: A) => R): (...args: A) => R {
+  let last: { args: A; result: R } | null = null
+  return (...args) => {
+    if (last && args.every((arg, i) => arg === last!.args[i])) return last.result
+    last = { args, result: compute(...args) }
+    return last.result
+  }
+}
+
+/** A hex-bin's color and height values, the same functions while the data is the same. */
+const hexValues = lastResult((sites: Sites, projects: Projects, average: number) => {
+  const projectsIn = (rows: number[]) => distinctProjects(rows, sites.project)
+  return {
+    getColorValue: (rows: number[]) => hexPerProject(projectsIn(rows), projects.redFlags, average),
+    getElevationValue: (rows: number[]) => hexHeight(projectsIn(rows), projects.redFlags),
+  }
+})
+
+/** The sites inside the place in focus and the rest, the same arrays while nothing changes. */
+const splitByFocus = lastResult((index: Uint32Array, sites: Sites, focus: Focus) => {
+  const inside: number[] = []
+  const outside: number[] = []
+  for (const row of index) (inFocus(sites, row, focus) ? inside : outside).push(row)
+  return [
+    { id: 'project-hexes', rows: Uint32Array.from(inside), opacity: 1 },
+    { id: 'project-hexes-outside', rows: Uint32Array.from(outside), opacity: FADED_OUTSIDE_FOCUS },
+  ]
+})
 
 /** Everything deck.gl draws: the projects, then the borders over them. */
 export function projectLayers(options: LayerOptions) {
@@ -260,37 +300,26 @@ function siteLayers({
   center,
 }: LayerOptions) {
   const { sites, projects, average } = mapped
+  const openProject = selected !== null ? sites.project[selected] : null
   // Hex-bins zoomed in group only the sites around the center; columns always draw them all.
   const index =
     zoom < COLUMNS_FROM_ZOOM && zoom >= HEX_NEAR_FROM_ZOOM && center
-      ? sitesNear(mapped.index, sites, center, hexReach(zoom))
+      ? nearCenter(mapped.index, sites, center[0], center[1], hexReach(zoom))
       : mapped.index
   const position = (row: number, { target }: { target: number[] }) => {
     target[0] = sites.lng[row]
     target[1] = sites.lat[row]
     return target as [number, number]
   }
-  const projectsIn = (rows: number[]) => distinctProjects(rows, sites.project)
-  const splitByFocus = () => {
-    const inside: number[] = []
-    const outside: number[] = []
-    for (const row of index) (inFocus(sites, row, focus) ? inside : outside).push(row)
-    return [
-      { id: 'project-hexes', rows: Uint32Array.from(inside), opacity: 1 },
-      {
-        id: 'project-hexes-outside',
-        rows: Uint32Array.from(outside),
-        opacity: FADED_OUTSIDE_FOCUS,
-      },
-    ]
-  }
-
   if (zoom < COLUMNS_FROM_ZOOM) {
     const radius = hexRadiusMeters(zoom)
     // With a place in focus, its sites and the rest are binned apart, the rest faded back. Both
     // stay compared with the whole country.
     const groups =
-      focus === null ? [{ id: 'project-hexes', rows: index, opacity: 1 }] : splitByFocus()
+      focus === null
+        ? [{ id: 'project-hexes', rows: index, opacity: 1 }]
+        : splitByFocus(index, sites, focus)
+    const { getColorValue, getElevationValue } = hexValues(sites, projects, average)
     return groups.map(
       ({ id, rows, opacity }) =>
         new CountryHexagonLayer<number>({
@@ -303,12 +332,11 @@ function siteLayers({
           extruded: true,
           pickable: true, // clicking a hex zooms into it
           gpuAggregation: false, // custom per-hex values below need CPU aggregation
-          getElevationValue: (rows: number[]) => hexHeight(projectsIn(rows), projects.redFlags),
+          getElevationValue,
           // A fixed scale, not the tallest hex-bin in view: the same value is the same height.
           elevationDomain: [0, HEX_HEIGHT_VALUES],
           elevationRange: [0, HEX_HEIGHT_VALUES * HEX_RISE_PER_RADIUS * radius],
-          getColorValue: (rows: number[]) =>
-            hexPerProject(projectsIn(rows), projects.redFlags, average),
+          getColorValue,
           // Average or below: calm. 1.5× the national rate: amber. 2× or more: red.
           colorScaleType: 'quantize',
           colorDomain: [average, average * 2.5],
@@ -327,7 +355,7 @@ function siteLayers({
       getElevation: (row) => columnHeight(redFlagKinds(projects.redFlags[sites.project[row]])),
       getFillColor: (row) => {
         const color = colors.bands[projects.band[sites.project[row]]]
-        if (inFocus(sites, row, focus)) return color
+        if (keepsColor(sites, row, focus, openProject)) return color
         return [color[0], color[1], color[2], Math.round(color[3] * FADED_OUTSIDE_FOCUS)]
       },
       diskResolution: 4,
@@ -341,7 +369,7 @@ function siteLayers({
       highlightedObjectIndex:
         selected !== null && mapped.column[selected] >= 0 ? mapped.column[selected] : undefined,
       material: { ambient: 0.55, diffuse: 0.6, shininess: 24 },
-      updateTriggers: { getFillColor: [theme, focus] },
+      updateTriggers: { getFillColor: [theme, focus, openProject] },
     }),
   ]
 }

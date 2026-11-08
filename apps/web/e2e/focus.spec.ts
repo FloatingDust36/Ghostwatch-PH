@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // Picking a place (any level) fits it to the screen, draws its border, and fades the rest, until
-// the map leaves it. The map draws the borders of the level it is on.
+// the map leaves it. With none picked, the place the pin lands on is focused the same way, on land
+// and while no card is open. The map draws the borders of the level it is on.
 const CEBU = '/?lat=10.3&lng=123.9&zoom=4&pitch=55&bearing=-18'
 
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
@@ -49,13 +50,12 @@ function borderLayers(page: Page) {
   })
 }
 
-test('picking a city or municipality draws its border, and moving away clears it', async ({
+test('picking a city or municipality draws its border, and picking another moves it', async ({
   page,
 }) => {
   test.slow() // two flights and a fresh page
   await page.goto(CEBU)
   await waitForMap(page)
-  expect(await focused(page)).toBeNull()
 
   await pick(page, 'indang', 'Cities and municipalities', /Indang/)
   const indang = await placeIndex(page, 'municipalities', 'Indang')
@@ -69,10 +69,47 @@ test('picking a city or municipality draws its border, and moving away clears it
   await expect
     .poll(() => focused(page), { timeout: 20_000 })
     .toEqual({ kind: 'municipality', index: malolos })
+})
 
-  await page.goto('/?lat=7.1&lng=125.6&zoom=6&pitch=55&bearing=-18') // a fresh view, no focus
+test('with no place picked, the place the pin lands on is focused, on land only', async ({
+  page,
+}) => {
+  await page.goto('/?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18') // Malolos City
   await waitForMap(page)
+  const malolos = await placeIndex(page, 'municipalities', 'City of Malolos')
+  await expect
+    .poll(() => focused(page), { timeout: 20_000 })
+    .toEqual({ kind: 'municipality', index: malolos })
+
+  // The zoom bar's level changes the place: the province, Bulacan.
+  await page.getByRole('slider', { name: 'Zoom' }).fill('4')
+  const bulacan = await placeIndex(page, 'provinces', 'Bulacan')
+  await expect
+    .poll(() => focused(page), { timeout: 20_000 })
+    .toEqual({ kind: 'province', index: bulacan })
+
+  // Over the sea, off Mogpog, Marinduque: nothing is focused, though the pin names the coast.
+  await page.goto('/?lat=13.66147&lng=121.67628&zoom=5&pitch=0&bearing=0')
+  await waitForMap(page)
+  await expect(pinLabel(page)).toContainText('Off the coast')
+  await page.waitForTimeout(1000)
   expect(await focused(page)).toBeNull()
+
+  // The whole country: nothing is focused.
+  await page.goto('/')
+  await waitForMap(page)
+  await page.waitForTimeout(1000)
+  expect(await focused(page)).toBeNull()
+})
+
+test('while a card is open, the project is what is in focus, not the place', async ({ page }) => {
+  await page.goto('/?lat=14.8433&lng=120.8114&zoom=9&pitch=55&bearing=-18&project=24MC0100')
+  await waitForMap(page)
+  await expect(page.getByRole('dialog').filter({ hasText: '24MC0100' })).toBeVisible()
+  await page.waitForTimeout(1500)
+  expect(await focused(page)).toBeNull()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect.poll(async () => (await focused(page))?.kind, { timeout: 20_000 }).toBe('barangay')
 })
 
 test('a province and a region can be picked and focused too', async ({ page }) => {
@@ -105,10 +142,11 @@ test('while a barangay is in focus, the pin and summary name it, whatever the zo
   await expect(pinLabel(page)).toContainText(name)
   await expect(summary(page)).toContainText(name)
 
-  // Zooming out past the city level lets it go: the pin follows the zoom again.
+  // Zooming out past the city level lets it go: the pin follows the zoom again, and the
+  // province it lands on is focused instead.
   const zoomOut = page.getByRole('slider', { name: 'Zoom' })
   await zoomOut.fill('4')
-  await expect.poll(() => focused(page)).toBeNull()
+  await expect.poll(async () => (await focused(page))?.kind).toBe('province')
   await expect(pinLabel(page)).not.toContainText('Brgy.')
 })
 
@@ -153,17 +191,17 @@ test('moving the center off the barangay’s border lets go, even within its box
     type Map = { jumpTo(options: { center: number[] }): void }
     ;(window.__ghostwatch!.overlay as unknown as { _map: Map })._map.jumpTo({ center: center! })
   }, spot)
-  await expect.poll(() => focused(page)).toBeNull()
-  // Everything goes back to normal: the columns no longer fade around the old place.
+  await expect.poll(async () => (await focused(page))?.index).not.toBe(index)
+  // The columns no longer fade around the old place.
   const columnsFocus = await page.evaluate(() => {
     type Layer = { id: string; props: { updateTriggers: { getFillColor?: unknown[] } } }
     const deck = (
       window.__ghostwatch!.overlay as unknown as { _deck: { props: { layers: Layer[] } } }
     )._deck
     const columns = deck.props.layers.find((layer) => layer.id === 'project-columns')
-    return columns?.props.updateTriggers.getFillColor?.[1]
+    return columns?.props.updateTriggers.getFillColor?.[1] as { index: number } | null
   })
-  expect(columnsFocus).toBeNull()
+  expect(columnsFocus?.index).not.toBe(index)
 })
 
 for (const [zoom, level] of [

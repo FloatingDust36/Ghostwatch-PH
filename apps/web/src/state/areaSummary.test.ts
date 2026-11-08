@@ -3,7 +3,7 @@ import type { PublicData } from '../data'
 import { describePlace } from '../map/places'
 import { hasRealData, realData, realLookup } from '../test/realData'
 import { matches, NO_FILTERS } from './filters'
-import { areaInView, summarize, summaryText, type Area } from './areaSummary'
+import { areaInView, areaToFocus, summarize, summaryText, type Area } from './areaSummary'
 
 // Counts computed separately, in Python, from the same published files (data/public/v2).
 let data: PublicData
@@ -38,6 +38,20 @@ describe.skipIf(!hasRealData)('areaInView, on the real places', () => {
       kind: 'country',
       name: 'Philippines',
     })
+  })
+})
+
+describe.skipIf(!hasRealData)('areaToFocus, on the real places', () => {
+  it('puts the place under the pin in focus, on land only', async () => {
+    const lookup = await realLookup()
+    const malolos = [120.8114, 14.8433] as const // Malolos City
+    expect(areaToFocus(data.places, lookup, ...malolos, 6)).toMatchObject({
+      kind: 'municipality',
+      name: 'Malolos City',
+    })
+    expect(areaToFocus(data.places, lookup, ...malolos, 4)).toMatchObject({ name: 'Bulacan' })
+    expect(areaToFocus(data.places, lookup, ...malolos, 0)).toBeNull() // the whole country
+    expect(areaToFocus(data.places, lookup, 121.67628, 13.66147, 5)).toBeNull() // off Mogpog
   })
 })
 

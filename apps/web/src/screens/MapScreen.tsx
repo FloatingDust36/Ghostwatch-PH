@@ -40,7 +40,7 @@ import type { Theme } from '../theme/theme'
 import { useTheme } from '../theme/useTheme'
 import styles from './MapScreen.module.css'
 import { SearchBox } from '../search/SearchBox'
-import { areaInView, summarize, summaryText } from '../state/areaSummary'
+import { areaInView, areaToFocus, summarize, summaryText } from '../state/areaSummary'
 import {
   filtersFromSearch,
   isFiltering,
@@ -197,11 +197,13 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const onMoveStart = useCallback(() => setMoving(true), [])
   const clearNotice = useCallback(() => setNotice(null), [])
 
-  // While a place is in focus, the pin and the summary describe it, whatever the zoom.
+  // While a picked place is in focus, the pin and the summary describe it, whatever the zoom. (A
+  // focus set by the pin is the place they describe anyway.)
+  const picked = focus && !focus.auto ? focus : null
   const place = useMemo(() => {
-    if (focus && lookup) return focusPlaceName(data.places, lookup.barangays, focus)
+    if (picked && lookup) return focusPlaceName(data.places, lookup.barangays, picked)
     return view && lookup ? describePlace(lookup, view.longitude, view.latitude, view.zoom) : null
-  }, [view, lookup, focus, data])
+  }, [view, lookup, picked, data])
   const zoom = view?.zoom ?? initialView?.zoom ?? 0
   const loadedBorders = useLevelBorders(data, view ? levelAt(view.zoom) : null)
   const borders = useMemo(
@@ -213,12 +215,12 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const summary = useMemo(() => {
     if (!view) return null
     const area =
-      focus && lookup
-        ? focusArea(data.places, lookup.barangays, focus)
+      picked && lookup
+        ? focusArea(data.places, lookup.barangays, picked)
         : areaInView(data.places, lookup, view.longitude, view.latitude, view.zoom)
     const counts = summarize(data.projects, data.sites, area, matched)
     return { area, text: summaryText(area, counts, active), unpinned: counts.unpinned }
-  }, [view, lookup, focus, data, matched, active])
+  }, [view, lookup, picked, data, matched, active])
   // Where the "not pinned" badge stands: the center of the place the summary is about (none for
   // the whole country).
   const badgeCenter = ((): [number, number] | null => {
@@ -240,6 +242,36 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     onNotice: setNotice,
     onFocus: setFocus,
   })
+  // With no place picked, the place the pin lands on is put in focus, and the focus follows the
+  // pin. Not over the sea, nor while a card is open: then the open project is what is in focus.
+  useEffect(() => {
+    if (!view || moving || (focus && !focus.auto)) return
+    const target = open
+      ? null
+      : areaToFocus(data.places, lookup, view.longitude, view.latitude, view.zoom)
+    if (!target) {
+      if (focus) setFocus(null)
+      return
+    }
+    if (focus && focus.kind === target.kind && focus.index === target.index) return
+    let stale = false
+    void placeShape(data, target.kind, target.index).then((shape) => {
+      if (stale || !shape) return
+      const next: PlaceFocus = {
+        kind: target.kind,
+        index: target.index,
+        ...shape,
+        home: [view.longitude, view.latitude],
+        auto: true,
+      }
+      // A place picked meanwhile keeps its focus.
+      setFocus((current) => (current && !current.auto ? current : next))
+    })
+    return () => {
+      stale = true
+    }
+  }, [view, moving, focus, open, data, lookup])
+
   const openBand = open ? data.projects.band[open.index] : null
   const openSites = useMemo((): SiteItem[] => {
     if (!open?.project) return []

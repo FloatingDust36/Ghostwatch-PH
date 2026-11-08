@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Barangay, Outline, PublicData } from '../data'
 import { hasRealData, realData, realProject } from '../test/realData'
-import { focusArea, focusPlaceName, inFocus, leftFocus, type PlaceFocus } from './focus'
+import { focusArea, focusPlaceName, inFocus, keepsColor, leftFocus, type PlaceFocus } from './focus'
 
 let data: PublicData
 let barangays: readonly Barangay[]
@@ -91,6 +91,21 @@ describe.skipIf(!hasRealData)('inFocus, on 24MC0100’s sites', () => {
       expect(inFocus(data.sites, row, { kind, index: data.sites[kind][row] })).toBe(true)
     }
     expect(inFocus(data.sites, row, null)).toBe(true)
+  })
+})
+
+describe.skipIf(!hasRealData)('keepsColor, on 24MC0100’s 12 sites', () => {
+  it('keeps the open project at full color outside the place in focus', async () => {
+    const { index } = await realProject('24MC0100')
+    const first = data.sites.start[index]
+    const rows = Array.from({ length: 12 }, (_, k) => first + k)
+    const focus = { kind: 'barangay' as const, index: data.sites.barangay[first] }
+    const outside = rows.filter((row) => !inFocus(data.sites, row, focus))
+    expect(outside.length).toBeGreaterThan(0) // its sites span several barangays
+    for (const row of outside) {
+      expect(keepsColor(data.sites, row, focus)).toBe(false)
+      expect(keepsColor(data.sites, row, focus, index)).toBe(true)
+    }
   })
 })
 

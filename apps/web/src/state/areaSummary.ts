@@ -3,6 +3,7 @@ import { pesoShort } from '../format/record'
 import { levelAt } from '../map/levels'
 import {
   barangayAt,
+  describePlace,
   isIndependentCity,
   municipalityName,
   provinceName,
@@ -66,6 +67,23 @@ export function areaInView(
     case 'region':
       return { kind: 'region', index: province.region, name: regionName(places, province.region) }
   }
+}
+
+/**
+ * The place the center pin puts in focus by landing on it: the area in view, on land only. None
+ * for the whole country, and none over the sea, where the nearest coast can be far off screen.
+ */
+export function areaToFocus(
+  places: Places,
+  lookup: PlaceLookup | null,
+  lng: number,
+  lat: number,
+  zoom: number,
+): Exclude<Area, { kind: 'country' }> | null {
+  if (!lookup) return null
+  const area = areaInView(places, lookup, lng, lat, zoom)
+  if (area.kind === 'country') return null
+  return describePlace(lookup, lng, lat, zoom).onLand ? area : null
 }
 
 /** Whether a site row is in the area. */
