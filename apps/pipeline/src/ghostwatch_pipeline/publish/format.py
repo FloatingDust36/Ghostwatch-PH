@@ -11,7 +11,9 @@ from pathlib import Path
 
 import numpy as np
 
-FORMAT_VERSION = 2
+from ghostwatch_pipeline.ledger.redflags import CODES
+
+FORMAT_VERSION = 3
 # The levels whose borders are published, and the file each goes in (borders/).
 BORDER_FILES = {
     "region": "regions.json",
@@ -29,29 +31,23 @@ CATEGORY_GROUPS = [
     "Water Provision and Storage",
     "Other",
 ]
-SIGNALS = [
-    "few_bidders",
-    "near_ceiling",
-    "fast_finish",
-    "near_duplicate",
-    "concentration",
-    "doc_mismatch",
-    "location_mismatch",
-]
+# The ledger's red flag codes; bit k of projects.bin's red_flags is RED_FLAGS[k].
+RED_FLAGS = list(CODES)
+# Bands by the number of different kinds of red flag (ADR 0025): 0, 1–2, 3 or more.
 BANDS = ["Nothing unusual", "A few red flags", "Worth a closer look"]
+# Where a site's pin is (sites.bin water), from the ledger's components[].placed_by (ADR 0021, 0024).
+WATER = ["land", "municipal_waters", "far_offshore"]
+NO_PIN = 255
 
-NOT_SCORED = 255  # score and band sentinel
 NO_REGION = 255
 NO_PROVINCE = 255
 NO_MUNICIPALITY = 65535
 NO_BARANGAY = 65535
-SCORE_SCALE = 250  # score byte 0–250 maps to 0.0–1.0
 
 # Column order is the byte order in each file: 4-byte columns first keeps every offset aligned.
 PROJECT_COLUMNS = [
     ("award", "float32"),
-    ("signals", "uint16"),
-    ("score", "uint8"),
+    ("red_flags", "uint32"),
     ("band", "uint8"),
     ("category_group", "uint8"),
 ]
@@ -63,6 +59,7 @@ SITE_COLUMNS = [
     ("municipality", "uint16"),
     ("province", "uint8"),
     ("region", "uint8"),
+    ("water", "uint8"),
 ]
 TABLES = {"projects": PROJECT_COLUMNS, "sites": SITE_COLUMNS}
 
@@ -76,13 +73,18 @@ def category_group(category: str | None) -> str:
     return "Other"
 
 
-def encode_score(score: float | None) -> int:
-    return NOT_SCORED if score is None else round(min(max(score, 0.0), 1.0) * SCORE_SCALE)
+def red_flag_bits(codes) -> int:
+    """The red_flags bitmask: one bit per kind of red flag, however often it is raised."""
+    return sum(1 << RED_FLAGS.index(code) for code in set(codes))
+
+
+def band(kinds: int) -> int:
+    """The band (index into BANDS) for a number of different kinds of red flag."""
+    return 0 if kinds == 0 else 1 if kinds <= 2 else 2
 
 
 @dataclass
 class Snapshot:
-    kind: str  # "mock" or "real"
     snapshot_id: str
     generated_at: str
     sources: list[dict]
@@ -141,7 +143,7 @@ def _blocks(table: str, values_by_name: dict[str, np.ndarray], rows: int):
 
 
 def write(snapshot: Snapshot, out: Path) -> dict:
-    """Write a complete snapshot folder, replacing an earlier build of the same snapshot."""
+    """Write a complete snapshot folder. Refuses to write over anything already there."""
     count = len(snapshot.records)
     project_of = np.asarray(snapshot.sites["project"], dtype=np.int64)
     if len(project_of) and (np.any(np.diff(project_of) < 0) or project_of.max() >= count):
@@ -155,7 +157,6 @@ def write(snapshot: Snapshot, out: Path) -> dict:
     mapped = len(np.unique(project_of[on_map]))
     manifest = {
         "format_version": FORMAT_VERSION,
-        "kind": snapshot.kind,
         "snapshot_id": snapshot.snapshot_id,
         "generated_at": snapshot.generated_at,
         "counts": {
@@ -169,8 +170,9 @@ def write(snapshot: Snapshot, out: Path) -> dict:
         "lookups": {
             "category_groups": CATEGORY_GROUPS,
             "regions": snapshot.regions,
-            "signals": SIGNALS,
+            "red_flags": RED_FLAGS,
             "bands": BANDS,
+            "water": WATER,
         },
         **{
             table: {
@@ -209,8 +211,11 @@ def write(snapshot: Snapshot, out: Path) -> dict:
         manifest["borders"] = {level: f"borders/{name}" for level, name in BORDER_FILES.items()}
 
     if out.exists():
-        if not (out / "manifest.json").exists():
-            raise FileExistsError(f"{out} exists but is not a snapshot folder; not replacing it")
+        raise FileExistsError(f"{out} already exists; a published snapshot is never replaced")
+    # Written next to its final place and renamed when complete, so a failed run leaves no
+    # half-written snapshot. A .partial folder is only ever an unfinished run of this function.
+    final, out = out, out.with_name(out.name + ".partial")
+    if out.exists():
         shutil.rmtree(out)
     (out / "details").mkdir(parents=True)
 
@@ -251,6 +256,7 @@ def write(snapshot: Snapshot, out: Path) -> dict:
     for chunk in range(0, count, CHUNK_SIZE):
         records = snapshot.records[chunk : chunk + CHUNK_SIZE]
         write_text(f"details/{chunk // CHUNK_SIZE:04d}.json", _dumps(records))
+    out.rename(final)
     return manifest
 
 

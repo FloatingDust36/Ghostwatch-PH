@@ -5,19 +5,6 @@ from pathlib import Path
 import duckdb
 import pytest
 from ghostwatch_pipeline.ledger.raw import RAW_SCHEMA
-from ghostwatch_pipeline.paths import PLACES
-from ghostwatch_pipeline.publish import geography
-
-
-@pytest.fixture(scope="session")
-def geo() -> geography.Geography:
-    """The real map geography from the official places."""
-    return geography.load(PLACES)
-
-
-@pytest.fixture(scope="session")
-def map_places(geo) -> dict:
-    return geography.map_places(geo)
 
 
 def _raw_record(**fields) -> dict:

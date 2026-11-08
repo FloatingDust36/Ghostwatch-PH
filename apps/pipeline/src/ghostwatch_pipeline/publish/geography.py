@@ -280,7 +280,8 @@ def map_places(geo: Geography) -> dict:
 
     places = {
         "regions": [
-            {"name": r.name, "label": REGION_LABELS[r.name], **extent(r)} for r in geo.regions
+            {"name": r.name, "label": REGION_LABELS[r.name], "psgc": r.psgc, **extent(r)}
+            for r in geo.regions
         ],
         "provinces": [
             {"name": p.name, "region": p.parent, "psgc": p.psgc, **extent(p)} for p in geo.provinces
