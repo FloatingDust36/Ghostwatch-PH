@@ -1,0 +1,119 @@
+"""The GhostWatch PH API. Spec: docs/specs/A12-B8-reports.md.
+
+uv run --package ghostwatch-api uvicorn ghostwatch_api.app:create_app --factory --host 127.0.0.1 --port 8000
+"""
+
+import os
+import uuid
+from typing import Annotated, Literal
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from ghostwatch_api import codes, photos
+from ghostwatch_api.settings import settings
+from ghostwatch_api.supabase import Supabase, SupabaseError
+
+ORIGINALS = "report-originals"
+# Reports are about Philippine public works: a pin far outside the country is a mistake. The same
+# box as the web app's "my location" area (apps/web/src/map/view.ts MAX_BOUNDS).
+WEST, SOUTH, EAST, NORTH = 109.0, -1.0, 135.0, 26.0
+Kind = Literal["not_built", "unfinished", "poor_quality", "abandoned", "other"]
+TOO_MANY = "This network has sent many reports recently. Please try again later."
+
+
+def create_app(supabase: Supabase | None = None) -> FastAPI:
+    app = FastAPI(title="GhostWatch PH API", docs_url=None, redoc_url=None)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+    # GHOSTWATCH_DB_SCHEMA=test points a local API at the test schema, to try the pages without
+    # writing real reports.
+    db = supabase or Supabase(settings(), schema=os.environ.get("GHOSTWATCH_DB_SCHEMA", "public"))
+    pepper = settings().code_pepper
+
+    @app.exception_handler(SupabaseError)
+    def supabase_failed(request: Request, error: SupabaseError) -> JSONResponse:
+        return JSONResponse({"detail": "The service is having trouble. Please try again."}, 502)
+
+    @app.get("/health")
+    def health() -> dict:
+        return {"ok": True}
+
+    @app.post("/reports", status_code=201)
+    def send_report(
+        request: Request,
+        body: Annotated[str, Form()],
+        latitude: Annotated[float, Form()],
+        longitude: Annotated[float, Form()],
+        place_name: Annotated[str | None, Form()] = None,
+        contract_id: Annotated[str | None, Form(pattern=r"^[A-Za-z0-9-]{1,40}$")] = None,
+        kind: Annotated[Kind | None, Form()] = None,
+        photo: Annotated[list[UploadFile] | None, File()] = None,
+    ) -> dict:
+        text = body.strip()
+        if not 20 <= len(text) <= 4000:
+            raise HTTPException(422, "Describe what you saw in 20 to 4,000 characters.")
+        if not (WEST <= longitude <= EAST and SOUTH <= latitude <= NORTH):
+            raise HTTPException(422, "The place must be in the Philippines.")
+        uploads = photo or []
+        if len(uploads) > photos.MAX_PHOTOS:
+            raise HTTPException(422, "Send at most 3 photos.")
+
+        source = codes.source_hash(pepper, request.client.host if request.client else "unknown")
+        if not db.rpc("report_allowed", {"p_source_hash": source}):
+            raise HTTPException(429, TOO_MANY)
+        try:
+            cleaned = [photos.clean(upload.file.read()) for upload in uploads]
+        except photos.PhotoError as error:
+            raise HTTPException(422, str(error)) from error
+
+        # Photos go up first, under a fresh folder; the report row then points at them.
+        folder = f"{db.schema}/{uuid.uuid4()}"
+        stored: list[str] = []
+        try:
+            for position, picture in enumerate(cleaned, start=1):
+                path = f"{folder}/{position}.{picture.extension}"
+                db.upload(ORIGINALS, path, picture.data, picture.content_type)
+                stored.append(path)
+            code = codes.new_code()
+            report_id = db.rpc(
+                "submit_report",
+                {
+                    "p_code_hash": codes.code_hash(pepper, code),
+                    "p_body": text,
+                    "p_latitude": latitude,
+                    "p_longitude": longitude,
+                    "p_place_name": (place_name or "").strip()[:200] or None,
+                    "p_contract_id": contract_id.upper() if contract_id else None,
+                    "p_kind": kind,
+                    "p_source_hash": source,
+                    "p_photos": [
+                        {"position": n, "storage_path": path, "content_type": p.content_type}
+                        for n, (path, p) in enumerate(zip(stored, cleaned, strict=True), start=1)
+                    ],
+                },
+            )
+        except Exception:
+            db.remove(ORIGINALS, stored)
+            raise
+        if report_id is None:  # over the limit by the time it was saved
+            db.remove(ORIGINALS, stored)
+            raise HTTPException(429, TOO_MANY)
+        return {"code": code}
+
+    @app.get("/track/{code}")
+    def track(code: str) -> dict:
+        canonical = codes.normalize(code)
+        found = canonical and db.rpc(
+            "track_report", {"p_code_hash": codes.code_hash(pepper, canonical)}
+        )
+        if not found:
+            raise HTTPException(404, "No report has this code. Check it and try again.")
+        return found
+
+    return app
