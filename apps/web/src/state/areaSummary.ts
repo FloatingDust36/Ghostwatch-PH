@@ -32,7 +32,8 @@ const COUNTRY: Area = { kind: 'country', name: 'Philippines' }
 
 /**
  * The area the view is about: the barangay, city or municipality, province (or the city itself,
- * if it's in no province), or region the center of the map is in, or the whole country.
+ * if it's in no province), or region the center of the map is in, or the whole country. Over the
+ * sea, the nearest coast's, as the center pin says ("Off the coast of …").
  */
 export function areaInView(
   places: Places,

@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { PublicData } from '../data'
-import { hasRealData, realData } from '../test/realData'
+import { describePlace } from '../map/places'
+import { hasRealData, realData, realLookup } from '../test/realData'
 import { matches, NO_FILTERS } from './filters'
-import { summarize, summaryText, type Area } from './areaSummary'
+import { areaInView, summarize, summaryText, type Area } from './areaSummary'
 
 // Counts computed separately, in Python, from the same published files (data/public/v2).
 let data: PublicData
@@ -18,6 +19,26 @@ const province = (name: string): Area => ({
   kind: 'province',
   index: data.places.provinces.findIndex((p) => p.name === name),
   name,
+})
+
+describe.skipIf(!hasRealData)('areaInView, on the real places', () => {
+  it('over the sea, describes the coast the center pin names (off Mogpog, Marinduque)', async () => {
+    const lookup = await realLookup()
+    const [lng, lat] = [121.67628, 13.66147] // between Marinduque and Quezon
+    expect(describePlace(lookup, lng, lat, 5)).toMatchObject({
+      primary: 'Off the coast',
+      secondary: 'of Mogpog, Marinduque',
+    })
+    expect(areaInView(data.places, lookup, lng, lat, 5)).toMatchObject({
+      kind: 'municipality',
+      name: 'Mogpog',
+    })
+    expect(areaInView(data.places, lookup, lng, lat, 4)).toMatchObject({ name: 'Marinduque' })
+    expect(areaInView(data.places, lookup, lng, lat, 0)).toEqual({
+      kind: 'country',
+      name: 'Philippines',
+    })
+  })
 })
 
 describe.skipIf(!hasRealData)('summarize, on real areas', () => {

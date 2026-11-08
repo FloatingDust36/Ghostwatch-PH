@@ -108,19 +108,19 @@ export interface PlaceLookup {
 }
 
 /**
- * The barangay at a spot: the one whose border contains it, or the nearest on land (a gap
- * between simplified borders). Undefined at sea.
+ * The barangay at a spot: the one whose border contains it, else the nearest (a gap between
+ * simplified borders, or the sea). At sea it is the coast the center pin names ("Off the coast
+ * of …"), so the pin and the area summary describe the same place. Undefined with no barangays.
  */
 export function barangayAt(
-  { places, barangays, index }: PlaceLookup,
+  { barangays, index }: PlaceLookup,
   lng: number,
   lat: number,
 ): number | undefined {
   const inside = index ? index.find(lng, lat) : undefined
   if (inside !== undefined) return inside
-  const onLand =
-    index === null || (places.country ? insideOutline(lng, lat, places.country) : false)
-  return onLand ? nearestBarangay(barangays, lng, lat) : undefined
+  const nearest = nearestBarangay(barangays, lng, lat)
+  return nearest < 0 ? undefined : nearest
 }
 
 /**
