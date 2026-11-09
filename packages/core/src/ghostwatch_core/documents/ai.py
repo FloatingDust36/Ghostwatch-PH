@@ -10,11 +10,9 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from ghostwatch_pipeline.documents.config import env
-
 ENDPOINTS = {
-    "groq": ("https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY"),
-    "openrouter": ("https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY"),
+    "groq": "https://api.groq.com/openai/v1/chat/completions",
+    "openrouter": "https://openrouter.ai/api/v1/chat/completions",
 }
 
 # Looked up 2026-11-09 (hard rule 8): Groq's and OpenRouter's current free models that return JSON.
@@ -36,6 +34,8 @@ class AllBusy(RuntimeError):
 
 @dataclass
 class Chain:
+    # provider -> API key (GROQ_API_KEY, OPENROUTER_API_KEY in .env); a provider without one is skipped
+    keys: dict[str, str] = field(default_factory=dict)
     models: tuple[tuple[str, str], ...] = CHAIN
     # model -> the time it may be tried again (after a limit or a refused key)
     resting: dict[tuple[str, str], float] = field(default_factory=dict)
@@ -59,8 +59,8 @@ class Chain:
             provider, name = model
             if self.resting.get(model, 0) > time.monotonic():
                 continue
-            url, key_name = ENDPOINTS[provider]
-            key = env().get(key_name)
+            url = ENDPOINTS[provider]
+            key = self.keys.get(provider)
             if not key:
                 self.resting[model] = time.monotonic() + DAY
                 continue

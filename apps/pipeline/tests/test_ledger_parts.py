@@ -1,10 +1,10 @@
 """The bidders and components tables (A1 step 3)."""
 
 import pytest
-from ghostwatch_pipeline.ledger.bidders import build_bidders
-from ghostwatch_pipeline.ledger.components import build_components
-from ghostwatch_pipeline.ledger.projects import build_projects
-from ghostwatch_pipeline.ledger.raw import connect, open_raw
+from ghostwatch_core.ledger.bidders import build_bidders
+from ghostwatch_core.ledger.components import build_components
+from ghostwatch_core.ledger.projects import build_projects
+from ghostwatch_core.ledger.raw import connect, open_raw
 from ghostwatch_pipeline.paths import HF_SNAPSHOT
 
 

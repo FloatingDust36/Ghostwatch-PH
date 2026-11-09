@@ -4,8 +4,8 @@ import datetime as dt
 from decimal import Decimal
 
 import pytest
-from ghostwatch_pipeline.ledger.projects import DuplicateContracts, build_projects
-from ghostwatch_pipeline.ledger.raw import connect, open_raw
+from ghostwatch_core.ledger.projects import DuplicateContracts, build_projects
+from ghostwatch_core.ledger.raw import connect, open_raw
 from ghostwatch_pipeline.paths import HF_SNAPSHOT
 
 

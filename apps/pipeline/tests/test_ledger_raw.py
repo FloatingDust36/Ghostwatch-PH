@@ -6,7 +6,7 @@ import json
 
 import duckdb
 import pytest
-from ghostwatch_pipeline.ledger.raw import (
+from ghostwatch_core.ledger.raw import (
     INGESTED_BY,
     RAW_SCHEMA,
     RawSnapshotError,

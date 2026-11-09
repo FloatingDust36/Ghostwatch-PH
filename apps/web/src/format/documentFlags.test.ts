@@ -67,6 +67,18 @@ describe('explainDocumentFlag', () => {
   })
 })
 
+describe('the AI’s own flags', () => {
+  it('say what the model noticed, in its words', () => {
+    const noticed = 'The document is a notice to proceed, not a contract agreement.'
+    expect(
+      explainDocumentFlag(flag({ code: 'doc_wrong_type', found: noticed }), 'contract_agreement'),
+    ).toEqual({ title: 'Not the contract agreement its link says', detail: noticed })
+    expect(
+      explainDocumentFlag(flag({ code: 'doc_inconsistent', found: 'x' }), 'notice_of_award').title,
+    ).toBe('Contradicts itself')
+  })
+})
+
 describe('readerName', () => {
   it('names the model without its provider', () => {
     expect(readerName('groq/openai/gpt-oss-120b')).toBe('gpt-oss-120b')

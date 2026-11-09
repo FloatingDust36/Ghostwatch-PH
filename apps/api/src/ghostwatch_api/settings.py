@@ -52,3 +52,11 @@ def settings() -> Settings:
         supabase_secret_key=values["SUPABASE_SECRET_KEY"],
         code_pepper=bytes.fromhex(values["CODE_PEPPER"]),
     )
+
+
+def ai_keys() -> dict[str, str]:
+    """The free AI providers' keys for reading documents (A14), by provider; a provider without
+    a key is skipped, and with none at all a document is marked as not read yet."""
+    values = read_env_file(ROOT / ".env") | dict(os.environ)
+    names = {"groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
+    return {provider: values[name] for provider, name in names.items() if values.get(name)}

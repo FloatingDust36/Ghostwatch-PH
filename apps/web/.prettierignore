@@ -7,3 +7,5 @@ public/map-styles
 map-styles/bright-upstream.json
 test-results
 playwright-report
+# The OCR models and their source note (pnpm ocr-models), not written by hand
+public/ocr/

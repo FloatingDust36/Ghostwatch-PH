@@ -1,4 +1,7 @@
+import { publishedProjects } from '../api/published'
 import { httpSource, openPublicData, type PublicData } from './publicData'
+export { withPublished, type Published, type PublishedEntry } from './published'
+import { withPublished } from './published'
 
 export * from './format'
 export {
@@ -15,11 +18,14 @@ export const DATA_URL: string = import.meta.env.VITE_DATA_URL ?? '/data/latest'
 let pending: Promise<PublicData> | undefined
 
 /**
- * The app's one copy of the public data, opened on first use. A failure is kept (so the screen
+ * The app's one copy of the public data, opened on first use, with the projects administrators
+ * published from the admin screen merged in (ADR 0029). A failure is kept (so the screen
  * can show it, instead of React retrying in a loop) until retryPublicData() clears it.
  */
 export function loadPublicData(): Promise<PublicData> {
-  pending ??= openPublicData(httpSource(DATA_URL))
+  pending ??= Promise.all([openPublicData(httpSource(DATA_URL)), publishedProjects()]).then(
+    ([data, published]) => withPublished(data, published),
+  )
   return pending
 }
 

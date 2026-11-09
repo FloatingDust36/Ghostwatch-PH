@@ -2,8 +2,8 @@
 
 import duckdb
 import pytest
-from ghostwatch_pipeline.ledger.placenames import PlaceNames, words
-from ghostwatch_pipeline.ledger.sites import PROVINCE_LABEL, REGION_LABEL
+from ghostwatch_core.ledger.placenames import PlaceNames, words
+from ghostwatch_core.ledger.sites import PROVINCE_LABEL, REGION_LABEL
 from ghostwatch_pipeline.paths import HF_SNAPSHOT, PSGC_DATAFILE
 from ghostwatch_pipeline.places.psgc import Psgc, read_psgc
 

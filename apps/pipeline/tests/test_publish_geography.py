@@ -6,8 +6,8 @@ import json
 
 import pytest
 import shapely
+from ghostwatch_core.places.regions import REGION_LABELS, REGION_ORDER, dpwh_region
 from ghostwatch_pipeline.paths import PLACES, PUBLIC, SNAPSHOTS
-from ghostwatch_pipeline.places.regions import REGION_LABELS, REGION_ORDER, dpwh_region
 from ghostwatch_pipeline.publish import geography
 
 numbered = [p for p in SNAPSHOTS.glob("v*") if p.is_dir() and p.name[1:].isdigit()]

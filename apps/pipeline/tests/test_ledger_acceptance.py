@@ -9,7 +9,7 @@ import json
 
 import duckdb
 import pytest
-from ghostwatch_pipeline.ledger.raw import sha256_of
+from ghostwatch_core.ledger.raw import sha256_of
 from ghostwatch_pipeline.paths import HF_SNAPSHOT, SNAPSHOTS
 
 numbered = sorted(

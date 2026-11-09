@@ -1,0 +1,105 @@
+import { useEffect, useState } from 'react'
+import { StaffError, type RunNext, type StaffApi } from '../api/staff'
+import { documentName } from '../format/redFlags'
+
+/**
+ * An administrator's open Projects page runs the queued projects (A17, ADR 0031): it takes the
+ * next run, follows the API's steps until it is done, and reads scanned pages with OCR in the
+ * browser. Nothing runs anywhere else: with no administrator's page open, runs wait.
+ */
+export interface RunnerStatus {
+  /** What the page is doing, in plain words; null while idle. */
+  doing: string | null
+  contractId: string | null
+  /** The last problem, if any (the page carries on after it). */
+  problem: string | null
+}
+
+const IDLE_WAIT_MS = 4000
+const RETRY_WAIT_MS = 10_000
+
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
+
+/** A page picture as something the OCR can read. */
+async function pictureOf(blob: Blob): Promise<HTMLCanvasElement> {
+  const bitmap = await createImageBitmap(blob)
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  return canvas
+}
+
+export function useRunner(api: StaffApi, enabled: boolean): RunnerStatus {
+  const [status, setStatus] = useState<RunnerStatus>({
+    doing: null,
+    contractId: null,
+    problem: null,
+  })
+
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    const show = (change: Partial<RunnerStatus>) =>
+      live && setStatus((old) => ({ ...old, ...change }))
+
+    const drive = async (runId: number, contractId: string) => {
+      let step: RunNext = await api.nextStep(runId)
+      while (live && step.step !== 'done' && step.step !== 'stopped') {
+        if (step.step === 'record') {
+          show({ doing: 'checking the record', contractId })
+          step = await api.runRecord(runId)
+        } else if (step.step === 'document') {
+          show({ doing: `fetching the ${documentName(step.doc_type)}`, contractId })
+          step = await api.runDocument(runId, step.doc_type)
+        } else if (step.step === 'read_pages') {
+          const { readPage } = await import('../ocr/readPage')
+          const pages: string[] = []
+          for (let k = 0; k < step.pages; k++) {
+            show({
+              doing: `reading the ${documentName(step.doc_type)}, page ${k + 1} of ${step.pages}`,
+              contractId,
+            })
+            pages.push(await readPage(await pictureOf(await api.runPage(runId, step.doc_type, k))))
+          }
+          show({ doing: `asking the AI about the ${documentName(step.doc_type)}`, contractId })
+          step = await api.runText(runId, step.doc_type, pages)
+        } else {
+          show({ doing: 'preparing the card', contractId })
+          step = await api.runFinish(runId)
+        }
+      }
+    }
+
+    void (async () => {
+      while (live) {
+        try {
+          const { run } = await api.takeRun()
+          if (!run) {
+            show({ doing: null, contractId: null })
+            await sleep(IDLE_WAIT_MS)
+            continue
+          }
+          await drive(run.run_id, run.contract_id)
+          show({ doing: null, contractId: null, problem: null })
+        } catch (error) {
+          show({
+            doing: null,
+            contractId: null,
+            problem:
+              error instanceof StaffError
+                ? error.message
+                : 'Reading a document failed in this browser. The run will be tried again.',
+          })
+          await sleep(RETRY_WAIT_MS)
+        }
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [api, enabled])
+
+  return status
+}

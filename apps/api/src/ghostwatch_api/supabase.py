@@ -37,11 +37,13 @@ class Supabase:
             raise SupabaseError(f"{function}: {response.status_code} {response.text[:200]}")
         return response.json()
 
-    def upload(self, bucket: str, path: str, data: bytes, content_type: str) -> None:
+    def upload(
+        self, bucket: str, path: str, data: bytes, content_type: str, upsert: bool = False
+    ) -> None:
         response = self.client.post(
             f"{self.url}/storage/v1/object/{bucket}/{path}",
             content=data,
-            headers={"Content-Type": content_type, "x-upsert": "false"},
+            headers={"Content-Type": content_type, "x-upsert": "true" if upsert else "false"},
         )
         if response.status_code != 200:
             raise SupabaseError(f"upload {bucket}/{path}: {response.status_code}")

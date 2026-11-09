@@ -12,9 +12,9 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
-from ghostwatch_pipeline.places.match import ABBREVIATIONS, ROMAN
-from ghostwatch_pipeline.places.psgc import Psgc
-from ghostwatch_pipeline.places.regions import dpwh_region
+from ghostwatch_core.places.psgc import Psgc
+from ghostwatch_core.places.regions import dpwh_region
+from ghostwatch_core.places.words import ABBREVIATIONS, ROMAN
 
 LEVELS = {
     "Reg": "region",

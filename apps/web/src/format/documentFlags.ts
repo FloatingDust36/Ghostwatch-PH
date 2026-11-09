@@ -42,6 +42,15 @@ export function explainDocumentFlag(
         detail: `${doc} says ${date(flag.found)}; the record says ${date(flag.value)}, more than 30 days apart.`,
       }
     }
+    case 'doc_scope_mismatch':
+      return { title: 'Describes different work or a different place', detail: flag.found ?? '' }
+    case 'doc_inconsistent':
+      return { title: 'Contradicts itself', detail: flag.found ?? '' }
+    case 'doc_wrong_type':
+      return {
+        title: `Not the ${documentName(docType)} its link says`,
+        detail: flag.found ?? '',
+      }
     case 'doc_unreadable':
       return flag.field === 'contract_id'
         ? {

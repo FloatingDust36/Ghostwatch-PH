@@ -4,7 +4,7 @@ from pathlib import Path
 
 import duckdb
 import pytest
-from ghostwatch_pipeline.ledger.raw import RAW_SCHEMA
+from ghostwatch_core.ledger.raw import RAW_SCHEMA
 
 
 def _raw_record(**fields) -> dict:

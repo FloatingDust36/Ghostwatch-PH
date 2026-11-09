@@ -10,8 +10,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from ghostwatch_core.ledger.record import BANDS, CATEGORY_GROUPS, STATUSES, band, category_group
+from ghostwatch_core.ledger.redflags import CODES
 
-from ghostwatch_pipeline.ledger.redflags import CODES
+__all__ = ["BANDS", "CATEGORY_GROUPS", "STATUSES", "band", "category_group"]
 
 FORMAT_VERSION = 4
 # The levels whose borders are published, and the file each goes in (borders/).
@@ -23,20 +25,8 @@ BORDER_FILES = {
 }
 CHUNK_SIZE = 500
 
-CATEGORY_GROUPS = [
-    "Buildings and Facilities",
-    "Roads",
-    "Flood Control and Drainage",
-    "Bridges",
-    "Water Provision and Storage",
-    "Other",
-]
-# The DPWH statuses (projects.bin status is the index); the ledger has no other value.
-STATUSES = ["For Procurement", "Not Yet Started", "On-Going", "Completed", "Terminated"]
 # The ledger's red flag codes; bit k of projects.bin's red_flags is RED_FLAGS[k].
 RED_FLAGS = list(CODES)
-# Bands by the number of different kinds of red flag (ADR 0025): 0, 1–2, 3 or more.
-BANDS = ["Nothing unusual", "A few red flags", "Worth a closer look"]
 # Where a site's pin is (sites.bin water), from the ledger's components[].placed_by (ADR 0021, 0024).
 WATER = ["land", "municipal_waters", "far_offshore"]
 NO_PIN = 255
@@ -67,23 +57,9 @@ SITE_COLUMNS = [
 TABLES = {"projects": PROJECT_COLUMNS, "sites": SITE_COLUMNS}
 
 
-def category_group(category: str | None) -> str:
-    """Group the messy raw category (184 values in the real data) by its leading word."""
-    first = (category or "").split(":")[0].split(",")[0].strip().lower()
-    for group in CATEGORY_GROUPS[:-1]:
-        if first and group.lower().startswith(first.split()[0]):
-            return group
-    return "Other"
-
-
 def red_flag_bits(codes) -> int:
     """The red_flags bitmask: one bit per kind of red flag, however often it is raised."""
     return sum(1 << RED_FLAGS.index(code) for code in set(codes))
-
-
-def band(kinds: int) -> int:
-    """The band (index into BANDS) for a number of different kinds of red flag."""
-    return 0 if kinds == 0 else 1 if kinds <= 2 else 2
 
 
 @dataclass

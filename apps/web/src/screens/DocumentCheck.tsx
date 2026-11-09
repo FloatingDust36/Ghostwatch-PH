@@ -39,6 +39,9 @@ export function DocumentCheck({ findings }: { findings: DocumentFinding[] }) {
                     <li key={`${flag.code}-${k}`}>
                       <strong>{text.title}</strong>
                       <span>{text.detail}</span>
+                      {flag.by === 'ai' && (
+                        <small className={styles.by}>Noticed by the AI model on reading</small>
+                      )}
                       {flag.quote && <q>{flag.quote}</q>}
                     </li>
                   )
@@ -51,7 +54,8 @@ export function DocumentCheck({ findings }: { findings: DocumentFinding[] }) {
       <p className={styles.note}>
         Read from DPWH’s public documents by{' '}
         {readers.length ? readers.map(readerName).join(', ') : 'a free AI model'}, then compared
-        with the record by fixed rules. A difference can be a typing error in either place: open the
+        with the record by fixed rules; differences only reading can find are noticed by the model
+        itself, each with its passage. A difference can be a typing error in either place: open the
         document to see for yourself.
       </p>
     </div>

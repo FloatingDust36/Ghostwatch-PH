@@ -33,7 +33,7 @@ class Projects:
     index: dict[str, int]  # contract ID -> project index
 
 
-def _source() -> str:
+def data_source() -> str:
     configured = os.environ.get("GHOSTWATCH_DATA")
     if configured:
         return configured.rstrip("/")
@@ -47,7 +47,7 @@ def _source() -> str:
     return str(versions[-1])
 
 
-def _read(source: str, name: str) -> bytes:
+def read_data(source: str, name: str) -> bytes:
     if source.startswith(("https://", "http://")):
         response = httpx.get(f"{source}/{name}", timeout=60)
         response.raise_for_status()
@@ -67,21 +67,21 @@ def _columns(raw: bytes, table: dict, rows: int) -> dict[str, np.ndarray]:
 @cache
 def projects() -> Projects:
     """Loaded once, on first use (a few seconds; about 100 MB in memory)."""
-    source = _source()
-    manifest = json.loads(_read(source, "manifest.json"))
+    source = data_source()
+    manifest = json.loads(read_data(source, "manifest.json"))
     if manifest["format_version"] != FORMAT_VERSION:
         raise ValueError(
             f"The API reads data format {FORMAT_VERSION}, not {manifest['format_version']}."
         )
     counts, lookups = manifest["counts"], manifest["lookups"]
     project_cols = _columns(
-        _read(source, manifest["projects"]["file"]), manifest["projects"], counts["projects"]
+        read_data(source, manifest["projects"]["file"]), manifest["projects"], counts["projects"]
     )
     site_cols = _columns(
-        _read(source, manifest["sites"]["file"]), manifest["sites"], counts["sites"]
+        read_data(source, manifest["sites"]["file"]), manifest["sites"], counts["sites"]
     )
-    ids = _read(source, "ids.txt").decode("utf-8").splitlines()
-    descriptions = _read(source, "descriptions.txt").decode("utf-8").splitlines()
+    ids = read_data(source, "ids.txt").decode("utf-8").splitlines()
+    descriptions = read_data(source, "descriptions.txt").decode("utf-8").splitlines()
     return Projects(
         ids=ids,
         descriptions=descriptions,

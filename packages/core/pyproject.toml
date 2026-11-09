@@ -3,7 +3,15 @@ name = "ghostwatch-core"
 version = "0.1.0"
 description = "Shared code for GhostWatch PH: data schemas, configuration, and service clients."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "duckdb>=1.5.6",
+    "httpx>=0.28.1",
+    "numpy>=2.5.4",
+    "pillow>=13.0.0",
+    "pypdf>=7.0.0",
+    "pypdfium2>=5.15.1",
+    "shapely>=2.2.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.12.3,<0.13.0"]

@@ -5,16 +5,16 @@ import datetime
 import numpy as np
 import pytest
 import shapely
-from ghostwatch_pipeline.ledger.components import build_components
-from ghostwatch_pipeline.ledger.placenames import PlaceNames
-from ghostwatch_pipeline.ledger.projects import build_projects
-from ghostwatch_pipeline.ledger.raw import connect, open_raw
-from ghostwatch_pipeline.ledger.redflags import (
+from ghostwatch_core.ledger.components import build_components
+from ghostwatch_core.ledger.placenames import PlaceNames
+from ghostwatch_core.ledger.projects import build_projects
+from ghostwatch_core.ledger.raw import connect, open_raw
+from ghostwatch_core.ledger.redflags import (
     LabelCheck,
     build_red_flags,
-    geographic_provinces,
 )
-from ghostwatch_pipeline.ledger.sites import BarangayShapes, place_components
+from ghostwatch_core.ledger.sites import BarangayShapes, place_components
+from ghostwatch_pipeline.ledger.reference import geographic_provinces, read_barangay_shapes
 from ghostwatch_pipeline.paths import HF_SNAPSHOT, PLACES, PSGC_DATAFILE
 from ghostwatch_pipeline.places.psgc import Psgc, read_psgc
 
@@ -205,7 +205,7 @@ def test_the_real_snapshot():
     build_components(con)
     psgc = read_psgc(PSGC_DATAFILE)
     names = PlaceNames.from_psgc(psgc)
-    place_components(con, BarangayShapes.read(PLACES / "barangays-detail.fgb"), psgc, names)
+    place_components(con, read_barangay_shapes(PLACES / "barangays-detail.fgb"), psgc, names)
     counts = build_red_flags(con, LabelCheck(names, geographic_provinces(PLACES)))
     # Spec criterion 16
     assert counts["no_components"] == 6_791

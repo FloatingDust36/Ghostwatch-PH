@@ -13,13 +13,10 @@ Davao City), a divided province by its old name ("MAGUINDANAO"), and the capital
 the province field ("METROPOLITAN MANILA").
 """
 
-from pathlib import Path
-
 import duckdb
-import pyogrio
 
-from ghostwatch_pipeline.ledger.placenames import PlaceNames
-from ghostwatch_pipeline.ledger.sites import MUNICIPAL_WATERS_M, PROVINCE_LABEL, REGION_LABEL, load
+from ghostwatch_core.ledger.placenames import PlaceNames
+from ghostwatch_core.ledger.sites import MUNICIPAL_WATERS_M, PROVINCE_LABEL, REGION_LABEL, load
 
 # Placements sure enough to judge a label by (ADR 0021: not beyond 15 km offshore).
 CHECKED = ("coordinates", "municipal_waters")
@@ -35,20 +32,6 @@ CODES = (
     "completed_before_start",
     "awarded_before_advertised",
 )
-
-
-def geographic_provinces(places: Path) -> dict[str, str]:
-    """For each city or municipality, the province it lies in, including cities PSA puts in no
-    province (the official places build records their geographic province)."""
-    meta, _, _, fields = pyogrio.raw.read(
-        places / "barangays.geojson", columns=["town_psgc", "province_psgc"], read_geometry=False
-    )
-    columns = dict(zip(meta["fields"], fields, strict=True))
-    return {
-        town: province
-        for town, province in zip(columns["town_psgc"], columns["province_psgc"], strict=True)
-        if province
-    }
 
 
 class LabelCheck:

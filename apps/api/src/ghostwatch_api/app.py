@@ -1,4 +1,4 @@
-"""The GhostWatch PH API. Spec: docs/specs/A12-B8-reports.md.
+"""The GhostWatch PH API. Specs: docs/specs/A12-B8-reports.md, docs/specs/A17-import-run-publish.md.
 
 uv run --package ghostwatch-api uvicorn ghostwatch_api.app:create_app --factory --host 127.0.0.1 --port 8000
 """
@@ -14,9 +14,11 @@ from fastapi.responses import JSONResponse
 from ghostwatch_api import codes, photos
 from ghostwatch_api.matching import match
 from ghostwatch_api.projects import projects
+from ghostwatch_api.runs import add_run_routes
 from ghostwatch_api.settings import settings
 from ghostwatch_api.staff import add_staff_routes
 from ghostwatch_api.supabase import Supabase, SupabaseError
+from ghostwatch_api.working import add_working_routes
 
 ORIGINALS = "report-originals"
 # Reports are about Philippine public works: a pin far outside the country is a mistake. The same
@@ -44,6 +46,8 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
         return JSONResponse({"detail": "The service is having trouble. Please try again."}, 502)
 
     add_staff_routes(app, db)
+    add_working_routes(app, db)
+    add_run_routes(app, db)
 
     @app.get("/health")
     def health() -> dict:

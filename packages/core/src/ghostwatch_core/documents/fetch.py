@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 
-from ghostwatch_pipeline.documents.sources import ALLOWED_HOST, Document
+from ghostwatch_core.documents.sources import ALLOWED_HOST, Document
 
 USER_AGENT = "GhostWatchPH/0.1 (student research project; reads public DPWH contract documents)"
 MIN_INTERVAL = 2.0  # seconds between requests

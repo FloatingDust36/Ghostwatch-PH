@@ -13,8 +13,8 @@ from pathlib import Path
 import numpy as np
 import pyogrio
 import shapely
+from ghostwatch_core.places.regions import REGION_LABELS, REGION_ORDER, dpwh_region
 
-from ghostwatch_pipeline.places.regions import REGION_LABELS, REGION_ORDER, dpwh_region
 from ghostwatch_pipeline.publish import format as fmt
 
 # The levels whose borders the map draws, largest first (apps/web/src/map/levels.ts).

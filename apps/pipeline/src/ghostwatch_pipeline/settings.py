@@ -1,12 +1,11 @@
-"""Settings from the repo's .env (names explained in .env.example). Real environment variables win."""
+"""Settings from the repo's .env (names explained in .env.example). Real environment variables win.
+The pipeline uses them only to write to Supabase (fingerprints, PSA's names)."""
 
 import os
 import re
 from functools import cache
 
-from ghostwatch_pipeline.paths import DATA, REPO_ROOT
-
-DOCUMENTS = DATA / "documents"  # downloaded PDFs and their notes (gitignored, hard rule 5)
+from ghostwatch_pipeline.paths import REPO_ROOT
 
 
 @cache
@@ -18,7 +17,7 @@ def env() -> dict[str, str]:
         values = {
             k: v.strip() for k, v in re.findall(r"^([A-Z_][A-Z0-9_]*)=(.*)$", text, re.MULTILINE)
         }
-    return values | {k: v for k, v in os.environ.items() if k in values or k.endswith("_API_KEY")}
+    return values | {k: v for k, v in os.environ.items() if k in values}
 
 
 def setting(name: str) -> str:

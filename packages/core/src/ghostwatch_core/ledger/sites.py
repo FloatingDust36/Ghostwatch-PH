@@ -20,11 +20,10 @@ from pathlib import Path
 
 import duckdb
 import numpy as np
-import pyogrio
 import shapely
 
-from ghostwatch_pipeline.ledger.placenames import PlaceNames
-from ghostwatch_pipeline.places.psgc import Psgc
+from ghostwatch_core.ledger.placenames import PlaceNames
+from ghostwatch_core.places.psgc import Psgc
 
 MUNICIPAL_WATERS_M = 15_000  # RA 8550 Sec. 4(58): municipal waters reach 15 km from the coastline
 EARTH_M = 6_371_000
@@ -55,16 +54,6 @@ class BarangayShapes:
 
     def __post_init__(self) -> None:
         self.tree = shapely.STRtree(self.shapes)
-
-    @classmethod
-    def read(cls, path: Path) -> "BarangayShapes":
-        meta, _, wkb, fields = pyogrio.raw.read(path, columns=["psgc", "town_psgc"])
-        columns = dict(zip(meta["fields"], fields, strict=True))
-        return cls(
-            shapes=shapely.from_wkb(wkb),
-            barangay=np.array([c or "" for c in columns["psgc"]], dtype=object),
-            town=np.array(columns["town_psgc"], dtype=object),
-        )
 
     def place(self, lngs: np.ndarray, lats: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """For each point, the shape it is in (or the nearest one), and how far it is from it in

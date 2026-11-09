@@ -5,6 +5,7 @@ import { contractorName, NOT_RECORDED, pesoExact } from '../format/record'
 import { documentName, explainRedFlags } from '../format/redFlags'
 import { gapHeight, gapText, shortDate, timeline } from '../format/timeline'
 import styles from './CardDetails.module.css'
+import type { DocumentFinding } from '../api/documents'
 import { useDocumentFindings } from '../state/documentFindings'
 import { DocumentCheck } from './DocumentCheck'
 
@@ -238,16 +239,20 @@ export function CardDetails({
   sites = [],
   currentSite = null,
   onShowSite = () => {},
+  draftFindings,
 }: {
   project: Project
   /** The project's sites; listed when there is more than one. */
   sites?: SiteItem[]
   currentSite?: number | null
   onShowSite?: (row: number) => void
+  /** A draft's document findings (the admin screen), instead of the published ones. */
+  draftFindings?: DocumentFinding[]
 }) {
   const redFlags = explainRedFlags(project).length
   const documents = DOCUMENTS.filter((doc) => project[`${doc}_url`]).length
-  const findings = useDocumentFindings(project.contract_id)
+  const published = useDocumentFindings(project.contract_id, !draftFindings)
+  const findings = draftFindings ?? published
   const differences = findings?.reduce(
     (n, f) => n + (f.status === 'read' ? f.red_flags.length : 0),
     0,

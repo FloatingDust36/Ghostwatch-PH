@@ -76,6 +76,9 @@ export default defineConfig({
   envDir: '../..',
   server: local,
   preview: local,
+  // ONNX Runtime (the admin screen's OCR) loads its WebAssembly engine from beside its own code;
+  // pre-bundling would move the code away from those files.
+  optimizeDeps: { exclude: ['onnxruntime-web', 'onnxruntime-web/webgpu'] },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

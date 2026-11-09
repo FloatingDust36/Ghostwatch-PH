@@ -1,0 +1,3 @@
+allowBuilds:
+  # Pulled in by onnxruntime-web (the admin screen's OCR); its install script isn't needed.
+  protobufjs: false

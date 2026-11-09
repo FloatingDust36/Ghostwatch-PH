@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-// The card's document check reads Supabase (locally, the test schema). The pipeline's documents
-// job fills it: `... -m ghostwatch_pipeline.documents --schema test --contract 21Z00008`.
+// The card's document check reads Supabase (locally, the test schema). Publishing a run from the
+// admin screen fills it; earlier runs filled it for 21Z00008.
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
 
 test('the card shows where a contract document differs from the record', async ({ page }) => {

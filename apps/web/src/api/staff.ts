@@ -1,3 +1,5 @@
+import type { PublishedEntry } from '../data'
+import type { DocumentFinding, DocumentFlag } from './documents'
 import { API_URL } from './reports'
 import type { ReportKind, ReportStatus } from './reports'
 
@@ -74,6 +76,93 @@ export const REJECT_REASONS: Record<RejectReason, string> = {
   not_enough_detail: 'Not enough detail to check',
 }
 
+/** The admin screen's projects (A17, docs/specs/A17-import-run-publish.md). */
+export type WorkingState = 'ready' | 'queued' | 'running' | 'draft' | 'failed' | 'published'
+export type Comparison = 'new' | 'changed' | 'unchanged' | 'current'
+export type DocType = DocumentFinding['doc_type']
+export type ReviewStatus = 'new' | 'reviewed' | 'dismissed' | 'escalated'
+
+export interface WorkingItem {
+  contract_id: string
+  source: 'import' | 'current'
+  comparison: Comparison
+  description: string | null
+  state: WorkingState
+  updated_at: string
+  red_flags: number
+}
+
+export interface WorkingSet {
+  projects: WorkingItem[]
+  /** When an administrator's page last looked for runs (none open when this is old or null). */
+  worker_seen_at: string | null
+}
+
+export interface ImportResult {
+  file: string
+  contract_id?: string
+  comparison?: Comparison
+  error?: string
+}
+
+export interface RunStep {
+  position: number
+  name: string
+  status: 'done' | 'warning' | 'failed' | 'skipped'
+  summary: string
+  detail: Record<string, unknown>
+  finished_at: string
+}
+
+/** A document as a run read it: a finding, or why it wasn't read. */
+export type DraftDocument = Omit<
+  DocumentFinding,
+  'status' | 'red_flags' | 'reader' | 'checked_at'
+> & {
+  status: DocumentFinding['status'] | 'not_fetched'
+  reason?: string
+  read_from?: string
+  reader?: string | null
+  red_flags?: (DocumentFlag & { by?: 'ai' | 'rules' })[]
+  checked_at?: string
+}
+
+export interface Review {
+  status: ReviewStatus
+  note: string | null
+  reviewed_at: string
+  reviewed_by: string | null
+}
+
+export interface WorkingProject {
+  contract_id: string
+  source: 'import' | 'current'
+  comparison: Comparison
+  description: string | null
+  state: WorkingState
+  draft: { entry: PublishedEntry; documents: DraftDocument[] } | null
+  updated_at: string
+  published_at: string | null
+  run: {
+    id: number
+    state: 'queued' | 'running' | 'done' | 'failed'
+    requested_at: string
+    started_at: string | null
+    finished_at: string | null
+    error: string | null
+    steps: RunStep[]
+  } | null
+  reviews: Record<string, Review>
+  uploaded_documents: DocType[]
+  worker_seen_at: string | null
+}
+
+/** What a run does next (the API decides; the page only follows). */
+export type RunNext =
+  | { step: 'record' | 'finish' | 'done' | 'stopped' }
+  | { step: 'document'; doc_type: DocType }
+  | { step: 'read_pages'; doc_type: DocType; pages: number }
+
 export class StaffError extends Error {
   readonly status: number
   constructor(message: string, status: number) {
@@ -83,13 +172,18 @@ export class StaffError extends Error {
 }
 
 export function staffApi(token: string, fetcher = fetch) {
-  const call = async <T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> => {
+  const send = async (method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response> => {
     let response: Response
+    // Files go as a form; everything else as JSON.
+    const isForm = body instanceof FormData
     try {
       response = await fetcher(`${API_URL}${path}`, {
         method,
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+        },
+        body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       })
     } catch {
       throw new StaffError('The service can’t be reached. Check your connection.', 0)
@@ -104,8 +198,10 @@ export function staffApi(token: string, fetcher = fetch) {
       }
       throw new StaffError(message, response.status)
     }
-    return (await response.json()) as T
+    return response
   }
+  const call = async <T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> =>
+    (await (await send(method, path, body)).json()) as T
   return {
     session: () => call<Me>('POST', '/staff/session'),
     queue: () => call<QueueItem[]>('GET', '/staff/queue'),
@@ -128,6 +224,49 @@ export function staffApi(token: string, fetcher = fetch) {
       call<{ role: Role; active: boolean }>('POST', `/staff/members/${userId}`, { role, active }),
     audit: (before?: number) =>
       call<AuditEntry[]>('GET', `/staff/audit${before ? `?before=${before}` : ''}`),
+    projects: () => call<WorkingSet>('GET', '/staff/projects'),
+    importFiles: (files: File[]) => {
+      const form = new FormData()
+      for (const file of files) form.append('file', file)
+      return call<ImportResult[]>('POST', '/staff/projects/import', form)
+    },
+    addCurrent: (ids: string[]) =>
+      call<{ added: string[]; unknown: string[] }>('POST', '/staff/projects/add', {
+        contract_ids: ids,
+      }),
+    run: (ids: string[]) =>
+      call<{ queued: number }>('POST', '/staff/projects/run', { contract_ids: ids }),
+    project: (id: string) =>
+      call<WorkingProject>('GET', `/staff/projects/${encodeURIComponent(id)}`),
+    uploadDocument: (id: string, docType: DocType, file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      return call<{ doc_type: DocType; sha256: string }>(
+        'POST',
+        `/staff/projects/${encodeURIComponent(id)}/documents/${docType}`,
+        form,
+      )
+    },
+    review: (id: string, flagKey: string, status: ReviewStatus, note: string) =>
+      call<{ flag_key: string; status: ReviewStatus }>(
+        'POST',
+        `/staff/projects/${encodeURIComponent(id)}/reviews`,
+        { flag_key: flagKey, status, note },
+      ),
+    publishProject: (id: string) =>
+      call<{ status: string }>('POST', `/staff/projects/${encodeURIComponent(id)}/publish`),
+    // Runs, driven by this page (ADR 0031).
+    takeRun: () =>
+      call<{ run: { run_id: number; contract_id: string } | null }>('POST', '/staff/runs/take'),
+    nextStep: (run: number) => call<RunNext>('GET', `/staff/runs/${run}/next`),
+    runRecord: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/record`),
+    runDocument: (run: number, docType: DocType) =>
+      call<RunNext>('POST', `/staff/runs/${run}/documents/${docType}`),
+    runPage: async (run: number, docType: DocType, index: number) =>
+      (await send('GET', `/staff/runs/${run}/documents/${docType}/pages/${index}`)).blob(),
+    runText: (run: number, docType: DocType, pages: string[]) =>
+      call<RunNext>('POST', `/staff/runs/${run}/documents/${docType}/text`, { pages }),
+    runFinish: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/finish`),
   }
 }
 

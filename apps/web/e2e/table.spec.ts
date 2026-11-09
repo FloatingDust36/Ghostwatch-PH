@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
+// The snapshot's 248,421 projects, plus any an administrator published from the admin screen
+// (the local test schema has some, from the browser and API tests).
+const ALL_PROJECTS = /24[89],\d{3}/
+
 async function waitForMap(page: Page) {
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
 }
@@ -15,9 +19,12 @@ test('the table lists the same projects, most red flags first, and a row opens i
   await waitForMap(page)
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Table' }).click()
   await expect(page).toHaveURL(/view=table/)
-  await expect(page.getByTestId('table-count')).toContainText('248,421 projects', {
-    timeout: 20_000,
-  })
+  await expect(page.getByTestId('table-count')).toContainText(
+    new RegExp(`${ALL_PROJECTS.source} projects`),
+    {
+      timeout: 20_000,
+    },
+  )
   const firstRow = table(page).getByRole('row').nth(1)
   await expect(firstRow).toContainText('3') // three kinds of red flag
   const id = (await firstRow.getByRole('button').textContent())!

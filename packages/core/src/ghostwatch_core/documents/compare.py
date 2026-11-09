@@ -3,14 +3,9 @@ disagreement is a document red flag, in the same shape as the ledger's: the reco
 the record says (`value`), what the document says (`found`), and the passage (`quote`). A fact the
 document doesn't state raises nothing; neither does a place the rules can't recognize."""
 
-import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
-from functools import cache
-from pathlib import Path
-
-import duckdb
 
 ID_PATTERN = re.compile(r"\d{2}[A-Z]{1,2}\d{4,5}")
 AMOUNT_TOLERANCE = 0.01  # 1%
@@ -55,59 +50,68 @@ def place_key(name: str) -> str:
     return re.sub(r"\s+", " ", name).strip()
 
 
-@cache
-def _places(path: Path) -> tuple[dict[str, str], dict[str, str]]:
-    """PSGC code -> official name, for provinces and for cities and municipalities."""
-    places = json.loads(path.read_text(encoding="utf-8"))
+@dataclass(frozen=True)
+class PlaceIndex:
+    """The map's place lists (its places.json), by PSA code and by place_key name."""
+
+    provinces: dict[str, str]  # PSA code -> official name
+    municipalities: dict[str, str]
+    province_keys: frozenset[str] = field(default=frozenset())
+    municipality_keys: frozenset[str] = field(default=frozenset())
+
+
+def place_index(places: dict) -> PlaceIndex:
+    """From the map's places.json (its "provinces" and "municipalities" lists)."""
     provinces = {p["psgc"]: p["name"] for p in places["provinces"]}
     municipalities = {m["psgc"]: m["name"] for m in places["municipalities"]}
-    return provinces, municipalities
+    return PlaceIndex(
+        provinces,
+        municipalities,
+        frozenset(place_key(n) for n in provinces.values()),
+        frozenset(place_key(n) for n in municipalities.values()),
+    )
 
 
-def load_records(snapshot: Path, places: Path, ids: list[str]) -> dict[str, Record]:
-    provinces, municipalities = _places(places)
-    con = duckdb.connect()
-    con.execute("create temp table wanted (contract_id varchar)")
-    con.executemany("insert into wanted values (?)", [[i] for i in ids])
-    rows = con.execute(
-        """
-        select p.contract_id, any_value(p.contractor_raw), any_value(p.award_amount)::double,
-               any_value(p.date_of_award), any_value(p.contract_effectivity_date),
-               any_value(p.start_date), any_value(p.completion_date), any_value(p.provinces),
-               list(distinct c.psgc_province) filter (where c.psgc_province is not null),
-               list(distinct c.psgc_municipality) filter (where c.psgc_municipality is not null),
-               list(distinct c.province_label) filter (where c.province_label is not null)
-        from read_parquet(?) p
-        join wanted using (contract_id)
-        left join read_parquet(?) c using (contract_id)
-        group by p.contract_id
-        """,
-        [str(snapshot / "projects.parquet"), str(snapshot / "components.parquet")],
-    ).fetchall()
-    records = {}
-    for row in rows:
-        names = {provinces[c] for c in (row[7] or []) + (row[8] or []) if c in provinces}
-        keyed = {place_key(name): name for name in names}
-        for label in row[10] or []:
-            keyed.setdefault(place_key(label), label.title())
-        records[row[0]] = Record(
-            contract_id=row[0],
-            contractor_raw=row[1],
-            award_amount=row[2],
-            dates={
-                "date_of_award": row[3],
-                "contract_effectivity_date": row[4],
-                "start_date": row[5],
-                "completion_date": row[6],
-            },
-            provinces=keyed,
-            municipalities={
-                place_key(municipalities[c]): municipalities[c]
-                for c in row[9] or []
-                if c in municipalities
-            },
-        )
-    return records
+def _as_date(value) -> date | None:
+    if value is None or isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def record_from(project: dict, index: PlaceIndex) -> Record:
+    """The record's facts to compare with: from a project as the map's card reads it (the
+    ledger's fields, with its components as `sites`)."""
+    sites = project.get("sites") or []
+    codes = [*(project.get("provinces") or []), *(s.get("psgc_province") for s in sites)]
+    names = {index.provinces[c] for c in codes if c in index.provinces}
+    keyed = {place_key(name): name for name in names}
+    for site in sites:
+        if site.get("province_label"):
+            keyed.setdefault(place_key(site["province_label"]), site["province_label"].title())
+    award = project.get("award_amount")
+    return Record(
+        contract_id=project["contract_id"],
+        contractor_raw=project.get("contractor_raw"),
+        award_amount=None if award is None else float(award),
+        dates={
+            name: _as_date(project.get(name))
+            for name in (
+                "date_of_award",
+                "contract_effectivity_date",
+                "start_date",
+                "completion_date",
+            )
+        },
+        provinces=keyed,
+        municipalities={
+            place_key(index.municipalities[c]): index.municipalities[c]
+            for c in {s.get("psgc_municipality") for s in sites}
+            if c in index.municipalities
+        },
+    )
 
 
 def _flag(code: str, field: str, value, found, quote: str | None) -> dict:
@@ -117,6 +121,7 @@ def _flag(code: str, field: str, value, found, quote: str | None) -> dict:
         "value": None if value is None else str(value),
         "found": None if found is None else str(found),
         "quote": quote,
+        "by": "rules",
     }
 
 
@@ -170,7 +175,7 @@ DATE_FIELDS = {
 }
 
 
-def compare(doc_type: str, facts: dict, text: str, record: Record, places: Path) -> list[dict]:
+def compare(doc_type: str, facts: dict, text: str, record: Record, index: PlaceIndex) -> list[dict]:
     def get(name: str) -> dict:
         return facts.get(name) or {}
 
@@ -218,12 +223,11 @@ def compare(doc_type: str, facts: dict, text: str, record: Record, places: Path)
         )
 
     scope = get("scope").get("value")
-    provinces, municipalities = _places(places)
     province = get("province")
     if province and record.provinces and _stated_for_the_works(province["value"], text, scope):
         key = place_key(province["value"])
         names = set(PROVINCE_ALIASES.get(key, []))
-        if key in {place_key(name) for name in provinces.values()}:
+        if key in index.province_keys:
             names.add(key)
         if names and not names & record.provinces.keys():
             flags.append(
@@ -242,8 +246,7 @@ def compare(doc_type: str, facts: dict, text: str, record: Record, places: Path)
         and _stated_for_the_works(municipality["value"], text, scope)
     ):
         key = place_key(municipality["value"])
-        known = {place_key(name) for name in municipalities.values()}
-        if key in known and key not in record.municipalities:
+        if key in index.municipality_keys and key not in record.municipalities:
             flags.append(
                 _flag(
                     "doc_location_mismatch",
@@ -270,3 +273,32 @@ def compare(doc_type: str, facts: dict, text: str, record: Record, places: Path)
                 )
             )
     return flags
+
+
+PLACE_WORDS = re.compile(
+    r"\b(province|municipality|city|barangay|location|located|place|town)\b", re.IGNORECASE
+)
+
+
+def _places_named(text: str, index: PlaceIndex) -> set[str]:
+    """The province, city, and municipality names (place_key form) that appear in a text."""
+    words = f" {place_key(text)} "
+    names = index.province_keys | index.municipality_keys | set(PROVINCE_ALIASES)
+    return {n for n in names if n and f" {n} " in words}
+
+
+def check_ai_flags(flags: list[dict], record: Record, index: PlaceIndex) -> list[dict]:
+    """The AI's own flags, less the scope flags that only name the record's own places another
+    way ("Cotabato" for "North Cotabato"): the code knows those are the same (ADR 0030)."""
+    known = set(record.provinces) | set(record.municipalities)
+    for names in PROVINCE_ALIASES.values():
+        if known & set(names):
+            known |= {alias for alias, same in PROVINCE_ALIASES.items() if same == names}
+    kept = []
+    for flag in flags:
+        if flag["code"] == "doc_scope_mismatch" and PLACE_WORDS.search(flag.get("found") or ""):
+            named = _places_named(flag.get("quote") or "", index)
+            if named and named <= known:
+                continue
+        kept.append(flag)
+    return kept

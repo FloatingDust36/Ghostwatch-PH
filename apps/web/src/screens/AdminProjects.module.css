@@ -1,0 +1,200 @@
+/* The admin screen's projects (A17): the working set, a run's trail, the draft and its reviews. */
+
+.projects,
+.run {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: stretch;
+}
+
+.run > button:first-child {
+  justify-self: start;
+}
+
+.worker {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  font-size: var(--text-sm);
+}
+
+.worker[data-running='false'] {
+  border-left: 4px solid var(--b1);
+}
+
+.worker code,
+.projects code {
+  overflow-wrap: anywhere;
+  font-size: var(--text-xs);
+}
+
+.open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.description {
+  min-width: 220px;
+  max-width: 420px;
+}
+
+.state {
+  white-space: nowrap;
+}
+
+.state[data-state='draft'],
+.state[data-state='failed'] {
+  font-weight: var(--weight-strong);
+}
+
+.state[data-state='published'] {
+  color: var(--accent);
+}
+
+.results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.results li {
+  display: grid;
+}
+
+.results li[data-ok='false'] span {
+  color: var(--muted);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+/* The trail: one line per step, marked by how it went. */
+.trail {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.trail li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: var(--space-2);
+  align-items: start;
+  font-size: var(--text-sm);
+}
+
+.trail li > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--raised);
+  font-weight: var(--weight-strong);
+}
+
+.trail li[data-status='done'] .mark {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.trail li[data-status='warning'] .mark {
+  background: var(--b1);
+}
+
+.trail li[data-status='failed'] .mark {
+  background: var(--b2);
+  color: var(--on-accent);
+}
+
+.trail li[data-status='working'] .mark {
+  animation: breathe 1.2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.side {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.facts dt {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.reviews {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.reviews > li {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--edge);
+}
+
+.reviews > li:last-child {
+  border-bottom: 0;
+}
+
+.review {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.area {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.runnerProblem {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--muted);
+}

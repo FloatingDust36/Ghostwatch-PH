@@ -3,11 +3,12 @@
 import numpy as np
 import pytest
 import shapely
-from ghostwatch_pipeline.ledger.components import build_components
-from ghostwatch_pipeline.ledger.placenames import PlaceNames
-from ghostwatch_pipeline.ledger.projects import build_projects
-from ghostwatch_pipeline.ledger.raw import connect, open_raw
-from ghostwatch_pipeline.ledger.sites import BarangayShapes, place_components
+from ghostwatch_core.ledger.components import build_components
+from ghostwatch_core.ledger.placenames import PlaceNames
+from ghostwatch_core.ledger.projects import build_projects
+from ghostwatch_core.ledger.raw import connect, open_raw
+from ghostwatch_core.ledger.sites import BarangayShapes, place_components
+from ghostwatch_pipeline.ledger.reference import read_barangay_shapes
 from ghostwatch_pipeline.paths import HF_SNAPSHOT, PLACES, PSGC_DATAFILE
 from ghostwatch_pipeline.places.psgc import Psgc, read_psgc
 
@@ -146,7 +147,7 @@ def test_the_real_snapshot():
     build_components(con)
     psgc = read_psgc(PSGC_DATAFILE)
     counts = place_components(
-        con, BarangayShapes.read(PLACES / "barangays-detail.fgb"), psgc, PlaceNames.from_psgc(psgc)
+        con, read_barangay_shapes(PLACES / "barangays-detail.fgb"), psgc, PlaceNames.from_psgc(psgc)
     )
     # Criteria 7, 9, 10
     assert counts["components"] == 284_202

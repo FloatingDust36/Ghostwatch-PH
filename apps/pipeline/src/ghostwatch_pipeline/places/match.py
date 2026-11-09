@@ -19,22 +19,13 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
-from ghostwatch_pipeline.places.psgc import Changes, Psgc
+from ghostwatch_core.places.psgc import Changes, Psgc
+from ghostwatch_core.places.words import ABBREVIATIONS, ROMAN
 
 # Land under a town's care that is not a barangay ("Watershed Area under Jurisdiction of ...").
 NOT_A_BARANGAY = re.compile(
     r"under jurisdiction of|unclaimed area|claimed by|north cemetery", re.IGNORECASE
 )
-ABBREVIATIONS = {
-    r"\bsta\b\.?": "santa",
-    r"\bsto\b\.?": "santo",
-    r"\bsn\b\.?": "san",
-    r"\bgen\b\.?": "general",
-    r"\bpres\b\.?": "president",
-    r"\bsr\b\.?": "senior",
-}
-ROMAN = (("viii", "8"), ("vii", "7"), ("iii", "3"), ("vi", "6"), ("iv", "4"), ("ix", "9"),
-         ("ii", "2"), ("v", "5"), ("x", "10"), ("i", "1"))  # fmt: skip
 SIMILAR = 0.8
 PAIRING_OVERLAP = 0.5  # share of a shape group's names a new town must share to be its pair
 

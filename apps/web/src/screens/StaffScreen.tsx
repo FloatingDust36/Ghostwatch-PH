@@ -21,6 +21,7 @@ import { PageBar } from '../components/PageBar'
 import { shortDate } from '../format/timeline'
 import { searchAndSort, type ReportSort } from '../state/reportList'
 import { useTheme } from '../theme/useTheme'
+import { ProjectRun, ProjectsArea, ProjectsTab } from './AdminProjects'
 import form from './ReportScreen.module.css'
 import styles from './StaffScreen.module.css'
 
@@ -166,7 +167,13 @@ function SetPassword({ onDone }: { onDone: () => void }) {
   )
 }
 
-type Tab = 'queue' | 'team' | 'audit'
+type Tab = 'queue' | 'projects' | 'team' | 'audit'
+const TAB_LABELS: Record<Tab, string> = {
+  queue: 'Reports to review',
+  projects: 'Projects',
+  team: 'Team',
+  audit: 'Audit log',
+}
 
 function StaffHome({ token }: { token: string }) {
   const api = useMemo(() => staffApi(token), [token])
@@ -174,6 +181,7 @@ function StaffHome({ token }: { token: string }) {
   const [problem, setProblem] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('queue')
   const [opened, setOpened] = useState<number | null>(null)
+  const [openedProject, setOpenedProject] = useState<string | null>(null)
   useEffect(() => {
     let cancelled = false
     api
@@ -200,7 +208,7 @@ function StaffHome({ token }: { token: string }) {
         Signed in as {me.email} · {admin ? 'Administrator' : 'Investigator'}
       </p>
       <div className={styles.tabs} role="tablist" aria-label="Staff work">
-        {(['queue', ...(admin ? ['team', 'audit'] : [])] as Tab[]).map((name) => (
+        {(['queue', 'projects', ...(admin ? ['team', 'audit'] : [])] as Tab[]).map((name) => (
           <button
             key={name}
             type="button"
@@ -209,9 +217,10 @@ function StaffHome({ token }: { token: string }) {
             onClick={() => {
               setTab(name)
               setOpened(null)
+              setOpenedProject(null)
             }}
           >
-            {name === 'queue' ? 'Reports to review' : name === 'team' ? 'Team' : 'Audit log'}
+            {TAB_LABELS[name]}
           </button>
         ))}
       </div>
@@ -221,6 +230,20 @@ function StaffHome({ token }: { token: string }) {
         ) : (
           <Moderate api={api} id={opened} onDone={() => setOpened(null)} />
         ))}
+      {tab === 'projects' && (
+        <ProjectsArea api={api} admin={admin}>
+          {openedProject === null ? (
+            <ProjectsTab api={api} admin={admin} onOpen={setOpenedProject} />
+          ) : (
+            <ProjectRun
+              api={api}
+              admin={admin}
+              contractId={openedProject}
+              onBack={() => setOpenedProject(null)}
+            />
+          )}
+        </ProjectsArea>
+      )}
       {tab === 'team' && <Team api={api} />}
       {tab === 'audit' && <Audit api={api} />}
     </>

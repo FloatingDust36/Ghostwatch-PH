@@ -10,8 +10,8 @@ import argparse
 from pathlib import Path
 
 import duckdb
+from ghostwatch_core.ledger.placenames import PlaceNames
 
-from ghostwatch_pipeline.ledger.placenames import PlaceNames
 from ghostwatch_pipeline.paths import PSGC_DATAFILE, SNAPSHOTS
 from ghostwatch_pipeline.places.psgc import read_psgc
 

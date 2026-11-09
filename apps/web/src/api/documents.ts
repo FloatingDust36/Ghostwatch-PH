@@ -11,6 +11,9 @@ export interface DocumentFlag {
     | 'doc_location_mismatch'
     | 'doc_date_mismatch'
     | 'doc_unreadable'
+    | 'doc_scope_mismatch'
+    | 'doc_inconsistent'
+    | 'doc_wrong_type'
   /** The record's field, e.g. award_amount. */
   field: string | null
   /** What the record says. */
@@ -19,6 +22,8 @@ export interface DocumentFlag {
   found: string | null
   /** The passage it was read from. */
   quote: string | null
+  /** Raised by the comparison rules, or by the AI on reading (ADR 0030). */
+  by?: 'rules' | 'ai'
 }
 
 export interface DocumentFinding {

@@ -22,6 +22,8 @@ snapshots/
 
 # ── Model / analysis artifacts ──────────────────────────────────────
 models/
+# The OCR models the website serves (pnpm --dir apps/web ocr-models)
+/apps/web/public/ocr/
 artifacts/
 outputs/
 *.joblib

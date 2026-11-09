@@ -11,16 +11,17 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import duckdb
+from ghostwatch_core.ledger.bidders import build_bidders
+from ghostwatch_core.ledger.components import build_components
+from ghostwatch_core.ledger.location import locate_projects
+from ghostwatch_core.ledger.placenames import PlaceNames
+from ghostwatch_core.ledger.projects import build_projects
+from ghostwatch_core.ledger.raw import INGESTED_BY, RawSnapshot, connect, sha256_of
+from ghostwatch_core.ledger.redflags import LabelCheck, build_red_flags
+from ghostwatch_core.ledger.sites import BarangayShapes, place_components
 
-from ghostwatch_pipeline.ledger.bidders import build_bidders
-from ghostwatch_pipeline.ledger.components import build_components
-from ghostwatch_pipeline.ledger.location import locate_projects
-from ghostwatch_pipeline.ledger.placenames import PlaceNames
-from ghostwatch_pipeline.ledger.projects import build_projects
-from ghostwatch_pipeline.ledger.raw import INGESTED_BY, RawSnapshot, connect, sha256_of
-from ghostwatch_pipeline.ledger.redflags import LabelCheck, build_red_flags, geographic_provinces
-from ghostwatch_pipeline.ledger.sites import BarangayShapes, place_components
-from ghostwatch_pipeline.places.psgc import read_psgc
+from ghostwatch_pipeline.ledger.reference import geographic_provinces, read_barangay_shapes
+from ghostwatch_pipeline.places.psgc import Psgc, read_psgc
 
 # Each table and the order its rows are written in.
 TABLES = {
@@ -41,6 +42,28 @@ class Inputs:
     psgc: Path  # PSA's PSGC publication datafile
 
 
+@dataclass(frozen=True)
+class Reference:
+    """The official places the checks need, loaded once: enough for the whole ledger, or for
+    checking projects one at a time from the admin screen (A17, ADR 0028)."""
+
+    psgc: Psgc
+    names: PlaceNames
+    shapes: BarangayShapes
+    labels: LabelCheck
+
+    @classmethod
+    def load(cls, places: Path, psgc_path: Path) -> "Reference":
+        psgc = read_psgc(psgc_path)
+        names = PlaceNames.from_psgc(psgc)
+        return cls(
+            psgc=psgc,
+            names=names,
+            shapes=read_barangay_shapes(places / "barangays-detail.fgb"),
+            labels=LabelCheck(names, geographic_provinces(places)),
+        )
+
+
 def next_snapshot_id(snapshots: Path) -> str:
     """The next free number: v1 when there are none."""
     numbers = [int(p.name[1:]) for p in snapshots.glob("v*") if p.is_dir() and p.name[1:].isdigit()]
@@ -51,18 +74,17 @@ def build(inputs: Inputs, snapshot_id: str) -> tuple[duckdb.DuckDBPyConnection, 
     """Every step of the ledger, in order. Returns the connection holding the tables, and the
     build report."""
     con = connect(inputs.raw, snapshot_id)
-    psgc = read_psgc(inputs.psgc)
-    names = PlaceNames.from_psgc(psgc)
+    return con, build_with(con, Reference.load(inputs.places, inputs.psgc))
+
+
+def build_with(con: duckdb.DuckDBPyConnection, reference: Reference) -> dict:
+    """Every step of the ledger on the `raw` view of `con`, in order. Returns the build report."""
     report = {"projects": build_projects(con), "bidders": build_bidders(con)}
     report["components"] = build_components(con)
-    report["placed"] = place_components(
-        con, BarangayShapes.read(inputs.places / "barangays-detail.fgb"), psgc, names
-    )
+    report["placed"] = place_components(con, reference.shapes, reference.psgc, reference.names)
     report["location"] = locate_projects(con)
-    report["red_flags"] = build_red_flags(
-        con, LabelCheck(names, geographic_provinces(inputs.places))
-    )
-    return con, report
+    report["red_flags"] = build_red_flags(con, reference.labels)
+    return report
 
 
 def write_snapshot(

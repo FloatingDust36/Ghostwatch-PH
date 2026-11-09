@@ -4,49 +4,22 @@ Every project, site, and red flag comes from the ledger as it is; nothing is gue
 Projects are in contract ID order; sites are the components, in their project's record order.
 """
 
-import datetime as dt
-import decimal
 import json
 from pathlib import Path
 
 import duckdb
 import numpy as np
+from ghostwatch_core.ledger.record import (
+    BIDDER_FIELDS,
+    PROJECT_FIELDS,
+    PROVENANCE,
+    SITE_FIELDS,
+    project_record,
+    water,
+)
 
 from ghostwatch_pipeline.publish import format as fmt
 from ghostwatch_pipeline.publish import geography
-
-PROJECT_FIELDS = (
-    "contract_id", "description", "category", "status", "procurement_status", "infra_year",
-    "program_name", "source_of_funds", "budget", "abc", "award_amount", "advertisement_date",
-    "bid_submission_deadline", "date_of_award", "contract_effectivity_date", "start_date",
-    "completion_date", "expiry_date", "progress", "contractor_raw", "contractor_ids",
-    "office_region", "office", "location_method", "contract_agreement_url", "notice_of_award_url",
-    "notice_to_proceed_url", "advertisement_url", "has_images", "total_images", "report_count",
-    "red_flags",
-)  # fmt: skip
-PROVENANCE = ("source", "snapshot_id", "retrieved_at")  # last in each record, as in the ledger
-SITE_FIELDS = (
-    "position", "component_id", "description", "infra_type", "type_of_work", "region_label",
-    "province_label", "latitude", "longitude", "psgc_barangay", "psgc_municipality",
-    "psgc_province", "psgc_region", "placed_level", "placed_by", "water_m",
-)  # fmt: skip
-BIDDER_FIELDS = ("bidder_name", "pcab_id", "participation", "is_winner")
-
-
-def _plain(value):
-    """A ledger value as JSON: decimals as numbers, dates as YYYY-MM-DD, times in ISO form. The
-    ledger's times are UTC without a zone, so they are marked UTC."""
-    if isinstance(value, decimal.Decimal):
-        return float(value)
-    if isinstance(value, dt.datetime):
-        return (value if value.tzinfo else value.replace(tzinfo=dt.UTC)).isoformat()
-    if isinstance(value, dt.date):
-        return value.isoformat()
-    if isinstance(value, list):
-        return [_plain(v) for v in value]
-    if isinstance(value, dict):
-        return {k: _plain(v) for k, v in value.items()}
-    return value
 
 
 def _rows(con: duckdb.DuckDBPyConnection, sql: str) -> list[dict]:
@@ -83,17 +56,6 @@ class Places:
             self.province.get(component["psgc_province"], fmt.NO_PROVINCE),
             self.region.get(component["psgc_region"], fmt.NO_REGION),
         )
-
-
-def water(component: dict) -> int:
-    """Where the pin is: on land, in municipal waters, or far offshore (fmt.WATER), or no pin."""
-    if component["latitude"] is None or component["longitude"] is None:
-        return fmt.NO_PIN
-    if component["placed_by"] == "coordinates":
-        return fmt.WATER.index("land")
-    if component["placed_by"] == "municipal_waters":
-        return fmt.WATER.index("municipal_waters")
-    return fmt.WATER.index("far_offshore")  # coordinates beyond 15 km count at labels (ADR 0024)
 
 
 def dpwh_source(ledger: Path) -> dict:
@@ -141,15 +103,9 @@ def build(ledger: Path, places: Path, generated_at: str) -> fmt.Snapshot:
     bands = np.zeros(count, np.uint8)
     records = []
     for i, project in enumerate(projects):
-        codes = [f["code"] for f in project["red_flags"]]
-        red_flags[i] = fmt.red_flag_bits(codes)
-        bands[i] = fmt.band(len(set(codes)))
-        record = {k: _plain(project[k]) for k in PROJECT_FIELDS}
-        record["category_group"] = fmt.category_group(project["category"])
-        record["band"] = int(bands[i])
-        record["sites"] = _plain(sites_of[i])
-        record["bidders"] = _plain(bidders_of[i])
-        record.update({k: _plain(project[k]) for k in PROVENANCE})
+        record = project_record(project, sites_of[i], bidders_of[i])
+        red_flags[i] = fmt.red_flag_bits(f["code"] for f in project["red_flags"])
+        bands[i] = record["band"]
         records.append(record)
 
     placed = [lookup.site(c) for c in components]

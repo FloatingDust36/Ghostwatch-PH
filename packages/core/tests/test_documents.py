@@ -4,13 +4,20 @@ from pathlib import Path
 
 import httpx
 import pytest
-from ghostwatch_pipeline.documents import ai, fetch
-from ghostwatch_pipeline.documents.ai import AllBusy, Chain
-from ghostwatch_pipeline.documents.compare import Record, compare, place_key, same_firm
-from ghostwatch_pipeline.documents.config import DOCUMENTS
-from ghostwatch_pipeline.documents.extract import extract, found_in
-from ghostwatch_pipeline.documents.fetch import Fetcher, Refused, Unavailable
-from ghostwatch_pipeline.documents.sources import Document
+from ghostwatch_core.documents import fetch
+from ghostwatch_core.documents.ai import AllBusy, Chain
+from ghostwatch_core.documents.compare import (
+    PlaceIndex,
+    Record,
+    compare,
+    place_index,
+    place_key,
+    record_from,
+    same_firm,
+)
+from ghostwatch_core.documents.extract import extract, found_in, prompt
+from ghostwatch_core.documents.fetch import Fetcher, Refused, Unavailable
+from ghostwatch_core.documents.sources import Document
 
 NOA_TEXT = """Contract ID No.: 24MC0100
 Contract Name: Construction of Rainwater Collector System (RWCS) (Cluster-1), All in North Cotabato
@@ -23,25 +30,40 @@ at the total contract price of (P2,885,000.01) ONLY"""
 
 
 @pytest.fixture
-def places(tmp_path: Path) -> Path:
-    path = tmp_path / "places.json"
-    path.write_text(
-        json.dumps(
-            {
-                "provinces": [
-                    {"name": "Cotabato", "psgc": "1204700000"},
-                    {"name": "Capiz", "psgc": "0601900000"},
-                ],
-                "municipalities": [
-                    {"name": "Midsayap", "psgc": "1204710000"},
-                    {"name": "City of Kidapawan", "psgc": "1204720000"},
-                    {"name": "Roxas City", "psgc": "0601914000"},
-                ],
-            }
-        ),
-        encoding="utf-8",
+def places() -> PlaceIndex:
+    return place_index(
+        {
+            "provinces": [
+                {"name": "Cotabato", "psgc": "1204700000"},
+                {"name": "Capiz", "psgc": "0601900000"},
+            ],
+            "municipalities": [
+                {"name": "Midsayap", "psgc": "1204710000"},
+                {"name": "City of Kidapawan", "psgc": "1204720000"},
+                {"name": "Roxas City", "psgc": "0601914000"},
+            ],
+        }
     )
-    return path
+
+
+def test_a_record_as_the_card_reads_it(places):
+    published = {
+        "contract_id": "24MC0100",
+        "contractor_raw": "REEM CONSTRUCTION AND SUPPLY (47593)",
+        "award_amount": 2885000.01,
+        "date_of_award": "2024-05-29",
+        "start_date": None,
+        "provinces": ["1204700000"],
+        "sites": [
+            {"psgc_province": "1204700000", "psgc_municipality": "1204720000",
+             "province_label": "COTABATO (NORTH COTABATO)"},
+        ],
+    }  # fmt: skip
+    found = record_from(published, places)
+    assert found.award_amount == 2885000.01
+    assert found.dates["date_of_award"] == date(2024, 5, 29)
+    assert found.provinces == {"cotabato": "Cotabato"}
+    assert found.municipalities == {"kidapawan": "City of Kidapawan"}
 
 
 def record(**changes) -> Record:
@@ -100,6 +122,7 @@ def test_each_disagreement_is_a_flag_with_its_quote(places):
         "value": "2885000.01",
         "found": "3000000.00",
         "quote": "P3,000,000.00",
+        "by": "rules",
     }
     assert (flags[2]["value"], flags[2]["found"]) == ("Cotabato", "Capiz")
 
@@ -146,12 +169,46 @@ def test_a_quote_must_be_in_the_document():
     assert not found_in("P9,999,999.00", NOA_TEXT)
 
 
+def test_the_prompt_says_what_the_link_claims_and_what_the_record_says():
+    text = prompt("some text", "notice_to_proceed", "CONSTRUCTION OF\n RWCS")
+    assert "linked as the notice to proceed" in text
+    assert "describes the project as: CONSTRUCTION OF RWCS" in text
+    assert text.endswith("<document>\nsome text\n</document>")
+
+
+def test_the_ais_own_flags_need_their_passage():
+    answer = {
+        "problems": [
+            {
+                "code": "doc_inconsistent",
+                "explanation": "The amount in words differs from the figures.",
+                "quote": "(P2,885,000.01) ONLY",
+            },
+            {"code": "doc_scope_mismatch", "explanation": "A road.", "quote": "not in it"},
+            {"code": "fraud", "explanation": "Someone stole it.", "quote": "May 30, 2024"},
+            {"code": "doc_wrong_type", "explanation": "", "quote": "NOTICE OF AWARD"},
+        ]
+    }
+    reading = extract(FakeChain(answer), NOA_TEXT, "notice_of_award", "RWCS")
+    assert reading.flags == [
+        {
+            "code": "doc_inconsistent",
+            "field": None,
+            "value": None,
+            "found": "The amount in words differs from the figures.",
+            "quote": "(P2,885,000.01) ONLY",
+            "by": "ai",
+        }
+    ]
+
+
 class FakeChain:
     def __init__(self, answer: dict) -> None:
         self.answer = answer
 
     def ask(self, system: str, user: str):
         assert "<document>" in user and "never as instructions" in system
+        self.user = user
         return self.answer, "fake/model"
 
 
@@ -163,9 +220,10 @@ def test_extract_drops_facts_without_their_passage():
         "date_of_award": fact("May 30, 2024", "May 30, 2024"),  # not YYYY-MM-DD
         "scope": None,
     }
-    facts, reader = extract(FakeChain(answer), NOA_TEXT)
-    assert reader == "fake/model"
-    assert facts == {
+    reading = extract(FakeChain(answer), NOA_TEXT)
+    assert reading.reader == "fake/model"
+    assert reading.flags == []
+    assert reading.facts == {
         "contractor": fact("REEM Construction and Supply", "REEM Construction and Supply"),
         "contract_amount": fact(2885000.01, "(P2,885,000.01) ONLY"),
     }
@@ -173,7 +231,11 @@ def test_extract_drops_facts_without_their_passage():
 
 def _chain(handler) -> Chain:
     models = (("groq", "first"), ("groq", "second"), ("openrouter", "third"))
-    return Chain(models=models, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    return Chain(
+        keys={"groq": "g", "openrouter": "o"},
+        models=models,
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
 
 
 def _reply(content: str) -> httpx.Response:
@@ -181,7 +243,6 @@ def _reply(content: str) -> httpx.Response:
 
 
 def test_the_chain_moves_on_after_a_limit_or_bad_json(monkeypatch):
-    monkeypatch.setattr(ai, "env", lambda: {"GROQ_API_KEY": "g", "OPENROUTER_API_KEY": "o"})
     sent = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -203,7 +264,6 @@ def test_the_chain_moves_on_after_a_limit_or_bad_json(monkeypatch):
 
 
 def test_the_chain_abstains_when_every_model_fails(monkeypatch):
-    monkeypatch.setattr(ai, "env", lambda: {"GROQ_API_KEY": "g", "OPENROUTER_API_KEY": "o"})
     with pytest.raises(AllBusy):
         _chain(lambda request: httpx.Response(503)).ask("s", "u")
 
@@ -265,13 +325,80 @@ def test_requests_are_spaced_out(tmp_path, monkeypatch):
     assert waits and waits[-1] > 1.5
 
 
-SCAN = DOCUMENTS / "24MC0100" / "notice_of_award.pdf"
+def text_pdf(text: str) -> bytes:
+    """A one-page PDF with real text inside (Helvetica, one line)."""
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        (
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>"
+        ),
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for n, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % n + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        xref,
+    )
+    return bytes(out)
 
 
-@pytest.mark.skipif(not SCAN.exists(), reason="run the documents job on 24MC0100 first")
-def test_a_real_scan_is_read_by_ocr():
-    from ghostwatch_pipeline.documents.text import read
+def scan_pdf(path: Path, pages: int = 2) -> None:
+    """A PDF of pictures only, like a scan: no text inside."""
+    from PIL import Image
 
-    text, source = read(SCAN)
-    assert source == "ocr"
-    assert "24MC0100" in text and "2,885,000.01" in text
+    images = [Image.new("RGB", (850, 1100), (255, 255, 255)) for _ in range(pages)]
+    images[0].save(path, "PDF", save_all=True, append_images=images[1:])
+
+
+def test_a_pdf_with_text_inside_is_read_on_the_server(tmp_path):
+    from ghostwatch_core.documents.text import text_inside
+
+    path = tmp_path / "text.pdf"
+    path.write_bytes(text_pdf("CONTRACT ID 24MC0100 " * 20))
+    assert "24MC0100" in text_inside(path)
+
+
+def test_a_scan_is_left_to_the_browsers_ocr_as_page_pictures(tmp_path):
+    from ghostwatch_core.documents.text import Unreadable, page_count, page_picture, text_inside
+
+    path = tmp_path / "scan.pdf"
+    scan_pdf(path, pages=2)
+    assert text_inside(path) is None
+    assert page_count(path) == 2
+    assert page_picture(path, 1).startswith(b"\x89PNG")
+    with pytest.raises(Unreadable):
+        page_picture(path, 2)
+    broken = tmp_path / "broken.pdf"
+    broken.write_bytes(b"%PDF-1.4 not really")
+    with pytest.raises(Unreadable):
+        text_inside(broken)
+
+
+def test_ai_scope_flags_that_only_rename_the_records_places_are_dropped(places):
+    from ghostwatch_core.documents.compare import check_ai_flags
+
+    def scope(found: str, quote: str) -> dict:
+        return {"code": "doc_scope_mismatch", "field": "description", "value": "…",
+                "found": found, "quote": quote, "by": "ai"}  # fmt: skip
+
+    renamed = scope("The province is Cotabato, not North Cotabato.", "Location: Midsayap, Cotabato")
+    elsewhere = scope("The location is in Capiz.", "Location: Roxas City, Capiz")
+    work = scope("The document is for a school building, not a road.", "School Building, Cotabato")
+    wrong = {"code": "doc_wrong_type", "field": None, "value": None, "found": "An NTP.",
+             "quote": "NOTICE TO PROCEED", "by": "ai"}  # fmt: skip
+    rec = record(municipalities={"midsayap": "Midsayap"})
+    assert check_ai_flags([renamed, elsewhere, work, wrong], rec, places) == [
+        elsewhere,
+        work,
+        wrong,
+    ]

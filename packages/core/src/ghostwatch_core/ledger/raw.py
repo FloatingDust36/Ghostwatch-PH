@@ -13,8 +13,6 @@ from pathlib import Path
 
 import duckdb
 
-from ghostwatch_pipeline.paths import HF_SNAPSHOT
-
 # Who ingested each row (B9 provenance): this code, as opposed to a person or another tool.
 INGESTED_BY = "ghostwatch_pipeline.ledger"
 
@@ -108,7 +106,7 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def open_raw(path: Path = HF_SNAPSHOT) -> RawSnapshot:
+def open_raw(path: Path) -> RawSnapshot:
     """The raw snapshot at `path`, checked against its PROVENANCE.json and the expected columns."""
     # utf-8-sig: the file may start with a byte-order mark (PowerShell writes one).
     provenance = json.loads((path.parent / "PROVENANCE.json").read_text(encoding="utf-8-sig"))
