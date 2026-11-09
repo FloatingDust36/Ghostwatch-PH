@@ -1,7 +1,7 @@
 // The site on Cloudflare (ADR 0033): static assets only, no Worker code. Build it with
 // `pnpm site <API address>` (into dist/), then upload it with `pnpm exec wrangler deploy`.
 {
-  "name": "ghostwatch-ph",
+  "name": "www", // its address: https://www.ghostwatchph.workers.dev (ADR 0034)
   "compatibility_date": "2026-11-09",
   "assets": {
     "directory": "./dist",

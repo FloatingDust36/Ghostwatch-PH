@@ -28,8 +28,8 @@ services:
       # The site on Cloudflare (ADR 0033): where the map's data is read from, which site may call
       # the API, and where invited staff land.
       - key: GHOSTWATCH_DATA
-        value: https://ghostwatch-ph.ghostwatch-web.workers.dev/data/latest
+        value: https://www.ghostwatchph.workers.dev/data/latest
       - key: GHOSTWATCH_SITE_ORIGINS
-        value: https://ghostwatch-ph.ghostwatch-web.workers.dev
+        value: https://www.ghostwatchph.workers.dev
       - key: GHOSTWATCH_STAFF_URL
-        value: https://ghostwatch-ph.ghostwatch-web.workers.dev/staff
+        value: https://www.ghostwatchph.workers.dev/staff
