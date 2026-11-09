@@ -43,6 +43,7 @@ import {
   searchFromFilters,
   type Filters,
 } from '../state/filters'
+import { AboutButton, AboutPanel } from './AboutPanel'
 import { AreaSummary } from './AreaSummary'
 import type { SiteItem } from './CardDetails'
 import { FilterChips } from './FilterChips'
@@ -133,6 +134,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
 
   const [filters, setFiltersState] = useState(() => filtersFromSearch(search, data.manifest))
   const [filtering, setFiltering] = useState(false) // the panel is open
+  const [about, setAbout] = useState(false) // "About this map" is open
   const active = isFiltering(filters)
   const matched = useMemo(
     () => (active ? matches(data.projects, data.sites, filters) : null),
@@ -397,6 +399,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         )}
       </AnimatePresence>
       <TopBar
+        end={<ThemeToggle theme={theme} onToggle={onToggleTheme} />}
         search={
           <SearchBox
             data={data}
@@ -414,9 +417,18 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         <FilterButton
           active={activeCount}
           open={filtering}
-          onClick={() => setFiltering((f) => !f)}
+          onClick={() => {
+            setAbout(false)
+            setFiltering((f) => !f)
+          }}
         />
-        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+        <AboutButton
+          open={about}
+          onClick={() => {
+            setFiltering(false)
+            setAbout((a) => !a)
+          }}
+        />
       </TopBar>
       <FilterChips
         manifest={data.manifest}
@@ -435,6 +447,9 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             onClose={() => setFiltering(false)}
           />
         )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {about && <AboutPanel manifest={data.manifest} onClose={() => setAbout(false)} />}
       </AnimatePresence>
       {summary && !open && onMap && (
         <AreaSummary

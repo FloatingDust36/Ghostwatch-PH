@@ -34,7 +34,7 @@
 }
 
 .shine {
-  fill: #ffffff;
+  fill: var(--sun-shine);
   opacity: 0.45;
 }
 
@@ -99,5 +99,27 @@
   from {
     opacity: 0;
     transform: translate(-12px, 8px) scale(0.6);
+  }
+}
+
+/* Phones: the name sits centered above the pin, clear of the map controls on the right
+   (16 px gutter, 48 px controls, 8 px gap on each side of the screen). */
+@media (max-width: 720px) {
+  .label {
+    left: -150px;
+    right: -150px;
+    bottom: 56px;
+    width: max-content;
+    max-width: calc(100vw - 2 * (var(--gutter) + 48px + var(--space-2)));
+    margin: 0 auto;
+    transform-origin: 50% 100%;
+    animation-name: pop-up;
+  }
+}
+
+@keyframes pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
   }
 }

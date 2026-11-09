@@ -32,7 +32,7 @@
 /* --- Map controls: compass, zoom, my location (top right, under the top bar) --- */
 
 .screen :global(.maplibregl-ctrl-top-right) {
-  top: 76px;
+  top: var(--bar-bottom);
   right: calc(var(--gutter) - 10px);
   z-index: 4; /* above the "not pinned" badges, which sit above the columns */
 }

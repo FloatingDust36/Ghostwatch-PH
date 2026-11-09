@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { RED_FLAG_CODES } from '../data'
 import { hasRealData, realProject } from '../test/realData'
-import { documentName, explainRedFlags, RED_FLAG_LABELS } from './redFlags'
+import { documentName, explainRedFlags, RED_FLAG_CHECKS, RED_FLAG_LABELS } from './redFlags'
 import { shortDate } from './timeline'
 
 const titles = async (contractId: string) =>
@@ -83,6 +83,10 @@ describe.skipIf(!hasRealData)('explainRedFlags, on real projects', () => {
 describe('red flag names', () => {
   it('has a short name for every code', () => {
     for (const code of RED_FLAG_CODES) expect(RED_FLAG_LABELS[code]).toBeTruthy()
+  })
+
+  it('says what every code checks', () => {
+    for (const code of RED_FLAG_CODES) expect(RED_FLAG_CHECKS[code]).toMatch(/.$/)
   })
 
   it('names the documents', () => {

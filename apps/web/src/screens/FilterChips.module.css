@@ -1,7 +1,7 @@
 /* Under the top bar, right-aligned, left of the map controls. */
 .chips {
   position: absolute;
-  top: 78px;
+  top: calc(var(--bar-bottom) + 2px);
   right: 76px;
   left: calc(var(--gutter) + 380px + var(--space-4)); /* clear of an open card */
   margin: 0;

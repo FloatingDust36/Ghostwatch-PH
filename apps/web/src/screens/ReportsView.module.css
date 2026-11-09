@@ -97,7 +97,7 @@
 
 @media (max-width: 720px) {
   .panel {
-    top: 76px;
+    top: var(--bar-bottom);
     padding: var(--space-3);
   }
 }

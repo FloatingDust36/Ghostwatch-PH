@@ -15,6 +15,22 @@ export const RED_FLAG_LABELS: Record<RedFlagCode, string> = {
   awarded_before_advertised: 'Awarded before it was advertised',
 }
 
+/** What each red flag checks, in one sentence ("About this map"). */
+export const RED_FLAG_CHECKS: Record<RedFlagCode, string> = {
+  no_components: 'The record lists no part of the work, so there is nothing to put on the map.',
+  no_coordinates: 'A component has no coordinates, so it can’t be pinned.',
+  far_offshore:
+    'A component’s coordinates are more than 15 km from any barangay, beyond any city’s or municipality’s waters.',
+  province_empty: 'A component’s province is left blank.',
+  region_empty: 'A component’s region is left blank.',
+  location_mismatch:
+    'A component’s province or region label names a different place than its coordinates.',
+  placeholder_date: 'A date is recorded as 1 January 1900, a stand-in for a missing one.',
+  budget_zero: 'The budget is recorded as ₱0.',
+  completed_before_start: 'The completion date comes before the start date.',
+  awarded_before_advertised: 'The award date comes before the advertisement date.',
+}
+
 export interface RedFlagText {
   /** What the record shows, with its numbers: "3 of 12 components are labelled CAPIZ…". */
   title: string

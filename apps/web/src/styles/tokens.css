@@ -15,6 +15,7 @@
   --on-accent: #ffffff;
   --sun: #f2b705;
   --sun-ink: #5c4200;
+  --sun-shine: #ffffff;
   /* The veil over the map outside the place in focus: washes out in light, darkens in dark. */
   --veil: #ffffff;
   --veil-opacity: 0.8;
@@ -59,10 +60,18 @@
   --space-5: 20px;
   --space-7: 28px;
   --gutter: 16px;
+  /* Where floating panels start, under the map's top bar (two rows on phones). */
+  --bar-bottom: 76px;
 
   /* Motion (CSS transitions; Motion for React springs live in TypeScript) */
   --duration-press: 120ms;
   --duration-theme: 400ms;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --bar-bottom: 132px;
+  }
 }
 
 :root[data-theme='dark'] {

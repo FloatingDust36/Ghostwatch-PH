@@ -42,10 +42,10 @@
 .panel {
   composes: tile from '../styles/tile.module.css';
   position: absolute;
-  top: 76px;
+  top: var(--bar-bottom);
   right: var(--gutter);
   width: min(380px, calc(100% - 2 * var(--gutter)));
-  max-height: calc(100% - 76px - var(--gutter));
+  max-height: calc(100% - var(--bar-bottom) - var(--gutter));
   display: flex;
   flex-direction: column;
   border-radius: var(--radius-xl);

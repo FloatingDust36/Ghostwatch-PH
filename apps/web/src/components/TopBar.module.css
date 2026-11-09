@@ -52,8 +52,38 @@
   margin-left: 0;
 }
 
-/* Phones: the logo without the wordmark, so the search box has room. */
+/* Phones: two rows (brand, search, theme; then the actions), and the logo without the wordmark,
+   so the search box has room. */
 @media (max-width: 720px) {
+  .bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'brand search end'
+      'actions actions actions';
+    gap: var(--space-2);
+  }
+
+  .brand {
+    grid-area: brand;
+  }
+
+  .end {
+    grid-area: end;
+  }
+
+  .actions,
+  .search + .actions {
+    grid-area: actions;
+    margin-left: 0;
+    gap: var(--space-2);
+  }
+
+  /* The view switch on the left, the panel buttons on the right. */
+  .actions > :first-child {
+    margin-right: auto;
+  }
+
   .word {
     display: none;
   }
@@ -64,7 +94,8 @@
   }
 
   .search {
-    flex: 1 1 auto;
+    grid-area: search;
+    margin-left: 0;
     min-width: 0;
   }
 }
