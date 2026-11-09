@@ -5,6 +5,9 @@ import type { SiteItem } from './CardDetails'
 import { ProjectCard } from './ProjectCard'
 import { offMapPlace, pinnedSites, projectPlace } from './useOpenProject'
 
+// No network in unit tests: no project's documents have been read here.
+vi.mock('../api/documents', () => ({ documentFindings: async () => [] }))
+
 /** The card as the map opens it for a real project: its band, place, and sites. */
 async function setup(
   contractId: string,

@@ -1,8 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { DocumentFinding } from '../api/documents'
 import { shortDate } from '../format/timeline'
 import { hasRealData, realProject } from '../test/realData'
 import { CardDetails } from './CardDetails'
+
+// The document check reads Supabase; here it gets fixed findings (or none) instead.
+const findings = vi.hoisted(() => ({ value: [] as DocumentFinding[] }))
+vi.mock('../api/documents', () => ({ documentFindings: async () => findings.value }))
 
 async function setup(contractId: string) {
   const { project } = await realProject(contractId)
@@ -89,5 +94,56 @@ describe.skipIf(!hasRealData)('CardDetails, on real projects', () => {
     open(/Documents/)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(screen.getAllByText('Not recorded')).toHaveLength(4)
+  })
+})
+
+describe.skipIf(!hasRealData)('CardDetails, document check', () => {
+  it('stays hidden until the project’s documents are read (24MC0100)', async () => {
+    findings.value = []
+    await setup('24MC0100')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByRole('button', { name: /Document check/ })).not.toBeInTheDocument()
+  })
+
+  it('shows each read document, with the passage where it differs (24MC0100)', async () => {
+    findings.value = [
+      {
+        doc_type: 'contract_agreement',
+        url: 'https://dcs.infrawatch.ph/contract_agreement/24MC0100/ca_24mc0100.pdf',
+        status: 'read',
+        reader: 'groq/openai/gpt-oss-120b',
+        red_flags: [],
+        checked_at: '2026-11-09T00:00:00Z',
+      },
+      {
+        doc_type: 'notice_of_award',
+        url: 'https://dcs.infrawatch.ph/notice_of_award/24MC0100/24mc0100.pdf',
+        status: 'read',
+        reader: 'groq/openai/gpt-oss-120b',
+        red_flags: [
+          {
+            code: 'doc_amount_mismatch',
+            field: 'award_amount',
+            value: '2885000.01',
+            found: '3000000.00',
+            quote: 'P3,000,000.00',
+          },
+        ],
+        checked_at: '2026-11-09T00:00:00Z',
+      },
+    ]
+    await setup('24MC0100')
+    const button = await screen.findByRole('button', { name: /Document check/ })
+    expect(button).toHaveTextContent('1')
+    fireEvent.click(button)
+    const items = screen.getAllByRole('link', { name: /Notice of award|Contract agreement/ })
+    expect(items.map((a) => a.textContent)).toEqual(['Notice of award', 'Contract agreement'])
+    expect(screen.getByText('A different contract amount')).toBeInTheDocument()
+    expect(
+      screen.getByText('The notice of award says ₱3,000,000.00; the record says ₱2,885,000.01.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('P3,000,000.00')).toBeInTheDocument()
+    expect(screen.getByText('Agrees with the record')).toBeInTheDocument()
+    expect(screen.getByText(/by gpt-oss-120b/)).toBeInTheDocument()
   })
 })

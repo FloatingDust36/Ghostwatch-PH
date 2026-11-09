@@ -5,6 +5,8 @@ import { contractorName, NOT_RECORDED, pesoExact } from '../format/record'
 import { documentName, explainRedFlags } from '../format/redFlags'
 import { gapHeight, gapText, shortDate, timeline } from '../format/timeline'
 import styles from './CardDetails.module.css'
+import { useDocumentFindings } from '../state/documentFindings'
+import { DocumentCheck } from './DocumentCheck'
 
 const reveal = {
   initial: { height: 0, opacity: 0 },
@@ -245,6 +247,11 @@ export function CardDetails({
 }) {
   const redFlags = explainRedFlags(project).length
   const documents = DOCUMENTS.filter((doc) => project[`${doc}_url`]).length
+  const findings = useDocumentFindings(project.contract_id)
+  const differences = findings?.reduce(
+    (n, f) => n + (f.status === 'read' ? f.red_flags.length : 0),
+    0,
+  )
   return (
     <div className={styles.details}>
       {redFlags === 0 ? (
@@ -271,6 +278,11 @@ export function CardDetails({
       <Disclosure label="Documents" count={documents}>
         <Documents project={project} />
       </Disclosure>
+      {findings && findings.length > 0 && (
+        <Disclosure label="Document check" count={differences}>
+          <DocumentCheck findings={findings} />
+        </Disclosure>
+      )}
     </div>
   )
 }
