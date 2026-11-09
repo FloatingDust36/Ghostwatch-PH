@@ -187,22 +187,28 @@ export function ProjectTable({
   )
 }
 
-/** The Map / Table switch in the top bar. */
-export function ViewSwitch({
-  table,
-  onChange,
-}: {
-  table: boolean
-  onChange: (table: boolean) => void
-}) {
+export type View = 'map' | 'table' | 'reports'
+
+const VIEWS: { view: View; label: string }[] = [
+  { view: 'map', label: 'Map' },
+  { view: 'table', label: 'Table' },
+  { view: 'reports', label: 'Reports' },
+]
+
+/** The Map / Table / Reports switch in the top bar. */
+export function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
   return (
     <div className={styles.switch} role="group" aria-label="View">
-      <button type="button" aria-pressed={!table} onClick={() => onChange(false)}>
-        Map
-      </button>
-      <button type="button" aria-pressed={table} onClick={() => onChange(true)}>
-        Table
-      </button>
+      {VIEWS.map((v) => (
+        <button
+          key={v.view}
+          type="button"
+          aria-pressed={view === v.view}
+          onClick={() => onChange(v.view)}
+        >
+          {v.label}
+        </button>
+      ))}
     </div>
   )
 }

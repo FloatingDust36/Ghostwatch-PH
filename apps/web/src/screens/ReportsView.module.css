@@ -1,0 +1,103 @@
+/* The Reports view: the same panel as the table, under the top bar, over the map. */
+.panel {
+  composes: tile from '../styles/tile.module.css';
+  position: absolute;
+  top: 88px;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-xl);
+  z-index: 4; /* under the top bar, filter panel, and project card */
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.problem {
+  margin: 0;
+  color: var(--b2);
+  font-weight: var(--weight-label);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.feed {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-4);
+  max-width: 760px;
+}
+
+.report {
+  composes: tile from '../styles/tile.module.css';
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.report p {
+  margin: 0;
+}
+
+.meta {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.meta a {
+  color: var(--accent);
+  font-weight: var(--weight-label);
+}
+
+.place {
+  font-weight: var(--weight-strong);
+}
+
+.body {
+  white-space: pre-wrap;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-2);
+}
+
+.photos img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+}
+
+.project {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-label);
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .panel {
+    top: 76px;
+    padding: var(--space-3);
+  }
+}

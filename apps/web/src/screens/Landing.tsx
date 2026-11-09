@@ -41,7 +41,7 @@ export function Landing() {
             <Link to="/report" className={page.secondary}>
               Report a project
             </Link>
-            <Link to="/reports" className={page.secondary}>
+            <Link to="/map" search={{ view: 'reports' }} className={page.secondary}>
               Read citizen reports
             </Link>
           </div>
@@ -74,8 +74,11 @@ export function Landing() {
               <p>
                 Anyone can report what they see on the ground, without an account, and follow it
                 with a tracking code. Reviewers remove names, faces, and plate numbers before
-                anything is published. <Link to="/reports">Read the reports</Link> ·{' '}
-                <Link to="/track">Track yours</Link>
+                anything is published.{' '}
+                <Link to="/map" search={{ view: 'reports' }}>
+                  Read the reports
+                </Link>{' '}
+                · <Link to="/track">Track yours</Link>
               </p>
             </li>
           </ol>

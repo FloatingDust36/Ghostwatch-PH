@@ -59,7 +59,8 @@ import {
   useOpenProject,
 } from './useOpenProject'
 import { publishedCount } from '../api/feed'
-import { ProjectTable, ViewSwitch } from './ProjectTable'
+import { ProjectTable, ViewSwitch, type View as ScreenView } from './ProjectTable'
+import { ReportsView } from './ReportsView'
 import { Welcome } from './Welcome'
 
 export function MapScreen() {
@@ -117,14 +118,18 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const [notice, setNotice] = useState<string | null>(null)
   // Not over the table, nor when a link already says where to look.
   const [welcome, setWelcome] = useState(() =>
-    shouldShowWelcome(initialView !== undefined || search.view === 'table'),
+    shouldShowWelcome(initialView !== undefined || search.view !== undefined),
   )
   const [locateSignal, setLocateSignal] = useState(0)
   const lookup = usePlaceLookup(data)
   const { [MAP_ID]: map } = useMap()
-  const table = search.view === 'table'
-  const showTable = (on: boolean) =>
-    void navigate({ search: (prev) => ({ ...prev, view: on ? ('table' as const) : undefined }) })
+  // Map, Table, or Reports: the same projects and filters, three ways to look at them.
+  const screenView: ScreenView = search.view ?? 'map'
+  const onMap = screenView === 'map'
+  const showView = (view: ScreenView) =>
+    void navigate({ search: (prev) => ({ ...prev, view: view === 'map' ? undefined : view }) })
+  // The Reports view's search, kept here so a card can open it on its project.
+  const [reportQuery, setReportQuery] = useState('')
 
   const [filters, setFiltersState] = useState(() => filtersFromSearch(search, data.manifest))
   const [filtering, setFiltering] = useState(false) // the panel is open
@@ -340,8 +345,17 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         <AreaFocus focus={focus} colors={mapColors} />
       </ProjectMap>
       {/* The card names the place while it is open, so the pin steps aside. */}
-      {!open && !table && <CenterPin lifted={moving} place={place} />}
-      {table && (
+      {!open && onMap && <CenterPin lifted={moving} place={place} />}
+      {screenView === 'reports' && (
+        <ReportsView
+          data={data}
+          keep={matched?.projects ?? null}
+          query={reportQuery}
+          onQuery={setReportQuery}
+          onOpen={(index) => show(index, null, 'stay')}
+        />
+      )}
+      {screenView === 'table' && (
         <ProjectTable
           data={data}
           keep={matched?.projects ?? null}
@@ -359,6 +373,10 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             onMap={pinnedSites(data, open.index).length > 0}
             offMap={offMapPlace(data, lookup, open.index, open.project)}
             publishedReports={reportCount && reportCount.id === openId ? reportCount.count : null}
+            onShowReports={() => {
+              setReportQuery(open.project?.contract_id ?? '')
+              showView('reports')
+            }}
             sites={openSites}
             currentSite={open.site}
             onShowSite={showSite}
@@ -392,7 +410,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           />
         }
       >
-        <ViewSwitch table={table} onChange={showTable} />
+        <ViewSwitch view={screenView} onChange={showView} />
         <FilterButton
           active={activeCount}
           open={filtering}
@@ -418,7 +436,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           />
         )}
       </AnimatePresence>
-      {summary && !open && !table && (
+      {summary && !open && onMap && (
         <AreaSummary
           text={summary.text}
           unpinned={summary.unpinned.length}
@@ -427,7 +445,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           }
         />
       )}
-      {!table && (
+      {onMap && (
         <Legend
           bands={data.manifest.lookups.bands}
           grouped={zoom < COLUMNS_FROM_ZOOM}

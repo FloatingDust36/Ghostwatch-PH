@@ -48,6 +48,7 @@ export function ProjectCard({
   currentSite = null,
   onShowSite = () => {},
   publishedReports = null,
+  onShowReports = () => {},
   from,
   onClose,
 }: {
@@ -68,6 +69,8 @@ export function ProjectCard({
   onShowSite?: (row: number) => void
   /** How many citizen reports about it are published (null until known). */
   publishedReports?: number | null
+  /** Show those reports (the Reports view, searched for this project). */
+  onShowReports?: () => void
   /** The clicked column on screen, for the grow animation; null when opened from a link. */
   from: ScreenPoint | null
   onClose: () => void
@@ -152,14 +155,11 @@ export function ProjectCard({
             Report what you see at this project
           </a>
           {publishedReports !== null && publishedReports > 0 && (
-            <a
-              className={styles.reports}
-              href={`/reports?project=${encodeURIComponent(project.contract_id)}`}
-            >
+            <button type="button" className={styles.reports} onClick={onShowReports}>
               {publishedReports === 1
                 ? '1 published citizen report'
                 : `${publishedReports} published citizen reports`}
-            </a>
+            </button>
           )}
         </>
       ) : (

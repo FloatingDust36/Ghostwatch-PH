@@ -157,7 +157,13 @@
 /* Published citizen reports about this project, in the feed. */
 .reports {
   display: block;
+  width: 100%;
   margin-top: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
   text-align: center;
   font-size: var(--text-sm);
   font-weight: var(--weight-label);
