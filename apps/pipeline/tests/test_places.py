@@ -1,9 +1,14 @@
-"""Official places: reading PSA's PSGC and matching NAMRIA's shapes to it (ADR 0016)."""
+"""Official places: reading PSA's PSGC and matching NAMRIA's shapes to it (ADR 0016).
 
-import openpyxl
+Checked on PSA's real files and NAMRIA's real barangay shapes, matched once per test run."""
+
+import pyogrio
 import pytest
+from ghostwatch_pipeline.paths import HDX_BOUNDARIES, PSGC_CHANGES, PSGC_DATAFILE
 from ghostwatch_pipeline.places.match import Shape, match, norm
-from ghostwatch_pipeline.places.psgc import Changes, Psgc, read_changes, read_psgc
+from ghostwatch_pipeline.places.psgc import read_changes, read_psgc
+
+HAS_FILES = PSGC_DATAFILE.exists() and PSGC_CHANGES.exists() and HDX_BOUNDARIES.exists()
 
 
 @pytest.mark.parametrize(
@@ -25,126 +30,113 @@ def test_different_names_stay_different():
     assert norm("Mambog 3") != norm("Mambog 4")
 
 
-def write_book(path, sheet: str, rows: list[list]) -> None:
-    book = openpyxl.Workbook()
-    book.active.title = sheet
-    for row in rows:
-        book.active.append(row)
-    book.save(path)
+@pytest.fixture(scope="module")
+def psgc():
+    if not HAS_FILES:
+        pytest.skip("PSA's files or NAMRIA's shapes missing")
+    return read_psgc(PSGC_DATAFILE)
 
 
-def test_reads_the_psgc_and_its_hierarchy(tmp_path):
-    rows = [
-        ["10-digit PSGC", "Name", "Correspondence Code", "Geographic Level"],
-        ["1300000000", "National Capital Region (NCR)", "130000000", "Reg"],
-        ["1380600000", "City of Manila", "133900000", "City"],
-        ["1380610000", "Malate", "133910000", "SubMun"],
-        ["1380610029", "Barangay 714", "133910029", "Bgy"],
-        ["0300000000", "Region III (Central Luzon)", "030000000", "Reg"],
-        ["0301400000", "Bulacan", "031400000", "Prov"],
-        ["0301410000", "City of Malolos", "031410000", "City"],
-        ["0301410001", "Anilao", "031410001", "Bgy"],
+@pytest.fixture(scope="module")
+def changes(psgc):
+    return read_changes(PSGC_CHANGES)
+
+
+@pytest.fixture(scope="module")
+def shapes(psgc) -> list[Shape]:
+    """NAMRIA's barangay shapes (their codes and names; the outlines aren't needed here)."""
+    gdb = next(HDX_BOUNDARIES.rglob("*.gdb"))
+    while any(child.suffix == ".gdb" for child in gdb.iterdir()):
+        gdb = next(child for child in gdb.iterdir() if child.suffix == ".gdb")
+    columns = ["adm4_pcode", "adm4_name", "adm3_name", "adm3_pcode"]
+    meta, _, _, fields = pyogrio.raw.read(
+        gdb, layer="phl_admin4", columns=columns, read_geometry=False
+    )
+    f = dict(zip(meta["fields"], fields, strict=True))
+    return [
+        Shape(code.removeprefix("PH"), name, town, town_code)
+        for code, name, town, town_code in zip(
+            f["adm4_pcode"], f["adm4_name"], f["adm3_name"], f["adm3_pcode"], strict=True
+        )
     ]
-    write_book(tmp_path / "psgc.xlsx", "PSGC", rows)
-    psgc = read_psgc(tmp_path / "psgc.xlsx")
-    assert sorted(psgc.barangays()) == ["0301410001", "1380610029"]
+
+
+@pytest.fixture(scope="module")
+def result(shapes, psgc, changes):
+    return match(shapes, psgc, changes)
+
+
+def shape(shapes: list[Shape], name: str, town: str) -> int:
+    """The index of the one shape with this name in this town."""
+    (i,) = [i for i, s in enumerate(shapes) if s.name == name and town in s.town]
+    return i
+
+
+def test_reads_the_psgc_and_its_hierarchy(psgc):
+    assert psgc.names["1380610029"] == "Barangay 714"
     assert psgc.by_old_code["133910029"] == "1380610029"
-    assert psgc.town_of("1380610029") == "1380600000"  # Manila's district -> the city
+    assert psgc.town_of("1380610029") == "1380600000"  # Manila's district (Malate) -> the city
     assert psgc.town_of("0301410001") == "0301410000"
     assert psgc.province_of("0301410001") == "0301400000"
     assert psgc.province_of("1380610029") is None  # NCR cities are in no province
     assert psgc.region_of("0301410001") == "0300000000"
 
 
-def test_reads_merges_divisions_and_renamings(tmp_path):
-    rows = [
-        ["SUMMARY OF CHANGES"],
-        ["July - September 2023 Updates"],
-        ["Region/Province/Municipal/Bgy. Name", "Unit Type", "New Code", "Mother Unit/Old Name", "Old Code"],
-        ["Barangay Mabolo, City of Bacoor, Cavite", "Merging of barangays", "0402103080", "Mabolo I", "0402103011"],
-        [None, None, None, "Mabolo II", "0402103037"],
-        [None, None, None, "Mabolo III", "0402103038"],
-        ["Barangay 176-A, City of Caloocan", "Division of barangay", "1380100189", "Barangay 176, City of Caloocan", "1380100176"],
-        ["Barangay 176-B, City of Caloocan", "Division of barangay", "1380100190", None, None],
-        ["Barangay Angoyao, City of Marawi", "Newly created barangay", "1903617146", "Patani", "1903617099"],
-        ["Barangay Gimiranat East, La Paz, Leyte", "Correction of name", "0803728015", "Gimenarat East", "0803728015"],
-        ["Barangay Poblacion, Parang, Sulu", "Transferred barangay", "0906609035", "BARMM", "1906609035"],
-    ]  # fmt: skip
-    write_book(tmp_path / "changes.xlsx", "2001-present-copy", rows)
-    changes = read_changes(tmp_path / "changes.xlsx")
-    assert changes.merges == {"0402103080": ["0402103011", "0402103037", "0402103038"]}
-    assert changes.divisions == {"1380100176": ("Barangay 176", ["1380100189", "1380100190"])}
-    assert changes.carved == {"1903617146": "1903617099"}
-    assert changes.renamed == {"0803728015": "Gimiranat East"}
-    assert changes.recoded == {"1906609035": "0906609035"}
-
-
-def tiny_psgc() -> Psgc:
-    names = {
-        "0300000000": "Region III", "0301400000": "Bulacan", "0301410000": "City of Malolos",
-        "0301410001": "Anilao", "0301410002": "Santa Maria", "0301410003": "Cubcubbuot",
-        "0400000000": "Region IV-A", "0402103000": "City of Bacoor", "0402103080": "Mabolo",
-        "1300000000": "NCR", "1380100000": "City of Caloocan", "1380100189": "Barangay 176-A",
-        "1380100190": "Barangay 176-B", "1380600000": "City of Manila", "1380610000": "Malate",
-        "1380610029": "Barangay 714", "1900000000": "BARMM", "1999901000": "Pahamuddin",
-        "1999901001": "Balacayon", "1999901002": "Buricain", "1999901003": "Lower Baguer",
-    }  # fmt: skip
-    levels = {code: "Bgy" for code in names}
-    for code in ("0300000000", "0400000000", "1300000000", "1900000000"):
-        levels[code] = "Reg"
-    levels["0301400000"] = "Prov"
-    for code in ("0301410000", "0402103000", "1380100000", "1380600000", "1999901000"):
-        levels[code] = "City"
-    levels["1380610000"] = "SubMun"
-    return Psgc(names, levels, by_old_code={"031410002": "0301410002"})
-
-
-def test_every_matching_rule():
-    psgc = tiny_psgc()
-    changes = Changes(
-        merges={"0402103080": ["0402103011", "0402103037"]},
-        divisions={"1380100176": ("Barangay 176", ["1380100189", "1380100190"])},
+def test_reads_merges_divisions_and_renamings(changes):
+    assert changes.merges["0402103080"] == ["0402103011", "0402103037", "0402103038"]  # Mabolo
+    assert changes.divisions["1380100176"] == (
+        "Barangay 176",
+        [f"13801001{n}" for n in range(89, 95)],  # Barangay 176-A to 176-F, Caloocan
     )
-    shapes = [
-        Shape("0301410001", "Anilao", "City of Malolos", "PH0301410"),  # same code
-        Shape("0301410002", "Sta. Maria", "City of Malolos", "PH0301410"),  # same code, abbreviated
-        Shape("0301410003", "Cubcubboot", "City of Malolos", "PH0301410"),  # similar spelling
-        Shape("0402103011", "Mabolo I", "Bacoor City", "PH0402103"),  # merged
-        Shape("0402103037", "Mabolo II", "Bacoor City", "PH0402103"),  # merged
-        Shape("1307501176", "Barangay 176", "Caloocan City", "PH1307501"),  # divided
-        Shape("1303901714", "Barangay 714", "City of Manila", "PH1303901"),  # same name, same town
-        Shape("1204701001", "Balacayon", "Special Geographic Area - Pigkawayan", "PH1204799"),
-        Shape("1204701002", "Buricain", "Special Geographic Area - Pigkawayan", "PH1204799"),
-        Shape("1204701003", "Lower Baguer", "Special Geographic Area - Pigkawayan", "PH1204799"),
-        Shape("0931700901", "Watershed Area under Jurisdiction of Zamboanga City", "Zamboanga", "PH0931700"),
-        Shape("0102899999", "Nowhere", "Adams", "PH0102801"),  # unmatched
-    ]  # fmt: skip
-    result = match(shapes, psgc, changes)
-    codes = {i: code for i, (code, _) in result.codes.items()}
-    assert codes[0] == "0301410001"
-    assert codes[1] == "0301410002"
-    assert codes[2] == "0301410003" and "similar" in result.codes[2][1]
-    assert result.merged == {"0402103080": [3, 4]}
-    assert result.divided[5] == ("Barangay 176 (now Barangay 176-A to Barangay 176-B)",
-                                 ["1380100189", "1380100190"])  # fmt: skip
-    assert codes[6] == "1380610029"
-    assert [codes[i] for i in (7, 8, 9)] == ["1999901001", "1999901002", "1999901003"]
-    assert result.not_barangays == [10]
-    assert result.unmatched == [11]
-    assert result.no_shape == []
-    assert len(set(codes.values())) == len(codes)  # no code given twice
+    assert changes.carved["1903617146"] == "1903617099"  # Angoyao, from Patani (Marawi)
+    assert changes.renamed["0803728015"] == "Gimiranat East"
+    assert changes.recoded["1906609035"] == "0906609035"  # transferred out of BARMM
 
 
-def test_same_named_barangays_in_one_town_match_by_exact_name():
-    names = {"1900000000": "BARMM", "1908837000": "Shariff Saydona Mustapha",
-             "1908837011": "Pagatin", "1908837016": "Pagatin (Pagatin I)"}  # fmt: skip
-    levels = {"1900000000": "Reg", "1908837000": "Mun", "1908837011": "Bgy", "1908837016": "Bgy"}
-    shapes = [
-        Shape("1503837016", "Pagatin (Pagatin I)", "Shariff Saydona Mustapha", "PH1503837"),
-        Shape("1503837011", "Pagatin", "Shariff Saydona Mustapha", "PH1503837"),
-    ]
-    result = match(shapes, Psgc(names, levels), Changes())
-    assert {i: code for i, (code, _) in result.codes.items()} == {
-        0: "1908837016",
-        1: "1908837011",
+@pytest.mark.parametrize(
+    ("name", "town", "code", "reason"),
+    [
+        ("Anilao", "Malolos", "0301410001", "same code"),
+        ("Maragondong", "Dagami", "0803717033", "same code, similar spelling (review)"),
+        ("Agapito del Rosario", "Angeles City", "0330100001", "PSA correspondence or transfer"),
+        ("Barangay 714", "Manila", "1380610029", "same name, same town"),  # in Malate (SubMun)
+        ("Balacayon", "Pigkawayan", "1999905001", "town renamed or created, same name"),
+        # Two same-named barangays in one town, told apart by their exact names
+        ("Pagatin", "Shariff Saydona Mustapha", "1908821012", "exact same name, still unmatched"),
+        ("Pagatin (Pagatin I)", "Shariff Saydona Mustapha", "1908821013",
+         "exact same name, still unmatched"),
+    ],
+)  # fmt: skip
+def test_every_matching_rule(shapes, result, name, town, code, reason):
+    assert result.codes[shape(shapes, name, town)] == (code, reason)
+
+
+def test_merged_divided_and_not_barangays(shapes, result):
+    mabolo = [shape(shapes, f"Mabolo {n}", "Bacoor") for n in ("I", "II", "III")]
+    assert sorted(result.merged["0402103080"]) == sorted(mabolo)
+    divided = shape(shapes, "Barangay 176", "Caloocan")
+    assert result.divided[divided] == (
+        "Barangay 176 (now Barangay 176-A to Barangay 176-F)",
+        [f"13801001{n}" for n in range(89, 95)],
+    )
+    park = shape(shapes, "Pasonanca Natural Park under Jurisdiction of Zamboanga City", "Zamboanga")
+    assert park in result.not_barangays
+    assert shape(shapes, "Kawit Occidental", "Sultan Naga Dimaporo") in result.unmatched
+
+
+def test_counts_and_no_code_given_twice(result):
+    assert result.reasons() == {
+        "same code": 36_633,
+        "PSA correspondence or transfer": 4_062,
+        "same name, same town": 1_207,
+        "town renamed or created, same name": 60,
+        "merged (old shapes joined)": 45,
+        "not a barangay": 21,
+        "unmatched": 9,
+        "same code, similar spelling (review)": 5,
+        "exact same name, still unmatched": 5,
+        "divided (one shape for its parts)": 1,
     }
+    assert len(result.no_shape) == 14
+    codes = [code for code, _ in result.codes.values()]
+    assert len(set(codes)) == len(codes)

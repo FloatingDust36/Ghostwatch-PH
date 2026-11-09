@@ -1,174 +1,125 @@
-"""Where each component is (A1 step 5; ADR 0020, ADR 0021)."""
+"""Where each component is (A1 step 5; ADR 0020, ADR 0021), checked on the real ledger.
+
+No real example, so untested (A1 plan, step 11): a label naming no official place (every real
+label names one, test_ledger_placenames), and a component with only a region label."""
 
 import numpy as np
 import pytest
-import shapely
 from ghostwatch_core.ledger.components import build_components
-from ghostwatch_core.ledger.placenames import PlaceNames
 from ghostwatch_core.ledger.projects import build_projects
-from ghostwatch_core.ledger.raw import connect, open_raw
-from ghostwatch_core.ledger.sites import BarangayShapes, place_components
-from ghostwatch_pipeline.ledger.reference import read_barangay_shapes
-from ghostwatch_pipeline.paths import HF_SNAPSHOT, PLACES, PSGC_DATAFILE
-from ghostwatch_pipeline.places.psgc import Psgc, read_psgc
-
-# Two barangays side by side in Malolos, and a strip of land with no barangay code, all on land
-# between 120.0° and 120.3° E. West of 120.0° is water.
-SHAPES = BarangayShapes(
-    shapes=np.array(
-        [
-            shapely.box(120.0, 14.0, 120.1, 14.1),
-            shapely.box(120.1, 14.0, 120.2, 14.1),
-            shapely.box(120.2, 14.0, 120.3, 14.1),
-        ]
-    ),
-    barangay=np.array(["0301410001", "0301410002", ""], dtype=object),
-    town=np.array(["0301410000", "0301410000", "0301410000"], dtype=object),
-)
-PSGC = Psgc(
-    names={
-        "0300000000": "Region III (Central Luzon)",
-        "0301400000": "Bulacan",
-        "0301410000": "City of Malolos",
-    },
-    levels={"0300000000": "Reg", "0301400000": "Prov", "0301410000": "City"},
-)
-NAMES = PlaceNames.from_psgc(PSGC)
-MALOLOS = ("0301410000", "0301400000", "0300000000")
-
-
-def test_points_in_a_shape_and_near_one():
-    found, distance = SHAPES.place(
-        np.array([120.05, 120.15, 119.99]), np.array([14.05, 14.05, 14.05])
-    )
-    assert list(found) == [0, 1, 0]
-    assert distance[0] == distance[1] == 0
-    assert 1000 < distance[2] < 1200  # 0.01° of longitude west of the first, at 14° N
-
-
-def component(component_id, lat=None, lng=None, description="Road Widening - Bato-Bontoc Rd", **f):
-    return {
-        "componentId": component_id,
-        "description": description,
-        "infraType": "Roads",
-        "typeOfWork": "Road Widening",
-        "region": f.get("region", "Region III"),
-        "province": f.get("province", "BULACAN"),
-        "coordinates": None
-        if lat is None
-        else {
-            "latitude": lat,
-            "longitude": lng,
-            "source": "infra_track",
-            "locationVerified": False,
-        },
-    }
-
-
-COMPONENTS = [
-    component("C1", 14.05, 120.05),  # on land, in a barangay
-    component("C2", 14.05, 120.05),  # the same text and the same spot: still its own site
-    component("C3", 14.05, 120.25),  # land with no barangay code
-    component("C4", 14.05, 119.95),  # in the water, about 5 km out
-    component("C5", 14.05, 119.5),  # in the water, about 54 km out
-    component("C6"),  # no coordinates: the province its label names
-    component("C7", province=None),  # no coordinates, only a region label
-    component("C8", province=None, region=None),  # nothing at all
-    component("C9", province="NOWHERE PROVINCE", region=None),  # a label naming no official place
-]
-
-
-def build(tmp_path, raw_record, write_raw, components):
-    record = raw_record(contractId="A", components=components)
-    con = connect(open_raw(write_raw(tmp_path, [record])), "v1")
-    build_projects(con)
-    build_components(con)
-    return con, place_components(con, SHAPES, PSGC, NAMES)
-
+from ghostwatch_core.ledger.raw import connect
+from ghostwatch_core.ledger.sites import place_components
 
 LOCATION = (
-    "position, psgc_barangay, psgc_municipality, psgc_province, psgc_region, placed_level, "
-    "placed_by, water_m"
+    "psgc_barangay, psgc_municipality, psgc_province, psgc_region, placed_level, placed_by, water_m"
 )
 
 
-def test_each_component_is_placed_from_its_own_fields(tmp_path, raw_record, write_raw):
-    con, counts = build(tmp_path, raw_record, write_raw, COMPONENTS)
-    placed = con.execute(f"select {LOCATION} from components order by position").fetchall()
-    assert placed[:3] == [
-        (1, "0301410001", *MALOLOS, "barangay", "coordinates", None),
-        (2, "0301410001", *MALOLOS, "barangay", "coordinates", None),
-        (3, None, *MALOLOS, "municipality", "coordinates", None),
-    ]
-    water, offshore = placed[3], placed[4]
-    assert water[1:7] == ("0301410001", *MALOLOS, "barangay", "municipal_waters")
-    assert 5_000 < water[7] < 6_000
-    # Far offshore (ADR 0024): its own labels, never the nearest barangay; keeps its distance
-    assert offshore[1:7] == (None, None, "0301400000", "0300000000", "province", "labels")
-    assert 50_000 < offshore[7] < 60_000
-    assert placed[5:] == [
-        (6, None, None, "0301400000", "0300000000", "province", "labels", None),
-        (7, None, None, None, "0300000000", "region", "labels", None),
-        (8, None, None, None, None, None, None, None),
-        (9, None, None, None, None, None, None, None),
-    ]
-    assert counts["components"] == 9
-    assert counts["with_coordinates"] == 5
-    assert counts["in_a_barangay_shape"] == 3
-    assert counts["placed_by"] == {
-        "coordinates": 3,
-        "municipal_waters": 1,
-        "labels": 3,
-        "nowhere": 2,
-    }
-    provenance = con.execute("select distinct snapshot_id from components").fetchall()
-    assert provenance == [("v1",)]
+def placed(con, contract_id, position):
+    return con.execute(
+        f"select {LOCATION} from components where contract_id = ? and position = ?",
+        [contract_id, position],
+    ).fetchone()
 
 
-def test_descriptions_never_change_where_a_component_is(tmp_path, raw_record, write_raw):
-    blank = [{**c, "description": None} for c in COMPONENTS]
-    other = [{**c, "description": "Construction - BRGY. ELSEWHERE, CEBU CITY"} for c in COMPONENTS]
-    results = []
-    for k, components in enumerate((COMPONENTS, blank, other)):
-        con, _ = build(tmp_path / str(k), raw_record, write_raw, components)
-        results.append(con.execute(f"select {LOCATION} from components order by 1").fetchall())
-    assert results[0] == results[1] == results[2]
-
-
-@pytest.mark.skipif(
-    not HF_SNAPSHOT.exists()
-    or not (PLACES / "barangays-detail.fgb").exists()
-    or not PSGC_DATAFILE.exists(),
-    reason="real snapshot, places, or PSGC not available",
-)
-def test_the_real_snapshot():
-    con = connect(open_raw(HF_SNAPSHOT), "check")
-    build_projects(con)
-    build_components(con)
-    psgc = read_psgc(PSGC_DATAFILE)
-    counts = place_components(
-        con, read_barangay_shapes(PLACES / "barangays-detail.fgb"), psgc, PlaceNames.from_psgc(psgc)
+def test_points_in_a_shape_and_near_one(reference):
+    # 24MC0100's first component, in Cotabato; 15DN0141's, in Laguna de Bay 5.9 km from shore.
+    found, distance = reference.shapes.place(
+        np.array([124.998024, 121.16215]), np.array([7.2546019, 14.393657])
     )
+    assert reference.shapes.barangay[found[0]] == "1204708001"
+    assert distance[0] == 0
+    assert reference.shapes.barangay[found[1]] == "0405804015"
+    assert 5_800 < distance[1] < 5_900
+
+
+@pytest.mark.parametrize(
+    ("contract_id", "position", "where"),
+    [
+        # Coordinates in a barangay
+        ("24MC0100", 1, ("1204708001", "1204708000", "1204700000", "1200000000", "barangay",
+                         "coordinates", None)),
+        # Coordinates on land with no barangay code: the city it is in
+        ("15OD0121", 1, (None, "1380100000", None, "1300000000", "municipality", "coordinates",
+                         None)),
+        # No coordinates: the province its label names
+        ("15AD0157", 1, (None, None, "0102900000", "0100000000", "province", "labels", None)),
+        # A label naming a city (CITY OF ISABELA)
+        ("16J00108", 1, (None, "0990101000", None, "0900000000", "municipality", "labels", None)),
+        # A label naming a divided province (MAGUINDANAO): their shared region
+        ("15M00090", 1, (None, None, None, "1900000000", "region", "labels", None)),
+        # Nothing at all
+        ("15BD0114", 17, (None, None, None, None, None, None, None)),
+    ],
+)  # fmt: skip
+def test_each_component_is_placed_from_its_own_fields(ledger, contract_id, position, where):
+    con, _ = ledger
+    assert placed(con, contract_id, position) == where
+
+
+def test_the_same_spot_twice_is_two_sites(ledger):
+    con, _ = ledger
+    # 17AD0126's two components: the same text and the same coordinates.
+    assert placed(con, "17AD0126", 1) == placed(con, "17AD0126", 2)
+    assert con.execute(
+        "select count(*) from components where contract_id = '17AD0126'"
+    ).fetchone() == (2,)
+
+
+def test_in_the_water_near_a_barangay_it_is_that_barangays(ledger):
+    con, _ = ledger
+    *where, water = placed(con, "15DN0141", 1)
+    assert where == ["0405804015", "0405804000", "0405800000", "0400000000", "barangay",
+                     "municipal_waters"]  # fmt: skip
+    assert water == 5_855
+
+
+def test_far_offshore_it_is_where_its_labels_say(ledger):
+    con, _ = ledger
+    # ADR 0024: its own labels (Camarines Norte), never the nearest barangay; keeps its distance.
+    *where, water = placed(con, "22FC0015", 1)
+    assert where == [None, None, "0501600000", "0500000000", "province", "labels"]
+    assert 275_000 < water < 285_000
+
+
+def test_counts(ledger):
+    con, report = ledger
+    counts = report["placed"]
     # Criteria 7, 9, 10
     assert counts["components"] == 284_202
     assert counts["with_coordinates"] == 251_683
     assert counts["in_a_barangay_shape"] == 249_410
     assert counts["in_a_barangay_shape_share"] >= 0.99
-    assert counts["placed_by"]["municipal_waters"] == 2_209
-    assert "nearest_offshore" not in counts["placed_by"]
-    assert counts["placed_by"]["labels"] == 32_505 + 64  # no coordinates, and far offshore
-    assert counts["placed_by"]["nowhere"] == 14
-    far = con.execute(
-        "select psgc_province, psgc_region, placed_by, water_m from components "
-        "where contract_id = '22FC0015'"
-    ).fetchone()
-    assert far[:3] == ("0501600000", "0500000000", "labels")  # Camarines Norte, Region V
-    assert 275_000 < far[3] < 285_000
+    assert counts["placed_by"] == {
+        "coordinates": 249_410,
+        "municipal_waters": 2_209,
+        "labels": 32_505 + 64,  # no coordinates, and far offshore
+        "nowhere": 14,
+    }
     hilongos = con.execute(
         "select count(*) from components where contract_id = '24I00011'"
     ).fetchone()[0]
     assert hilongos == 3  # a road, its slope protection, and its drainage: three sites
-    far = con.execute(
-        "select max(water_m) from components where contract_id = '22FC0015'"
-    ).fetchone()[0]
-    assert 275_000 < far < 285_000
+    assert con.execute("select distinct snapshot_id from components").fetchall() == [("test",)]
+
+
+def test_descriptions_never_change_where_a_component_is(raw, reference, ledger):
+    # Criterion 11: the same real components, placed again with their descriptions blanked, then
+    # with a description naming another place, land where they did.
+    con, _ = ledger
+    sample = "('24MC0100', '17AD0126', '15OD0121', '15DN0141', '22FC0015', '15AD0157', '16J00108', '15M00090', '15BD0114')"
+    expected = con.execute(
+        f"select contract_id, position, {LOCATION} from components "
+        f"where contract_id in {sample} order by 1, 2"
+    ).fetchall()
+    for description in (None, "Construction - BRGY. ELSEWHERE, CEBU CITY"):
+        other = connect(raw, "test")
+        build_projects(other)
+        build_components(other)
+        other.execute(f"delete from components where contract_id not in {sample}")
+        other.execute("update components set description = ?", [description])
+        place_components(other, reference.shapes, reference.psgc, reference.names)
+        again = other.execute(
+            f"select contract_id, position, {LOCATION} from components order by 1, 2"
+        ).fetchall()
+        assert again == expected
