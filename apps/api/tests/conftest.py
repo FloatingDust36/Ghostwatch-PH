@@ -1,6 +1,6 @@
 """The API's tests run against the real Supabase project, in its `test` schema and the buckets'
 `test/` folder, never the public tables (docs/plans/2026-11-08-reports.md). Each run starts from
-an empty test schema and removes the photos it stored.
+an empty test schema and no test photos, and leaves its own behind for the browser tests.
 """
 
 import itertools
@@ -18,11 +18,13 @@ PUBLISHED = "report-photos"
 
 @pytest.fixture(scope="session")
 def db() -> Supabase:
+    # Emptied at the start, rows and photos together, so what a run leaves behind stays
+    # consistent (the web app's browser tests read it).
     test = Supabase(settings(), schema="test")
     test.rpc("reset", {})
-    yield test
     for bucket in (ORIGINALS, PUBLISHED):
         test.remove(bucket, test.files(bucket, "test"))
+    return test
 
 
 @pytest.fixture(scope="session")
