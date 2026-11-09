@@ -31,6 +31,12 @@ class ContractIds(BaseModel):
     contract_ids: list[ContractId] = Field(min_length=1, max_length=100)
 
 
+class FactCheck(BaseModel):
+    doc_type: DocType
+    fact: str = Field(pattern=r"^[a-z_]{1,40}$")
+    verdict: Literal["right", "wrong"]
+
+
 class Review(BaseModel):
     flag_key: str = Field(min_length=1, max_length=200)
     status: Literal["new", "reviewed", "dismissed", "escalated"]
@@ -157,6 +163,28 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
             },
         )
         return {"flag_key": body.flag_key, "status": body.status}
+
+    @app.post("/staff/projects/{contract_id}/facts")
+    def check_fact(contract_id: str, body: FactCheck, request: Request) -> dict:
+        """A fact the AI read, marked right or wrong by any staff member (A11 part)."""
+        me = staff_member(db, request)
+        db.rpc(
+            "check_fact",
+            {
+                "p_actor": me.user_id,
+                "p_contract_id": contract_id.upper(),
+                "p_doc_type": body.doc_type,
+                "p_fact": body.fact,
+                "p_verdict": body.verdict,
+            },
+        )
+        return {"fact": body.fact, "verdict": body.verdict}
+
+    @app.get("/staff/evaluation")
+    def evaluation(request: Request) -> dict:
+        """The counts behind the Evaluation tab: facts checked, red flags reviewed, documents."""
+        staff_member(db, request)
+        return db.rpc("evaluation_summary", {})
 
     @app.post("/staff/projects/{contract_id}/publish")
     def publish(contract_id: str, request: Request) -> dict:

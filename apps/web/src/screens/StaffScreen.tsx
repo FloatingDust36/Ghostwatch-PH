@@ -22,6 +22,7 @@ import { shortDate } from '../format/timeline'
 import { searchAndSort, type ReportSort } from '../state/reportList'
 import { useTheme } from '../theme/useTheme'
 import { ProjectRun, ProjectsArea, ProjectsTab } from './AdminProjects'
+import { EvaluationTab } from './Evaluation'
 import form from './ReportScreen.module.css'
 import styles from './StaffScreen.module.css'
 
@@ -167,10 +168,11 @@ function SetPassword({ onDone }: { onDone: () => void }) {
   )
 }
 
-type Tab = 'queue' | 'projects' | 'team' | 'audit'
+type Tab = 'queue' | 'projects' | 'evaluation' | 'team' | 'audit'
 const TAB_LABELS: Record<Tab, string> = {
   queue: 'Reports to review',
   projects: 'Projects',
+  evaluation: 'Evaluation',
   team: 'Team',
   audit: 'Audit log',
 }
@@ -208,21 +210,23 @@ function StaffHome({ token }: { token: string }) {
         Signed in as {me.email} · {admin ? 'Administrator' : 'Investigator'}
       </p>
       <div className={styles.tabs} role="tablist" aria-label="Staff work">
-        {(['queue', 'projects', ...(admin ? ['team', 'audit'] : [])] as Tab[]).map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            aria-selected={tab === name}
-            onClick={() => {
-              setTab(name)
-              setOpened(null)
-              setOpenedProject(null)
-            }}
-          >
-            {TAB_LABELS[name]}
-          </button>
-        ))}
+        {(['queue', 'projects', 'evaluation', ...(admin ? ['team', 'audit'] : [])] as Tab[]).map(
+          (name) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              aria-selected={tab === name}
+              onClick={() => {
+                setTab(name)
+                setOpened(null)
+                setOpenedProject(null)
+              }}
+            >
+              {TAB_LABELS[name]}
+            </button>
+          ),
+        )}
       </div>
       {tab === 'queue' &&
         (opened === null ? (
@@ -244,6 +248,7 @@ function StaffHome({ token }: { token: string }) {
           )}
         </ProjectsArea>
       )}
+      {tab === 'evaluation' && <EvaluationTab api={api} />}
       {tab === 'team' && <Team api={api} />}
       {tab === 'audit' && <Audit api={api} />}
     </>

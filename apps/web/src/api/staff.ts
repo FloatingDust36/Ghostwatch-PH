@@ -122,6 +122,8 @@ export type DraftDocument = Omit<
   status: DocumentFinding['status'] | 'not_fetched'
   reason?: string
   read_from?: string
+  /** What the AI read, each with the passage it was read from. */
+  facts?: Record<string, { value: string | number; quote: string }>
   reader?: string | null
   red_flags?: (DocumentFlag & { by?: 'ai' | 'rules' })[]
   checked_at?: string
@@ -153,8 +155,25 @@ export interface WorkingProject {
     steps: RunStep[]
   } | null
   reviews: Record<string, Review>
+  /** Each fact's check, by `doc_type:fact`. */
+  fact_checks: Record<string, FactVerdict>
   uploaded_documents: DocType[]
   worker_seen_at: string | null
+}
+
+export type FactVerdict = 'right' | 'wrong'
+
+/** The counts behind the Evaluation tab (A11 part): over every draft, published or not. */
+export interface EvaluationCounts {
+  documents: Partial<Record<'read' | 'unreadable' | 'abstained' | 'not_fetched', number>>
+  flags: {
+    source: 'ledger' | 'rules' | 'ai'
+    code: string
+    raised: number
+    held: number
+    not_held: number
+  }[]
+  facts: { fact: string; read: number; right: number; wrong: number }[]
 }
 
 /** What a run does next (the API decides; the page only follows). */
@@ -255,6 +274,13 @@ export function staffApi(token: string, fetcher = fetch) {
       ),
     publishProject: (id: string) =>
       call<{ status: string }>('POST', `/staff/projects/${encodeURIComponent(id)}/publish`),
+    checkFact: (id: string, docType: DocType, fact: string, verdict: FactVerdict) =>
+      call<{ fact: string; verdict: FactVerdict }>(
+        'POST',
+        `/staff/projects/${encodeURIComponent(id)}/facts`,
+        { doc_type: docType, fact, verdict },
+      ),
+    evaluation: () => call<EvaluationCounts>('GET', '/staff/evaluation'),
     // Runs, driven by this page (ADR 0031).
     takeRun: () =>
       call<{ run: { run_id: number; contract_id: string } | null }>('POST', '/staff/runs/take'),

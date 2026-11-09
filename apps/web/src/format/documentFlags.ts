@@ -68,3 +68,15 @@ export function explainDocumentFlag(
 export function readerName(reader: string | null): string {
   return reader ? (reader.split('/').at(-1) ?? reader).replace(/:free$/, '') : 'a free AI model'
 }
+
+/** Short names for the document red flags (the Evaluation tab's rows). */
+export const DOCUMENT_FLAG_LABELS: Record<DocumentFlag['code'], string> = {
+  doc_contractor_mismatch: 'A different contractor',
+  doc_amount_mismatch: 'A different contract amount',
+  doc_location_mismatch: 'A different place',
+  doc_date_mismatch: 'A different date',
+  doc_unreadable: 'Couldn’t be read, or for another contract',
+  doc_scope_mismatch: 'Describes different work or a different place',
+  doc_inconsistent: 'Contradicts itself',
+  doc_wrong_type: 'Not the document its link says',
+}

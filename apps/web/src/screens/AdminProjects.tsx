@@ -5,6 +5,7 @@ import {
   type Comparison,
   type DocType,
   type DraftDocument,
+  type FactVerdict,
   type ImportResult,
   type ReviewStatus,
   type RunStep,
@@ -19,6 +20,7 @@ import { explainDocumentFlag } from '../format/documentFlags'
 import { contractorName, pesoShort, statusText } from '../format/record'
 import { documentName, RED_FLAG_LABELS } from '../format/redFlags'
 import { shortDate } from '../format/timeline'
+import { FACT_LABELS } from '../state/evaluation'
 import { useRunner } from '../state/runner'
 import { CardDetails } from './CardDetails'
 import page from '../components/Page.module.css'
@@ -681,6 +683,27 @@ function Draft({
             </ul>
           )}
         </section>
+        {documents.some((d) => d.status === 'read' && Object.keys(d.facts ?? {}).length) && (
+          <section className={staff.card} aria-label="Check the facts">
+            <h2>Check the facts the AI read</h2>
+            <p className={form.hint}>
+              Each with the passage it was read from. Mark it right when the document says it; these
+              checks make the Evaluation tab’s numbers.
+            </p>
+            {documents
+              .filter((d) => d.status === 'read' && Object.keys(d.facts ?? {}).length)
+              .map((d) => (
+                <FactChecks
+                  key={d.doc_type}
+                  api={api}
+                  contractId={project.contract_id}
+                  document={d}
+                  checks={project.fact_checks ?? {}}
+                  onChecked={onChanged}
+                />
+              ))}
+          </section>
+        )}
         {blocked.length > 0 && (
           <section className={staff.card} aria-label="Documents not fetched">
             <h2>Documents to upload</h2>
@@ -704,6 +727,76 @@ function Draft({
           </section>
         )}
       </div>
+    </div>
+  )
+}
+
+function FactChecks({
+  api,
+  contractId,
+  document: d,
+  checks,
+  onChecked,
+}: {
+  api: StaffApi
+  contractId: string
+  document: DraftDocument
+  checks: Record<string, FactVerdict>
+  onChecked: () => void
+}) {
+  const [problem, setProblem] = useState<string | null>(null)
+  const name = documentName(d.doc_type)
+  const mark = async (fact: string, verdict: FactVerdict) => {
+    setProblem(null)
+    try {
+      await api.checkFact(contractId, d.doc_type, fact, verdict)
+      onChecked()
+    } catch (error) {
+      setProblem(messageOf(error))
+    }
+  }
+  return (
+    <div className={styles.factGroup}>
+      <h3>
+        <a href={d.url} target="_blank" rel="noopener noreferrer">
+          {name[0].toUpperCase() + name.slice(1)}
+        </a>
+      </h3>
+      <ul className={styles.facts2} aria-label={`Facts from the ${name}`}>
+        {Object.entries(d.facts ?? {}).map(([fact, read]) => {
+          const verdict = checks[`${d.doc_type}:${fact}`]
+          const label = FACT_LABELS[fact] ?? fact
+          return (
+            <li key={fact} data-verdict={verdict ?? 'unchecked'}>
+              <span>
+                <strong>{label}</strong>: {String(read.value)}
+              </span>
+              <q>{read.quote}</q>
+              <span className={staff.actions}>
+                <button
+                  type="button"
+                  className={page.secondary}
+                  aria-pressed={verdict === 'right'}
+                  aria-label={`${label} is right`}
+                  onClick={() => void mark(fact, 'right')}
+                >
+                  Right
+                </button>
+                <button
+                  type="button"
+                  className={page.secondary}
+                  aria-pressed={verdict === 'wrong'}
+                  aria-label={`${label} is wrong`}
+                  onClick={() => void mark(fact, 'wrong')}
+                >
+                  Wrong
+                </button>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {problem && <span className={form.problem}>{problem}</span>}
     </div>
   )
 }
