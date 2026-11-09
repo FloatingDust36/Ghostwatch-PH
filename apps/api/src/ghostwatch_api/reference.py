@@ -7,6 +7,7 @@
 """
 
 import json
+from collections import OrderedDict
 from functools import cache
 
 import numpy as np
@@ -23,6 +24,9 @@ from ghostwatch_api.supabase import Supabase
 # Municipal waters reach 15 km from the shore (ADR 0021): every barangay a site may be judged by
 # lies in a city or municipality whose box comes within this many degrees (about 17 km).
 REACH = 0.155
+# Outlines kept in memory between runs, the most recently used (one can be tens of megabytes; the
+# free server has 512 MB).
+KEEP_OUTLINES = 24
 
 
 class Reference:
@@ -32,17 +36,21 @@ class Reference:
         self.labels = labels
         self.places = places
         self.index: PlaceIndex = place_index(places)
-        self._outlines: dict[int, dict | None] = {}
+        self._outlines: OrderedDict[int, dict | None] = OrderedDict()
         self._barangays: list[dict] | None = None
 
     def _outline(self, k: int) -> dict | None:
-        if k not in self._outlines:
+        if k in self._outlines:
+            self._outlines.move_to_end(k)
+        else:
             source = data_source()
             folder = map_manifest()["municipality_outlines"]
             try:
                 self._outlines[k] = json.loads(read_data(source, f"{folder}/{k:04d}.json"))
             except (OSError, ValueError):
                 self._outlines[k] = None
+            while len(self._outlines) > KEEP_OUTLINES:
+                self._outlines.popitem(last=False)
         return self._outlines[k]
 
     def _barangay_codes(self) -> list[dict]:
