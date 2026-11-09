@@ -231,7 +231,11 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
     },
     indexOf: async (contractId) => (await idIndex()).get(contractId),
     ids,
-    descriptions: once(async () => lines(await source.text('descriptions.txt'))),
+    // In parts listed by the manifest; one descriptions.txt in folders published before ADR 0032.
+    descriptions: once(async () => {
+      const parts = manifest.descriptions ?? ['descriptions.txt']
+      return lines((await Promise.all(parts.map((name) => source.text(name)))).join(''))
+    }),
     barangays,
     barangayOutlines,
     async outline(kind, index) {

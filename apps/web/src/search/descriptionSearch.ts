@@ -13,10 +13,11 @@ export class DescriptionSearch {
   private worker: Worker | null = null
   private latest = 0
   private pending = new Map<number, (results: DescriptionResult[]) => void>()
-  private readonly url: string
+  /** The published folder (its manifest lists the descriptions' files). */
+  private readonly base: string
 
-  constructor(url: string) {
-    this.url = url
+  constructor(base: string) {
+    this.base = base.replace(/\/$/, '')
   }
 
   private start(): Worker {
@@ -36,7 +37,7 @@ export class DescriptionSearch {
       this.pending.get(message.id)?.(message.id === this.latest ? message.results : [])
       this.pending.delete(message.id)
     }
-    worker.postMessage({ type: 'load', url: this.url } satisfies Request)
+    worker.postMessage({ type: 'load', base: this.base } satisfies Request)
     this.worker = worker
     return worker
   }

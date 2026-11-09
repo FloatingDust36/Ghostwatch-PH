@@ -81,7 +81,9 @@ def projects() -> Projects:
         read_data(source, manifest["sites"]["file"]), manifest["sites"], counts["sites"]
     )
     ids = read_data(source, "ids.txt").decode("utf-8").splitlines()
-    descriptions = read_data(source, "descriptions.txt").decode("utf-8").splitlines()
+    # In parts listed by the manifest; one descriptions.txt in folders published before ADR 0032.
+    parts = manifest.get("descriptions", ["descriptions.txt"])
+    descriptions = b"".join(read_data(source, p) for p in parts).decode("utf-8").splitlines()
     return Projects(
         ids=ids,
         descriptions=descriptions,

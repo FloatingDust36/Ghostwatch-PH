@@ -69,10 +69,13 @@ def test_tables_are_aligned_blocks(manifest):
         assert (OUT / entry["file"]).stat().st_size == entry["bytes"]
 
 
-def test_project_level_files_line_up(published):
+def test_project_level_files_line_up(published, manifest):
     count = len(published.records)
     assert len(published.projects["award"]) == count
-    descriptions = (OUT / "descriptions.txt").read_text(encoding="utf-8").split("\n")
+    # Folders published before ADR 0032 have one descriptions.txt; later ones, parts.
+    parts = manifest.get("descriptions", ["descriptions.txt"])
+    text = "".join((OUT / p).read_text(encoding="utf-8") for p in parts)
+    descriptions = text.split("\n")
     assert descriptions[-1] == "" and len(descriptions) - 1 == count  # one line each
     chunks = sorted((OUT / "details").iterdir())
     assert [c.name for c in chunks] == [f"{k:04d}.json" for k in range(-(-count // 500))]
@@ -149,3 +152,15 @@ def test_borders_have_a_file_per_level(manifest):
     }
     for path in manifest["borders"].values():
         assert load(path)["lines"]
+
+
+def test_descriptions_are_split_into_parts_under_the_hosts_file_limit(tmp_path, monkeypatch):
+    """Parts of DESCRIPTION_PART_LINES lines, listed in the manifest in project order."""
+    from ghostwatch_pipeline.publish.format import description_parts
+
+    lines = [f"PROJECT {k}\n" for k in range(250_001)]
+    parts = description_parts(lines)
+    assert [name for name, _ in parts] == [f"descriptions/{k:04d}.txt" for k in range(3)]
+    assert "".join(text for _, text in parts) == "".join(lines)
+    assert all(len(text.encode()) < 25 * 2**20 for _, text in parts)
+    assert description_parts([]) == [("descriptions/0000.txt", "")]

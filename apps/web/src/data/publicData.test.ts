@@ -155,6 +155,24 @@ describe.skipIf(!hasRealData)('openPublicData, on the real snapshot', () => {
     expect(await without.borders('region')).toBeNull()
   })
 
+  it('reads the descriptions in the parts the manifest lists (ADR 0032)', async () => {
+    const whole = (await realSource().text('descriptions.txt')) as string
+    const cut = whole.indexOf('\n', whole.length >> 1) + 1
+    const manifest = await manifestWith((m) => {
+      m.descriptions = ['descriptions/0000.txt', 'descriptions/0001.txt']
+    })
+    const split = await openPublicData(
+      realSource({
+        'manifest.json': manifest,
+        'descriptions/0000.txt': whole.slice(0, cut),
+        'descriptions/0001.txt': whole.slice(cut),
+      }),
+    )
+    const descriptions = await split.descriptions()
+    expect(descriptions).toEqual(await (await openPublicData(realSource())).descriptions())
+    expect(descriptions).toHaveLength(split.projects.count)
+  })
+
   it('has no borders when the snapshot leaves them out', async () => {
     const manifest = await manifestWith((m) => delete m.barangay_outlines)
     const data = await openPublicData(realSource({ 'manifest.json': manifest }))

@@ -1,0 +1,15 @@
+# Only the API's code goes into its image (Dockerfile). Never secrets, never data.
+.env
+.env.*
+!.env.example
+data/
+docs/
+.git/
+.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+apps/web/
+**/node_modules/
+**/tests/
+supabase/

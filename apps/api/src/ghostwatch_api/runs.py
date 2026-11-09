@@ -11,10 +11,12 @@ Every step is recorded in Supabase as it finishes (the live trail), with the run
 any administrator's page can carry on a run left halfway.
 """
 
+import copy
 import datetime as dt
 import hashlib
 import json
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -74,14 +76,18 @@ def _json(value: Any) -> Any:
     return json.loads(json.dumps(value, default=str))
 
 
+@lru_cache(maxsize=8)
+def _details(chunk: int) -> list[dict]:
+    return json.loads(read_data(data_source(), f"details/{chunk:04d}.json"))
+
+
 def map_record(contract_id: str) -> dict | None:
     """The project's full record as the map has it (its details chunk), or None if not on it."""
     index = projects().index.get(contract_id)
     if index is None:
         return None
     size = map_manifest()["chunk_size"]
-    chunk = json.loads(read_data(data_source(), f"details/{index // size:04d}.json"))
-    return chunk[index % size]
+    return copy.deepcopy(_details(index // size)[index % size])
 
 
 class Runner:

@@ -1,0 +1,35 @@
+# Render blueprint for the API (ADR 0032): Render builds the repo's Dockerfile and runs it on a
+# free web service in Singapore. Values marked sync: false are entered once in Render's
+# dashboard (secrets never go in the repo); the others are the deployed site's addresses.
+services:
+  - type: web
+    name: ghostwatch-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_JWKS_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: CODE_PEPPER
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      # The site on Cloudflare (ADR 0033): where the map's data is read from, which site may call
+      # the API, and where invited staff land.
+      - key: GHOSTWATCH_DATA
+        value: https://ghostwatch-ph.ghostwatch-web.workers.dev/data/latest
+      - key: GHOSTWATCH_SITE_ORIGINS
+        value: https://ghostwatch-ph.ghostwatch-web.workers.dev
+      - key: GHOSTWATCH_STAFF_URL
+        value: https://ghostwatch-ph.ghostwatch-web.workers.dev/staff

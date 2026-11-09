@@ -51,6 +51,8 @@ export const manifestSchema = z.object({
     unmapped: z.number(),
   }),
   chunk_size: z.number().int().positive(),
+  /** The descriptions' files, in project order (absent before ADR 0032: one descriptions.txt). */
+  descriptions: z.array(z.string()).optional(),
   sources: z.array(
     z.object({
       name: z.string(),

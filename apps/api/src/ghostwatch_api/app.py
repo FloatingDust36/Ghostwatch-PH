@@ -28,11 +28,17 @@ Kind = Literal["not_built", "unfinished", "poor_quality", "abandoned", "other"]
 TOO_MANY = "This network has sent many reports recently. Please try again later."
 
 
+def site_origins() -> list[str]:
+    """The deployed site's addresses (GHOSTWATCH_SITE_ORIGINS, comma-separated; ADR 0032)."""
+    configured = os.environ.get("GHOSTWATCH_SITE_ORIGINS", "")
+    return [o.strip().rstrip("/") for o in configured.split(",") if o.strip()]
+
+
 def create_app(supabase: Supabase | None = None) -> FastAPI:
     app = FastAPI(title="GhostWatch PH API", docs_url=None, redoc_url=None)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+        allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", *site_origins()],
         allow_methods=["GET", "POST"],
         allow_headers=["Authorization", "Content-Type"],
     )

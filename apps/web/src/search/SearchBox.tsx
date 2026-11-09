@@ -58,7 +58,7 @@ export function SearchBox({
   const [found, setFound] = useState<{ query: string; results: DescriptionResult[] } | null>(null)
 
   const descriptions = useMemo(
-    () => new DescriptionSearch(new URL(`${DATA_URL}/descriptions.txt`, location.href).href),
+    () => new DescriptionSearch(new URL(DATA_URL, location.href).href),
     [],
   )
   useEffect(() => () => descriptions.dispose(), [descriptions])

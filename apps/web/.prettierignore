@@ -9,3 +9,5 @@ test-results
 playwright-report
 # The OCR models and their source note (pnpm ocr-models), not written by hand
 public/ocr/
+# Wrangler's local working files
+.wrangler

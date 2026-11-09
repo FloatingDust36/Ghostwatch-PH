@@ -24,6 +24,8 @@ BORDER_FILES = {
     "barangay": "barangays.json",
 }
 CHUNK_SIZE = 500
+# Project descriptions per file, so each stays well under the site host's 25 MiB (ADR 0032).
+DESCRIPTION_PART_LINES = 100_000
 
 # The ledger's red flag codes; bit k of projects.bin's red_flags is RED_FLAGS[k].
 RED_FLAGS = list(CODES)
@@ -105,6 +107,23 @@ def _dumps(value) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def description_files(count: int) -> list[str]:
+    """The descriptions' file names for this many projects, DESCRIPTION_PART_LINES lines each."""
+    return [f"descriptions/{k:04d}.txt" for k in range(max(1, -(-count // DESCRIPTION_PART_LINES)))]
+
+
+def description_parts(lines: list[str]) -> list[tuple[str, str]]:
+    """(file name, text) of each part of the descriptions file, DESCRIPTION_PART_LINES lines each."""
+    count = max(1, -(-len(lines) // DESCRIPTION_PART_LINES))
+    return [
+        (
+            f"descriptions/{k:04d}.txt",
+            "".join(lines[k * DESCRIPTION_PART_LINES : (k + 1) * DESCRIPTION_PART_LINES]),
+        )
+        for k in range(count)
+    ]
+
+
 def _one_line(text: str | None) -> str:
     return " ".join((text or "").split())
 
@@ -145,6 +164,8 @@ def write(snapshot: Snapshot, out: Path) -> dict:
             "unmapped": count - mapped,
         },
         "chunk_size": CHUNK_SIZE,
+        # The descriptions' files, in project order (each under the site host's file limit).
+        "descriptions": description_files(count),
         "sources": snapshot.sources,
         "lookups": {
             "category_groups": CATEGORY_GROUPS,
@@ -230,9 +251,10 @@ def write(snapshot: Snapshot, out: Path) -> dict:
         for level, name in BORDER_FILES.items():
             write_text(f"borders/{name}", _dumps({"lines": snapshot.borders[level]}))
     write_text("ids.txt", "".join(r["contract_id"] + "\n" for r in snapshot.records))
-    write_text(
-        "descriptions.txt", "".join(_one_line(r["description"]) + "\n" for r in snapshot.records)
-    )
+    (out / "descriptions").mkdir()
+    lines = [_one_line(r["description"]) + "\n" for r in snapshot.records]
+    for name, text in description_parts(lines):
+        write_text(name, text)
     for chunk in range(0, count, CHUNK_SIZE):
         records = snapshot.records[chunk : chunk + CHUNK_SIZE]
         write_text(f"details/{chunk // CHUNK_SIZE:04d}.json", _dumps(records))

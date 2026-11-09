@@ -1,12 +1,13 @@
 /**
- * Searches project descriptions off the main thread, so typing never stutters. Loads
- * descriptions.txt once (one line per project, in project-index order).
+ * Searches project descriptions off the main thread, so typing never stutters. Loads the
+ * descriptions once (one line per project, in project-index order): the parts the manifest lists,
+ * or descriptions.txt in folders published before ADR 0032.
  */
 import { normalize } from '../map/municipalities'
 import { searchDescriptions } from './search'
 
 export type Request =
-  { type: 'load'; url: string } | { type: 'search'; id: number; query: string; limit: number }
+  { type: 'load'; base: string } | { type: 'search'; id: number; query: string; limit: number }
 
 export type Response =
   | { type: 'results'; id: number; results: { index: number; description: string }[] }
@@ -24,13 +25,25 @@ let normalized: string[] = []
 let loading: Promise<void> | null = null
 let source = ''
 
-function load(url = source): Promise<void> {
-  source = url
-  loading ??= fetch(url)
-    .then((response) => {
-      if (!response.ok) throw new Error(`descriptions.txt: ${response.status}`)
-      return response.text()
-    })
+async function fetchText(url: string): Promise<string> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`${url}: ${response.status}`)
+  return response.text()
+}
+
+/** The descriptions' files, from the published folder's manifest. */
+async function parts(base: string): Promise<string[]> {
+  const manifest = JSON.parse(await fetchText(`${base}/manifest.json`)) as {
+    descriptions?: string[]
+  }
+  return (manifest.descriptions ?? ['descriptions.txt']).map((name) => `${base}/${name}`)
+}
+
+function load(base = source): Promise<void> {
+  source = base
+  loading ??= parts(base)
+    .then((urls) => Promise.all(urls.map(fetchText)))
+    .then((texts) => texts.join(''))
     .then((text) => {
       originals = text.split('\n')
       if (originals.at(-1) === '') originals.pop()
@@ -47,7 +60,7 @@ scope.onmessage = async (event: MessageEvent<Request>) => {
   const message = event.data
   try {
     if (message.type === 'load') {
-      await load(message.url)
+      await load(message.base)
     } else {
       await load() // already loaded: returns at once; after a failure: tries again
       const results = searchDescriptions(normalized, message.query, message.limit).map((index) => ({
