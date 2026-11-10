@@ -3,8 +3,11 @@
 an empty test schema and no test photos, and leaves its own behind for the browser tests.
 """
 
+import copy
 import itertools
+import json
 import secrets
+from pathlib import Path
 
 import httpx
 import pytest
@@ -14,6 +17,145 @@ from ghostwatch_api.settings import settings
 from ghostwatch_api.supabase import Supabase
 
 PUBLISHED = "report-photos"
+
+# DPWH's real response for 24MC0100, saved from DPWH's site in a browser (A17's import path; not
+# committed, hard rule 5). Tests that import a project use it.
+DPWH_RESPONSE = (
+    Path(__file__).parents[3] / "data" / "raw" / "dpwh-api" / "2026-11-09" / "24MC0100.json"
+)
+
+
+@pytest.fixture(scope="session")
+def dpwh_response() -> dict:
+    if not DPWH_RESPONSE.exists():
+        pytest.skip("DPWH's response for 24MC0100 not saved on this computer")
+    return json.loads(DPWH_RESPONSE.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def response_for(dpwh_response):
+    """The real response as a file, under another contract ID when a test needs a project the
+    current data doesn't know (every real project is in it), with any fields changed."""
+
+    def make(contract_id: str = "24MC0100", **changes) -> bytes:
+        data = copy.deepcopy(dpwh_response)
+        data["data"]["contractId"] = contract_id
+        data["data"].update(changes)
+        return json.dumps(data).encode()
+
+    return make
+
+
+# 24MC0100's notice of award (a scan), the text the admin screen's OCR read from its pages, and
+# the free AI's answer for that text: real, saved once (data/documents/, not committed).
+NOTICE = Path(__file__).parents[3] / "data" / "documents" / "24MC0100"
+
+
+@pytest.fixture(scope="session")
+def notice() -> dict:
+    """{"pdf": bytes, "pages": [OCR text per page], "answer": the AI's answer, "reader": model}"""
+    files = [NOTICE / f"notice_of_award{s}" for s in (".pdf", ".ocr.json", ".reading.json")]
+    if not all(f.exists() for f in files):
+        pytest.skip("24MC0100's notice of award, its OCR text, or its reading not saved here")
+    pdf, ocr, reading = files
+    answer = json.loads(reading.read_text(encoding="utf-8"))
+    return {
+        "pdf": pdf.read_bytes(),
+        "pages": json.loads(ocr.read_text(encoding="utf-8"))["pages"],
+        "answer": answer["answer"],
+        "reader": answer["reader"],
+    }
+
+
+class RecordedChain:
+    """The AI, replaying its real answer for the notice of award: no request during tests."""
+
+    def __init__(self, answer: dict, reader: str):
+        self.answer, self.reader = answer, reader
+
+    def ask(self, system: str, user: str):
+        return copy.deepcopy(self.answer), self.reader
+
+
+class NoFetching:
+    """Links aren't fetched during tests: a run reads only what an administrator uploaded."""
+
+    def get(self, document):
+        from ghostwatch_core.documents.fetch import Unavailable
+
+        raise Unavailable("not fetched in tests")
+
+
+@pytest.fixture
+def drive(client):
+    """What the admin's page does with a run: ask for the next step and do it until the run is
+    done, handing over `ocr(k)` as page k's text. Returns the steps it was given."""
+
+    def run(headers: dict, run_id: int, ocr) -> list[dict]:
+        seen = []
+        step = client.get(f"/staff/runs/{run_id}/next", headers=headers).json()
+        while step.get("step") not in ("done", "stopped"):
+            seen.append(step)
+            base = f"/staff/runs/{run_id}"
+            if step["step"] == "record":
+                response = client.post(f"{base}/record", headers=headers)
+            elif step["step"] == "document":
+                response = client.post(f"{base}/documents/{step['doc_type']}", headers=headers)
+            elif step["step"] == "read_pages":
+                pages = []
+                for k in range(step["pages"]):
+                    picture = client.get(
+                        f"{base}/documents/{step['doc_type']}/pages/{k}", headers=headers
+                    )
+                    assert picture.headers["content-type"] == "image/png"
+                    pages.append(ocr(k))
+                response = client.post(
+                    f"{base}/documents/{step['doc_type']}/text",
+                    headers=headers,
+                    json={"pages": pages},
+                )
+            else:
+                response = client.post(f"{base}/finish", headers=headers)
+            assert response.status_code == 200, response.text
+            step = response.json()
+        return seen
+
+    return run
+
+
+@pytest.fixture
+def offline(app, notice):
+    """The app's runner with the AI's recorded answer and no fetching."""
+    app.state.runner.chain = RecordedChain(notice["answer"], notice["reader"])
+    app.state.runner.fetcher = NoFetching()
+    return app.state.runner
+
+
+@pytest.fixture
+def run_project(client, accounts, offline, response_for, notice, drive):
+    """Import the real 24MC0100 under `contract_id`, upload its real notice of award, run it the
+    way the admin's page does (the real OCR text, the AI's real answer), and return the steps."""
+
+    def run(contract_id: str) -> list[dict]:
+        admin = {"Authorization": f"Bearer {accounts['tokens']['administrator']}"}
+        files = [("file", ("x.json", response_for(contract_id), "application/json"))]
+        assert client.post("/staff/projects/import", headers=admin, files=files).status_code == 200
+        pdf = {"file": ("noa.pdf", notice["pdf"], "application/pdf")}
+        url = f"/staff/projects/{contract_id}/documents/notice_of_award"
+        assert client.post(url, headers=admin, files=pdf).status_code == 200
+        queued = client.post(
+            "/staff/projects/run", headers=admin, json={"contract_ids": [contract_id]}
+        )
+        assert queued.json() == {"queued": 1}
+        taken = client.post("/staff/runs/take", headers=admin).json()["run"]
+        while taken and taken["contract_id"] != contract_id:  # an older run first
+            drive(admin, taken["run_id"], lambda k: "")
+            taken = client.post("/staff/runs/take", headers=admin).json()["run"]
+        assert taken["contract_id"] == contract_id
+        pages = notice["pages"]
+        return drive(admin, taken["run_id"], lambda k: pages[k] if k < len(pages) else "")
+
+    return run
 
 
 @pytest.fixture(scope="session")

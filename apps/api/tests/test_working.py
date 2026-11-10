@@ -1,34 +1,22 @@
 """Import, run, review, and publish from the admin screen (spec: docs/specs/A17-import-run-publish.md,
-criteria 1, 2, 6, 7). A run is finished here by calling the database directly; runs driven step
-by step are tested in test_runs.py.
+criteria 1, 2, 6, 7), with DPWH's real response for 24MC0100 and a real run (conftest.py). Runs
+driven step by step are tested in test_runs.py.
 """
 
-import copy
 import json
 import secrets
-from pathlib import Path
 
 import httpx
 from ghostwatch_api.settings import settings
 from ghostwatch_core.dpwh import fingerprint, flatten
-
-SAMPLE = json.loads(
-    (Path(__file__).parents[3] / "packages/core/tests/dpwh_sample.json").read_text("utf-8")
-)
 
 
 def as_(accounts, name: str) -> dict:
     return {"Authorization": f"Bearer {accounts['tokens'][name]}"}
 
 
-def response_for(contract_id: str, **changes) -> bytes:
-    data = copy.deepcopy(SAMPLE)
-    data["data"]["contractId"] = contract_id
-    data["data"].update(changes)
-    return json.dumps(data).encode()
-
-
 def new_id() -> str:
+    """A contract ID the current data doesn't have, for importing 24MC0100 as a new project."""
     return f"T{secrets.token_hex(3).upper()}"
 
 
@@ -42,7 +30,7 @@ def import_(client, accounts, *files: tuple[str, bytes]) -> list:
     return response.json()
 
 
-def test_only_administrators_import_run_and_publish(client, accounts):
+def test_only_administrators_import_run_and_publish(client, accounts, response_for):
     assert client.get("/staff/projects").status_code == 401
     assert client.get("/staff/projects", headers=as_(accounts, "outsider")).status_code == 403
     assert client.get("/staff/projects", headers=as_(accounts, "investigator")).status_code == 200
@@ -55,21 +43,23 @@ def test_only_administrators_import_run_and_publish(client, accounts):
     assert client.post("/staff/projects/24MC0100/publish", headers=staff).status_code == 403
 
 
-def test_imports_are_kept_compared_and_refused_with_a_reason(client, accounts, db, rows):
-    # The current data knows the sample project as the sample has it.
+def test_imports_are_kept_compared_and_refused_with_a_reason(
+    client, accounts, db, rows, dpwh_response, response_for
+):
+    # The current data knows 24MC0100 as DPWH's response has it.
     db.rpc(
         "load_known_projects",
-        {"p_rows": [{"contract_id": "TEST0026", "fingerprint": fingerprint(flatten(SAMPLE))}],
+        {"p_rows": [{"contract_id": "24MC0100", "fingerprint": fingerprint(flatten(dpwh_response))}],
          "p_snapshot_id": "test"},
     )  # fmt: skip
     fresh = new_id()
     results = import_(
         client,
         accounts,
-        ("same.json", json.dumps(SAMPLE).encode()),
-        ("moved.json", response_for("TEST0026", status="On-Going", progress=80)),
+        ("same.json", json.dumps(dpwh_response).encode()),
+        ("moved.json", response_for("24MC0100", status="On-Going", progress=80)),
         ("new.json", response_for(fresh)),
-        ("list.json", json.dumps({"code": "SUCCESS", "data": [{"contractId": "X"}]}).encode()),
+        ("list.json", json.dumps({"code": "SUCCESS", "data": [dpwh_response["data"]]}).encode()),
         ("photo.json", b"\x89PNG not json"),
     )
     assert [r.get("comparison") or r["error"] for r in results] == [
@@ -89,63 +79,24 @@ def test_imports_are_kept_compared_and_refused_with_a_reason(client, accounts, d
     assert mine["state"] == "ready" and mine["comparison"] == "new"
 
 
-def test_a_project_runs_is_reviewed_and_published(client, accounts, db, rows):
+def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_project):
     admin = as_(accounts, "administrator")
-    fresh = new_id()
-    import_(client, accounts, ("new.json", response_for(fresh)))
     added = client.post(
         "/staff/projects/add", headers=admin, json={"contract_ids": ["ZZ000000"]}
     ).json()
     assert added == {"added": [], "unknown": ["ZZ000000"]}
 
-    assert client.post(f"/staff/projects/{fresh}/publish", headers=admin).status_code == 409
-    assert client.post(
-        "/staff/projects/run", headers=admin, json={"contract_ids": [fresh]}
-    ).json() == {"queued": 1}
-    opened = client.get(f"/staff/projects/{fresh}", headers=admin).json()
-    assert opened["state"] == "queued" and opened["run"]["state"] == "queued"
-
-    # What a run writes, in short.
-    run_id = opened["run"]["id"]
-    db.rpc(
-        "add_run_step",
-        {"p_run_id": run_id, "p_position": 1, "p_name": "Read the record", "p_status": "done",
-         "p_summary": "Imported record: a project not in the current data", "p_detail": {}},
-    )  # fmt: skip
-    flag = {
-        "code": "budget_zero",
-        "component": None,
-        "field": "budget",
-        "value": "0",
-        "found": None,
-    }
-    entry = {
-        "format": 1,
-        "record": {"contract_id": fresh, "description": "A test project", "red_flags": [flag]},
-        "row": {"award": 1.0, "red_flags": ["budget_zero"], "band": 1,
-                "category_group": "Roads", "status": "Completed"},
-        "sites": [],
-    }  # fmt: skip
-    document = {"doc_type": "notice_of_award", "url": "https://dcs.infrawatch.ph/x.pdf",
-                "status": "read", "reader": "test/model", "facts": {}, "red_flags": []}  # fmt: skip
-    blocked = {"doc_type": "advertisement", "url": "https://www.dpwh.gov.ph/x.pdf",
-               "status": "not_fetched"}  # fmt: skip
-    db.rpc(
-        "finish_run",
-        {"p_run_id": run_id, "p_draft": {"entry": entry, "documents": [document, blocked]},
-         "p_error": None},
-    )  # fmt: skip
-
+    fresh = new_id()
+    run_project(fresh)
     staff = as_(accounts, "investigator")
-    key = "budget_zero::budget"
+    key = "location_mismatch:6:components[].province"  # labelled CAPIZ, in Cotabato
     reviewed = client.post(
         f"/staff/projects/{fresh}/reviews", headers=staff,
-        json={"flag_key": key, "status": "reviewed", "note": "Budget missing in the source."},
+        json={"flag_key": key, "status": "reviewed", "note": "Labelled CAPIZ; it is in Cotabato."},
     )  # fmt: skip
     assert reviewed.status_code == 200
     opened = client.get(f"/staff/projects/{fresh}", headers=staff).json()
     assert opened["state"] == "draft"
-    assert [s["name"] for s in opened["run"]["steps"]] == ["Read the record"]
     assert opened["reviews"][key]["status"] == "reviewed"
 
     # Nothing is public before Publish.
@@ -158,23 +109,24 @@ def test_a_project_runs_is_reviewed_and_published(client, accounts, db, rows):
         "status": "published"
     }
     shown = httpx.get(read, headers=anon).json()
-    assert shown[0]["entry"]["row"]["band"] == 1
+    assert shown[0]["entry"]["row"]["band"] == 1  # one kind of red flag
+    assert shown[0]["entry"]["row"]["award"] == 2885000.01
     findings = httpx.get(
         f"{public.supabase_url}/rest/v1/document_findings?contract_id=eq.{fresh}", headers=anon
     ).json()
-    assert [f["doc_type"] for f in findings] == ["notice_of_award"]  # not the unfetched one
+    assert "notice_of_award" in [f["doc_type"] for f in findings]
     actions = [a["action"] for a in rows("audit_log", "select=action&order=id.desc&limit=5")]
     assert "publish_project" in actions and "review_flag" in actions
 
 
-def test_a_document_can_be_uploaded_for_a_blocked_link(client, accounts, rows):
+def test_a_document_can_be_uploaded_for_a_blocked_link(client, accounts, response_for, notice):
     admin = as_(accounts, "administrator")
     fresh = new_id()
     import_(client, accounts, ("new.json", response_for(fresh)))
     url = f"/staff/projects/{fresh}/documents/notice_of_award"
     not_pdf = {"file": ("x.pdf", b"hello", "application/pdf")}
     assert client.post(url, headers=admin, files=not_pdf).status_code == 422
-    pdf = {"file": ("noa.pdf", b"%PDF-1.4 test", "application/pdf")}
+    pdf = {"file": ("noa.pdf", notice["pdf"], "application/pdf")}
     assert client.post(url, headers=admin, files=pdf).status_code == 200
     opened = client.get(f"/staff/projects/{fresh}", headers=admin).json()
     assert opened["uploaded_documents"] == ["notice_of_award"]

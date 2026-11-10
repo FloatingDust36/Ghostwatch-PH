@@ -25,7 +25,8 @@ const admin = {
   apikey: SECRET,
   Authorization: `Bearer ${SECRET}`,
 }
-const SAMPLE = readFileSync(`${ROOT}packages/core/tests/dpwh_sample.json`, 'utf8')
+// DPWH's real response for 24MC0100, saved from DPWH's site in a browser (not committed).
+const RESPONSE = `${ROOT}data/raw/dpwh-api/2026-11-09/24MC0100.json`
 
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
 
@@ -65,7 +66,10 @@ const OCR_READY = existsSync(`${ROOT}apps/web/public/ocr/models/rec.onnx`)
 test('an administrator imports a project, its page runs it with OCR, and it is published', async ({
   page,
 }) => {
-  test.skip(!SECRET || !OCR_READY, 'needs .env and the OCR models (pnpm ocr-models)')
+  test.skip(
+    !SECRET || !OCR_READY || !existsSync(RESPONSE),
+    'needs .env, the OCR models (pnpm ocr-models), and the saved DPWH response',
+  )
   test.setTimeout(420_000)
   const account = await throwawayAdmin()
   try {
@@ -75,12 +79,14 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
       timeout: 20_000,
     })
 
-    // Importing: a made-up record in the shape DPWH's API returns, under a new contract ID.
+    // Importing: DPWH's real response for 24MC0100, under a contract ID the data doesn't have.
     const fresh = `TE2E${randomBytes(2).toString('hex').toUpperCase()}`
+    const response = JSON.parse(readFileSync(RESPONSE, 'utf8'))
+    response.data.contractId = fresh
     await page.getByLabel('Saved files').setInputFiles({
       name: `${fresh}.json`,
       mimeType: 'application/json',
-      buffer: Buffer.from(SAMPLE.replaceAll('TEST0026', fresh)),
+      buffer: Buffer.from(JSON.stringify(response)),
     })
     await page.getByRole('button', { name: 'Import', exact: true }).click()
     await expect(page.getByRole('list', { name: 'Import results' })).toContainText(`${fresh}: new`)
