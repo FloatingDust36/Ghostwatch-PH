@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { KIND_LABELS, STATUS_LABELS } from '../api/reports'
 import {
   REJECT_REASONS,
@@ -7,11 +7,9 @@ import {
   staffApi,
   type AuditEntry,
   type Me,
-  type Member,
   type OpenedReport,
   type QueueItem,
   type RejectReason,
-  type Role,
   type StaffApi,
 } from '../api/staff'
 import { arrivedFor, arrivedToSetPassword, supabase } from '../api/supabase'
@@ -24,6 +22,7 @@ import { searchAndSort, type ReportSort } from '../state/reportList'
 import { useTheme } from '../theme/useTheme'
 import { ProjectRun, ProjectsArea, ProjectsTab } from './AdminProjects'
 import { EvaluationTab } from './Evaluation'
+import { TeamTab } from './TeamTab'
 import form from './ReportScreen.module.css'
 import styles from './StaffScreen.module.css'
 import { AuthLayout, ChoosePassword, SignIn } from './WatcherAuth'
@@ -184,7 +183,7 @@ function StaffHome({ token, onMe }: { token: string; onMe: (me: Me) => void }) {
         </ProjectsArea>
       )}
       {tab === 'evaluation' && <EvaluationTab api={api} />}
-      {tab === 'team' && <Team api={api} />}
+      {tab === 'team' && <TeamTab api={api} meEmail={me.email} />}
       {tab === 'audit' && <Audit api={api} />}
     </>
   )
@@ -461,149 +460,14 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
   )
 }
 
-function Team({ api }: { api: StaffApi }) {
-  const ids = useId()
-  const [members, setMembers] = useState<Member[] | null>(null)
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState<Role>('reviewer')
-  const [link, setLink] = useState<{ email: string; url: string } | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const [version, setVersion] = useState(0)
-  useEffect(() => {
-    let cancelled = false
-    api
-      .members()
-      .then((list) => !cancelled && setMembers(list))
-      .catch((error: unknown) => !cancelled && setProblem(messageOf(error)))
-    return () => {
-      cancelled = true
-    }
-  }, [api, version])
-
-  const invite = async (event: FormEvent) => {
-    event.preventDefault()
-    setProblem(null)
-    try {
-      const made = await api.invite(email.trim(), role)
-      setLink({ email: email.trim(), url: made.invite_link })
-      setEmail('')
-      setVersion((v) => v + 1)
-    } catch (error) {
-      setProblem(messageOf(error))
-    }
-  }
-  const change = async (member: Member, next: { role: Role; active: boolean }) => {
-    setProblem(null)
-    try {
-      await api.change(member.user_id, next.role, next.active)
-      setVersion((v) => v + 1)
-    } catch (error) {
-      setProblem(messageOf(error))
-    }
-  }
-
-  return (
-    <div className={styles.columns}>
-      <form className={styles.card} onSubmit={invite}>
-        <h2>Invite someone</h2>
-        <label className={form.label} htmlFor={`${ids}-email`}>
-          Email
-        </label>
-        <input
-          id={`${ids}-email`}
-          className={form.input}
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <label className={form.label} htmlFor={`${ids}-role`}>
-          Role
-        </label>
-        <select
-          id={`${ids}-role`}
-          className={form.input}
-          value={role}
-          onChange={(event) => setRole(event.target.value as Role)}
-        >
-          <option value="reviewer">Reviewer: reviews reports and red flags</option>
-          <option value="administrator">Administrator: also manages the team</option>
-        </select>
-        <button type="submit" className={page.primary} disabled={!email.trim()}>
-          Create invite link
-        </button>
-        {link && (
-          <div className={styles.link} data-testid="invite-link">
-            <p>
-              Send this link to <strong>{link.email}</strong>. It lets them set a password, and
-              stops working after a while.
-            </p>
-            <input className={form.input} readOnly value={link.url} aria-label="Invite link" />
-            <button
-              type="button"
-              className={page.secondary}
-              onClick={() => void navigator.clipboard?.writeText(link.url)}
-            >
-              Copy the link
-            </button>
-          </div>
-        )}
-        {problem && (
-          <p className={form.problem} role="alert">
-            {problem}
-          </p>
-        )}
-      </form>
-      <div className={styles.card}>
-        <h2>The team</h2>
-        {!members ? (
-          <p className={form.hint}>Loading…</p>
-        ) : (
-          <ul className={styles.members}>
-            {members.map((m) => (
-              <li key={m.user_id} data-active={m.active}>
-                <span>
-                  <strong>{m.email}</strong>
-                  <span className={form.hint}>
-                    {m.role === 'administrator' ? 'Administrator' : 'Reviewer'}
-                    {m.active ? '' : ' · no access'}
-                  </span>
-                </span>
-                <span className={styles.actions}>
-                  <button
-                    type="button"
-                    className={page.secondary}
-                    onClick={() =>
-                      void change(m, {
-                        role: m.role === 'administrator' ? 'reviewer' : 'administrator',
-                        active: m.active,
-                      })
-                    }
-                  >
-                    Make {m.role === 'administrator' ? 'reviewer' : 'administrator'}
-                  </button>
-                  <button
-                    type="button"
-                    className={page.secondary}
-                    onClick={() => void change(m, { role: m.role, active: !m.active })}
-                  >
-                    {m.active ? 'Remove access' : 'Give access back'}
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  )
-}
-
 const ACTIONS: Record<string, string> = {
   sign_in: 'Signed in',
   open_report: 'Opened report',
   publish_report: 'Published report',
   reject_report: 'Didn’t publish report',
   set_staff: 'Changed the team',
+  resend_invite: 'Sent an invite again',
+  cancel_invite: 'Cancelled an invite',
 }
 
 function Audit({ api }: { api: StaffApi }) {

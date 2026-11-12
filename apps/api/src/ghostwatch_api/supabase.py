@@ -14,6 +14,10 @@ class SupabaseError(RuntimeError):
     """Supabase answered with an error: the API turns it into a 502, never shows its details."""
 
 
+class EmailNotSent(RuntimeError):
+    """Supabase couldn't send an email (its limit, or the address refused): say so plainly."""
+
+
 class Supabase:
     def __init__(self, settings: Settings, schema: str = "public") -> None:
         # The API's tests use the test schema; everything else uses public.
@@ -106,6 +110,44 @@ class Supabase:
         if not user_id or not link:
             raise SupabaseError("invite: unexpected answer")
         return user_id, link
+
+    def invite_by_email(self, email: str, redirect_to: str) -> str:
+        """Create an invited account (or reuse one not yet signed in to) and have Supabase email
+        the invite, through the project's SMTP (Gmail, ADR 0036). Returns the user id; raises
+        ValueError when the email already has an active account, EmailNotSent when the email
+        couldn't go (Supabase's hourly limit, a refused address)."""
+        response = self.client.post(
+            f"{self.url}/auth/v1/invite",
+            params={"redirect_to": redirect_to},
+            json={"email": email},
+            timeout=40,
+        )
+        if response.status_code == 422:
+            raise ValueError("This email already has an account.")
+        if response.status_code == 429:
+            raise EmailNotSent("Too many emails were sent in the last hour.")
+        if response.status_code != 200:
+            raise EmailNotSent("The email couldn’t be sent.")
+        user_id = response.json().get("id")
+        if not user_id:
+            raise SupabaseError("invite: unexpected answer")
+        return user_id
+
+    def auth_users(self) -> dict[str, dict]:
+        """Every Supabase Auth account by id, with when it was invited and last signed in."""
+        users: dict[str, dict] = {}
+        page = 1
+        while True:
+            response = self.client.get(
+                f"{self.url}/auth/v1/admin/users", params={"page": page, "per_page": 200}
+            )
+            if response.status_code != 200:
+                raise SupabaseError(f"users: {response.status_code}")
+            batch = response.json().get("users", [])
+            users |= {u["id"]: u for u in batch}
+            if len(batch) < 200:
+                return users
+            page += 1
 
     def delete_user(self, user_id: str) -> None:
         response = self.client.delete(f"{self.url}/auth/v1/admin/users/{user_id}")

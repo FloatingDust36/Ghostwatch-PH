@@ -118,42 +118,6 @@ form.card {
   border-top: 1px solid var(--edge);
 }
 
-.link {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--raised);
-}
-
-.link p {
-  margin: 0;
-}
-
-.members {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--space-3);
-}
-
-.members li {
-  display: grid;
-  gap: var(--space-2);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--edge);
-}
-
-.members li[data-active='false'] strong {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-
-.members li > span:first-child {
-  display: grid;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;

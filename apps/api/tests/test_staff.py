@@ -102,7 +102,7 @@ def test_not_publishing_tells_the_reporter_why(client, accounts):
     assert tracked["published"] is None
 
 
-def test_only_administrators_manage_staff_and_read_the_audit_log(client, accounts):
+def test_only_administrators_manage_staff_and_read_the_audit_log(client, accounts, no_email):
     reviewer, admin = as_(accounts, "reviewer"), as_(accounts, "administrator")
     assert client.get("/staff/members", headers=reviewer).status_code == 403
     assert client.get("/staff/audit", headers=reviewer).status_code == 403
@@ -114,7 +114,8 @@ def test_only_administrators_manage_staff_and_read_the_audit_log(client, account
     )
     assert invited.status_code == 201
     accounts["created"].append(invited.json()["user_id"])
-    assert "/auth/v1/verify" in invited.json()["invite_link"]
+    assert invited.json()["emailed"] is True
+    assert no_email == ["gw-test-invited@example.com"]  # the invite went by email
     again = client.post(
         "/staff/members",
         json={"email": "gw-test-invited@example.com", "role": "reviewer"},
@@ -153,3 +154,61 @@ def test_a_sign_in_that_cant_be_checked_says_so_not_that_it_ended(client, accoun
     answer = client.post("/staff/session", headers=headers)
     assert answer.status_code == 503
     assert "couldn’t check your sign-in" in answer.json()["detail"]
+
+
+def member(client, admin, email: str) -> dict:
+    return next(
+        m for m in client.get("/staff/members", headers=admin).json() if m["email"] == email
+    )
+
+
+def test_members_are_listed_by_status_and_invites_can_be_resent_or_cancelled(client, accounts, db):
+    admin = as_(accounts, "administrator")
+    me = member(client, admin, client.post("/staff/session", headers=admin).json()["email"])
+    assert me["status"] == "active" and me["last_sign_in_at"]
+
+    email = "gw-test-pending@example.com"
+    invited = client.post(
+        "/staff/members", json={"email": email, "role": "reviewer"}, headers=admin
+    )
+    user_id = invited.json()["user_id"]
+    accounts["created"].append(user_id)
+    pending = member(client, admin, email)
+    assert pending["status"] == "invited" and pending["invited_at"]
+    assert pending["link_expired"] is False
+
+    assert client.post(f"/staff/members/{user_id}/resend", headers=admin).json()["emailed"] is True
+    # Someone who has joined isn't re-invited or cancelled: their access is changed instead.
+    joined = accounts["ids"]["reviewer"]
+    assert client.post(f"/staff/members/{joined}/resend", headers=admin).status_code == 409
+    assert client.post(f"/staff/members/{joined}/cancel", headers=admin).status_code == 409
+
+    assert client.post(f"/staff/members/{user_id}/cancel", headers=admin).json() == {
+        "cancelled": True
+    }
+    assert email not in [m["email"] for m in client.get("/staff/members", headers=admin).json()]
+    assert (
+        user_id not in db.auth_users()
+    )  # the unused account is gone; the email can be invited again
+    log = client.get("/staff/audit", headers=admin).json()
+    assert {"resend_invite", "cancel_invite"} <= {entry["action"] for entry in log}
+
+
+def test_an_invite_that_cant_be_emailed_gives_the_link_instead(client, accounts, db, monkeypatch):
+    from ghostwatch_api.supabase import EmailNotSent
+
+    def refuse(email, redirect_to):
+        raise EmailNotSent("Too many emails were sent in the last hour.")
+
+    monkeypatch.setattr(db, "invite_by_email", refuse)
+    admin = as_(accounts, "administrator")
+    invited = client.post(
+        "/staff/members", json={"email": "gw-test-unsent@example.com", "role": "reviewer"},
+        headers=admin,
+    )  # fmt: skip
+    assert invited.status_code == 201
+    body = invited.json()
+    accounts["created"].append(body["user_id"])
+    assert body["emailed"] is False
+    assert body["reason"] == "Too many emails were sent in the last hour."
+    assert "/auth/v1/verify" in body["invite_link"]

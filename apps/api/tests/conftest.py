@@ -169,6 +169,21 @@ def db() -> Supabase:
     return test
 
 
+@pytest.fixture(autouse=True)
+def no_email(db, monkeypatch) -> list[str]:
+    """Tests never send email (ADR 0037): an invite creates the account as Supabase would,
+    without mailing it. Returns the addresses that would have been emailed."""
+    sent: list[str] = []
+
+    def invite_by_email(email: str, redirect_to: str) -> str:
+        user_id, _ = db.invite_link(email, redirect_to)
+        sent.append(email)
+        return user_id
+
+    monkeypatch.setattr(db, "invite_by_email", invite_by_email)
+    return sent
+
+
 @pytest.fixture(scope="session")
 def app(db):
     return create_app(db)

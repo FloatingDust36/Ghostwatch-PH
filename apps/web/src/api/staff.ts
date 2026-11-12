@@ -49,13 +49,26 @@ export interface Candidate {
   score: number
 }
 
+/** invited: not yet signed in (the link may have expired); active: signed in at least once;
+ * removed: an administrator took their access away (ADR 0037). */
+export type MemberStatus = 'invited' | 'active' | 'removed'
+
 export interface Member {
   user_id: string
   email: string
   role: Role
   active: boolean
   since: string
+  status: MemberStatus
+  invited_at: string | null
+  last_sign_in_at: string | null
+  link_expired: boolean
 }
+
+/** An invite: emailed, or (when the email couldn't go) the link to pass on, with why. */
+export type Invited =
+  | { user_id: string; emailed: true }
+  | { user_id: string; emailed: false; reason: string; invite_link: string }
 
 export interface AuditEntry {
   id: number
@@ -237,8 +250,10 @@ export function staffApi(token: string, fetcher = fetch) {
     reject: (id: number, reason: RejectReason) =>
       call<{ status: string }>('POST', `/staff/reports/${id}/reject`, { reason }),
     members: () => call<Member[]>('GET', '/staff/members'),
-    invite: (email: string, role: Role) =>
-      call<{ user_id: string; invite_link: string }>('POST', '/staff/members', { email, role }),
+    invite: (email: string, role: Role) => call<Invited>('POST', '/staff/members', { email, role }),
+    resendInvite: (userId: string) => call<Invited>('POST', `/staff/members/${userId}/resend`),
+    cancelInvite: (userId: string) =>
+      call<{ cancelled: boolean }>('POST', `/staff/members/${userId}/cancel`),
     change: (userId: string, role: Role, active: boolean) =>
       call<{ role: Role; active: boolean }>('POST', `/staff/members/${userId}`, { role, active }),
     audit: (before?: number) =>
