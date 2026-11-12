@@ -83,7 +83,7 @@ describe('choosing a password', () => {
     type('New password', 'Bantay#2026')
     expect(rules).not.toHaveTextContent('(not yet)')
     type('Type it again', 'Bantay#2025')
-    expect(screen.getByText('The passwords don’t match yet.')).toBeInTheDocument()
+    expect(screen.getByText('The passwords don’t match.')).toBeInTheDocument()
     expect(save).toBeDisabled()
 
     type('Type it again', 'Bantay#2026')
@@ -91,6 +91,20 @@ describe('choosing a password', () => {
     fireEvent.click(save)
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(auth.updateUser).toHaveBeenCalledWith({ password: 'Bantay#2026' })
+  })
+
+  it.each([
+    ['same_password', 'Your new password must be different from your current one.'],
+    ['weak_password', 'That password is too weak.'],
+  ])('says why Supabase refused it (%s), from its error code', async (code, message) => {
+    auth.updateUser.mockResolvedValue({
+      error: { code, message: 'New password should be different from the old password.' },
+    })
+    render(<ChoosePassword mode="recovery" onDone={() => {}} />)
+    type('New password', 'Bantay#2026')
+    type('Type it again', 'Bantay#2026')
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
 
   it('asks for the current password before changing it', async () => {

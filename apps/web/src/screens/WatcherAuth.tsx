@@ -236,10 +236,13 @@ export function ChoosePassword({
     const { error } = await supabase().auth.updateUser({ password })
     setBusy(false)
     if (error) {
+      // Supabase Auth's error codes, not its wording, which can change.
       return setProblem(
-        error.message.toLowerCase().includes('same')
-          ? 'Choose a password different from the one you have.'
-          : 'The password couldn’t be saved. Try a different one.',
+        error.code === 'same_password'
+          ? 'Your new password must be different from your current one.'
+          : error.code === 'weak_password'
+            ? 'That password is too weak. Choose one that meets every rule above.'
+            : 'The password couldn’t be saved. Please try again.',
       )
     }
     onDone()
@@ -298,7 +301,7 @@ export function ChoosePassword({
       />
       {again.length > 0 && (
         <p className={matches ? styles.ok : form.problem}>
-          {matches ? '✓ The passwords match.' : 'The passwords don’t match yet.'}
+          {matches ? '✓ The passwords match.' : 'The passwords don’t match.'}
         </p>
       )}
       {problem && (
