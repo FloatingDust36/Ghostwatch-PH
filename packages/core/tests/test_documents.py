@@ -268,6 +268,45 @@ def test_the_chain_abstains_when_every_model_fails(monkeypatch):
         _chain(lambda request: httpx.Response(503)).ask("s", "u")
 
 
+def _tool_call(name: str, arguments: str) -> httpx.Response:
+    call = {"id": "call_1", "type": "function", "function": {"name": name, "arguments": arguments}}
+    return httpx.Response(
+        200, json={"choices": [{"message": {"content": None, "tool_calls": [call]}}]}
+    )
+
+
+TOOLS = [{"type": "function", "function": {"name": "find_place", "parameters": {}}}]
+
+
+def test_a_chat_step_returns_the_tools_the_model_calls():
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        sent.append(body)
+        if body["model"] == "first":
+            return _tool_call("find_place", "{not json")  # unusable: the next model is asked
+        return _tool_call("find_place", '{"name": "Cebu"}')
+
+    step = _chain(handler).chat([{"role": "user", "content": "Cebu?"}], TOOLS)
+    assert step.content is None
+    assert step.tool_calls == [
+        {"id": "call_1", "name": "find_place", "arguments": {"name": "Cebu"}}
+    ]
+    assert step.model == "groq/second"
+    assert sent[1]["tools"] == TOOLS and sent[1]["tool_choice"] == "auto"
+
+
+def test_a_chat_step_returns_the_answer():
+    step = _chain(lambda request: _reply("Cebu has many projects.")).chat([], TOOLS)
+    assert (step.content, step.tool_calls) == ("Cebu has many projects.", [])
+
+
+def test_an_empty_chat_step_moves_on():
+    with pytest.raises(AllBusy):
+        _chain(lambda request: _reply("  ")).chat([], TOOLS)
+
+
 def _fetcher(tmp_path: Path, handler, monkeypatch) -> Fetcher:
     monkeypatch.setattr(fetch.time, "sleep", lambda seconds: None)
     fetcher = Fetcher(tmp_path)

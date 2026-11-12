@@ -1,4 +1,5 @@
-"""The GhostWatch PH API. Specs: docs/specs/A12-B8-reports.md, docs/specs/A17-import-run-publish.md.
+"""The GhostWatch PH API. Specs: docs/specs/A12-B8-reports.md, docs/specs/A17-import-run-publish.md,
+docs/specs/A18-ghost-guide.md.
 
 uv run --package ghostwatch-api uvicorn ghostwatch_api.app:create_app --factory --host 127.0.0.1 --port 8000
 """
@@ -12,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from ghostwatch_api import codes, photos
+from ghostwatch_api.ghost import add_ghost_routes
 from ghostwatch_api.matching import match
 from ghostwatch_api.projects import projects
 from ghostwatch_api.runs import add_run_routes
@@ -54,6 +56,7 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
     add_staff_routes(app, db)
     add_working_routes(app, db)
     add_run_routes(app, db)
+    add_ghost_routes(app, db)
 
     @app.get("/health")
     def health() -> dict:

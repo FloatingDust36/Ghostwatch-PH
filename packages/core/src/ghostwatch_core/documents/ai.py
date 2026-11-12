@@ -55,30 +55,61 @@ class Chain:
 
     def ask(self, system: str, user: str) -> tuple[dict, str]:
         """(the JSON answer, "provider/model" that gave it)."""
+
+        def parse(message: dict) -> dict:
+            answer = json.loads(_strip_fence(message["content"]))
+            if not isinstance(answer, dict):
+                raise TypeError("not an object")
+            return answer
+
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        return self._first(
+            {"messages": messages, "temperature": 0, "response_format": {"type": "json_object"}},
+            parse,
+        )
+
+    def chat(self, messages: list[dict], tools: list[dict]) -> "ChatReply":
+        """One step of a conversation with tools (Ghost, ADR 0035): the model either calls tools
+        or answers. `messages` and `tools` are in the providers' shared (OpenAI) format."""
+
+        def parse(message: dict) -> tuple[str | None, list[dict]]:
+            calls = []
+            for call in message.get("tool_calls") or []:
+                arguments = json.loads(call["function"].get("arguments") or "{}")
+                if not isinstance(arguments, dict):
+                    raise TypeError("tool arguments not an object")
+                calls.append(
+                    {"id": call["id"], "name": call["function"]["name"], "arguments": arguments}
+                )
+            content = (message.get("content") or "").strip() or None
+            if not calls and not content:
+                raise ValueError("empty")
+            return content, calls
+
+        (content, calls), model = self._first(
+            {"messages": messages, "tools": tools, "tool_choice": "auto", "temperature": 0.2},
+            parse,
+        )
+        return ChatReply(content=None if calls else content, tool_calls=calls, model=model)
+
+    def _first(self, request: dict, parse) -> tuple:
+        """Each model in turn, skipping resting ones, until one gives an answer `parse` accepts:
+        (that answer, "provider/model"). AllBusy when none does."""
         for model in self.models:
             provider, name = model
             if self.resting.get(model, 0) > time.monotonic():
                 continue
-            url = ENDPOINTS[provider]
             key = self.keys.get(provider)
             if not key:
                 self.resting[model] = time.monotonic() + DAY
                 continue
-            body: dict = {
-                "model": name,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-                "temperature": 0,
-                "response_format": {"type": "json_object"},
-            }
+            body: dict = {"model": name, **request}
             if provider == "openrouter":
                 # Only providers that don't collect data; free models only, never paid fallbacks.
                 body["provider"] = {"data_collection": "deny", "allow_fallbacks": True}
             try:
                 response = self.client.post(
-                    url, json=body, headers={"Authorization": f"Bearer {key}"}
+                    ENDPOINTS[provider], json=body, headers={"Authorization": f"Bearer {key}"}
                 )
             except httpx.HTTPError as error:
                 self.log.append(f"{provider}/{name}: {type(error).__name__}")
@@ -95,15 +126,22 @@ class Chain:
                 self.log.append(f"{provider}/{name}: {response.status_code}")
                 continue
             try:
-                content = response.json()["choices"][0]["message"]["content"]
-                answer = json.loads(_strip_fence(content))
-            except (KeyError, IndexError, TypeError, ValueError):
-                self.log.append(f"{provider}/{name}: not JSON")
+                answer = parse(response.json()["choices"][0]["message"])
+            except (KeyError, IndexError, TypeError, ValueError) as error:
+                reason = "not JSON" if isinstance(error, json.JSONDecodeError) else str(error)
+                self.log.append(f"{provider}/{name}: {reason or 'unreadable'}")
                 continue
-            if isinstance(answer, dict):
-                return answer, f"{provider}/{name}"
-            self.log.append(f"{provider}/{name}: not an object")
+            return answer, f"{provider}/{name}"
         raise AllBusy("; ".join(self.log[-len(self.models) :]))
+
+
+@dataclass(frozen=True)
+class ChatReply:
+    """A conversation step: an answer, or the tools the model wants called (then no answer)."""
+
+    content: str | None
+    tool_calls: list[dict]  # [{"id", "name", "arguments": {...}}]
+    model: str  # "provider/model"
 
 
 def _strip_fence(text: str) -> str:
