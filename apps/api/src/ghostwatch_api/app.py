@@ -58,7 +58,7 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
     add_working_routes(app, db)
     add_run_routes(app, db)
     add_ghost_routes(app, db)
-    add_internal_routes(app)
+    add_internal_routes(app, db)
 
     @app.get("/health")
     def health() -> dict:

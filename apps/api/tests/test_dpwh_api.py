@@ -101,9 +101,21 @@ def test_dpwh_errors_and_odd_answers_are_unanswered_not_challenges():
             api(respond).page(1, 2)
 
 
-def test_the_probe_needs_the_secret(monkeypatch):
+class Recorded:
+    """The database, as a stand-in: the probes the route records."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+
+    def rpc(self, name: str, args: dict) -> None:
+        self.calls.append((name, args))
+
+
+def test_the_probe_needs_the_secret_and_records_each_try(monkeypatch):
+    db = Recorded()
+    responses = iter([answer(PAGE), answer(b"<html>Just a moment...</html>", 403)])
     app = FastAPI()
-    internal.add_internal_routes(app, dpwh=lambda: api(answer(PAGE)))
+    internal.add_internal_routes(app, db, dpwh=lambda: api(next(responses)))
     client = TestClient(app)
 
     monkeypatch.setattr(internal, "scheduler_secret", lambda: None)
@@ -113,8 +125,15 @@ def test_the_probe_needs_the_secret(monkeypatch):
     assert client.post("/internal/dpwh/probe").status_code == 401
     wrong = {"X-GhostWatch-Secret": "nope"}
     assert client.post("/internal/dpwh/probe", headers=wrong).status_code == 401
-    ok = client.post("/internal/dpwh/probe", headers={"X-GhostWatch-Secret": "s3cret"})
-    assert ok.json() == {
-        "answered": True, "status": 200, "seconds": 0.0, "size": len(json.dumps(PAGE).encode()),
-        "sha256": ok.json()["sha256"], "projects": 2, "total": 267929,
+    assert db.calls == []  # refused calls ask DPWH nothing and record nothing
+
+    secret = {"X-GhostWatch-Secret": "s3cret"}
+    ok = client.post("/internal/dpwh/probe?limit=100", headers=secret).json()
+    assert ok["answered"] is True and ok["projects"] == 2 and ok["total"] == 267929
+    refused = client.post("/internal/dpwh/probe?limit=100", headers=secret).json()
+    assert refused == {
+        "answered": False, "challenged": True, "reason": "DPWH asked for a browser check (403).",
     }  # fmt: skip
+    assert [(args["p_answered"], args["p_challenged"], args["p_page_size"]) for _, args in db.calls] == [
+        (True, False, 100), (False, True, 100),
+    ]  # fmt: skip
