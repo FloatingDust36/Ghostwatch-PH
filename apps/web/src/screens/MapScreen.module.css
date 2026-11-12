@@ -78,3 +78,28 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5 18 12H6z' fill='%23f2b705' stroke='%235c4200' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M12 22.5 6 12h12z' fill='%238592a6' stroke='%235f6878' stroke-width='1.2' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='2' fill='%23fffdf8'/%3E%3C/svg%3E");
   background-size: 34px;
 }
+
+/* The bottom-right corner: Ghost's button above the legend (A18). On phones, where the legend is
+   hidden, the button sits above the area summary. */
+.corner {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.corner > * {
+  pointer-events: auto;
+}
+
+@media (max-width: 720px) {
+  .corner {
+    right: 8px;
+    bottom: 120px;
+  }
+}

@@ -1,13 +1,10 @@
 .legend {
   composes: tile from '../styles/tile.module.css';
-  position: absolute;
-  right: var(--gutter);
-  bottom: 28px;
+  /* Placed by the map screen's bottom-right corner, under Ghost's button. */
   width: 260px;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
   font-size: var(--text-sm);
-  z-index: 4;
 }
 
 .showing {

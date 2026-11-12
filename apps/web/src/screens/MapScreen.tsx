@@ -8,7 +8,7 @@ import { Notice } from '../components/Notice'
 import { StatusPanel } from '../components/StatusPanel'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { TopBar } from '../components/TopBar'
-import { DataFormatError, loadPublicData, retryPublicData, type AreaKind } from '../data'
+import { DATA_URL, DataFormatError, loadPublicData, retryPublicData, type AreaKind } from '../data'
 import { CenterPin } from '../map/CenterPin'
 import { mappedSites } from '../map/layers'
 import { describePlace } from '../map/places'
@@ -47,12 +47,19 @@ import {
   searchFromFilters,
   type Filters,
 } from '../state/filters'
+import { documentFindings } from '../api/documents'
+import { ghostStep } from '../api/ghost'
+import { trackReport } from '../api/reports'
 import { act, isAction, type MapActions } from '../ghost/actions'
+import type { LoopDeps } from '../ghost/loop'
+import { describeFilters, type ToolContext } from '../ghost/tools'
+import { DescriptionSearch } from '../search/descriptionSearch'
 import { AboutButton, AboutPanel } from './AboutPanel'
 import { AreaSummary } from './AreaSummary'
 import type { SiteItem } from './CardDetails'
 import { FilterChips } from './FilterChips'
 import { FilterButton, FilterPanel } from './FilterPanel'
+import { GhostButton, GhostPanel } from './GhostPanel'
 import { ProjectCard } from './ProjectCard'
 import { UnpinnedBadge, UnpinnedList } from './Unpinned'
 import {
@@ -140,6 +147,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const [filters, setFiltersState] = useState(() => filtersFromSearch(search, data.manifest))
   const [filtering, setFiltering] = useState(false) // the panel is open
   const [about, setAbout] = useState(false) // "About this map" is open
+  const [ghost, setGhost] = useState(false) // Ghost's panel is open (A18)
   const active = isFiltering(filters)
   const matched = useMemo(
     () => (active ? matches(data.projects, data.sites, filters) : null),
@@ -356,6 +364,61 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   }
   const mapActionsRef = useRef(mapActions)
   mapActionsRef.current = mapActions
+
+  // What Ghost's loop reads at each step: the map's data, filters, and view as they are then.
+  const descriptionSearch = useMemo(
+    () => new DescriptionSearch(new URL(DATA_URL, location.href).href),
+    [],
+  )
+  useEffect(() => () => descriptionSearch.dispose(), [descriptionSearch])
+  const summaryArea = summary?.area ?? null
+  const ghostState = {
+    ctx: {
+      data,
+      filters,
+      focus: summaryArea && summaryArea.kind !== 'country' ? summaryArea : null,
+      searchDescriptions: (words: string, limit: number) => descriptionSearch.search(words, limit),
+      documentFindings,
+      publishedCount,
+      trackReport: (code: string) => trackReport(code),
+    } satisfies ToolContext,
+    view: {
+      view: screenView,
+      zoom,
+      level: levelAt(zoom),
+      place_in_view: summaryArea ? { name: summaryArea.name, ...placeCode(summaryArea) } : null,
+      open_project: openId ?? null,
+      filters: describeFilters(data, filters),
+    },
+  }
+  const ghostRef = useRef(ghostState)
+  ghostRef.current = ghostState
+  const ghostDeps = useMemo<LoopDeps>(
+    () => ({
+      step: (messages, view) => ghostStep(messages, view),
+      view: () => ghostRef.current.view,
+      ctx: () => ghostRef.current.ctx,
+      map: () => mapActionsRef.current,
+    }),
+    [],
+  )
+  /** A place's code for Ghost (PSA's), when the map knows it. */
+  function placeCode(area: NonNullable<typeof summaryArea>): { code?: string } {
+    switch (area.kind) {
+      case 'country':
+        return { code: 'PH' }
+      case 'region':
+        return { code: data.places.regions[area.index].psgc }
+      case 'province':
+        return { code: data.places.provinces[area.index].psgc }
+      case 'municipality':
+        return { code: data.places.municipalities[area.index].psgc }
+      case 'barangay': {
+        const code = lookup?.barangays[area.index]?.psgc
+        return code ? { code } : {}
+      }
+    }
+  }
   useEffect(() => {
     // Browser tests drive Ghost's actions directly (dev builds only).
     if (!import.meta.env.DEV) return
@@ -473,6 +536,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           open={filtering}
           onClick={() => {
             setAbout(false)
+            setGhost(false)
             setFiltering((f) => !f)
           }}
         />
@@ -480,6 +544,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           open={about}
           onClick={() => {
             setFiltering(false)
+            setGhost(false)
             setAbout((a) => !a)
           }}
         />
@@ -514,16 +579,29 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           }
         />
       )}
-      {onMap && (
-        <Legend
-          bands={data.manifest.lookups.bands}
-          grouped={zoom < COLUMNS_FROM_ZOOM}
-          unmapped={data.manifest.counts.unmapped}
-          showing={
-            active ? { shown: mapped.projectCount, total: allMapped.projectCount } : undefined
-          }
+      <div className={styles.corner}>
+        <GhostButton
+          open={ghost}
+          onClick={() => {
+            setFiltering(false)
+            setAbout(false)
+            setGhost((g) => !g)
+          }}
         />
-      )}
+        {onMap && (
+          <Legend
+            bands={data.manifest.lookups.bands}
+            grouped={zoom < COLUMNS_FROM_ZOOM}
+            unmapped={data.manifest.counts.unmapped}
+            showing={
+              active ? { shown: mapped.projectCount, total: allMapped.projectCount } : undefined
+            }
+          />
+        )}
+      </div>
+      <AnimatePresence>
+        {ghost && <GhostPanel deps={ghostDeps} onClose={() => setGhost(false)} />}
+      </AnimatePresence>
       <Notice message={notice} onDone={clearNotice} />
       <AnimatePresence>
         {welcome && (
