@@ -3,7 +3,7 @@
 
   --button: 44px;
   --track: 132px;
-  --thumb: 18px;
+  --thumb: 24px;
 }
 
 /* Phones: a shorter bar, so the controls stay clear of the center pin's label. */
@@ -14,6 +14,7 @@
 }
 
 .track {
+  position: relative;
   display: grid;
   place-items: center;
   height: var(--track);
@@ -112,11 +113,27 @@
   }
 }
 
-/* The current zoom, as a number. */
-.value {
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-pill);
+/* The current zoom, as a number on the knob: drawn over the slider's own knob, exactly where it
+   is (8px of the input's margin, then the knob's travel, far out at the bottom). Clicks pass
+   through to the slider. */
+.knob {
+  position: absolute;
+  left: 50%;
+  top: calc(8px + (1 - var(--at)) * (var(--track) - 16px - var(--thumb)));
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--thumb);
+  height: var(--thumb);
+  translate: -50% 0;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  font-size: 11px;
+  font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
 }

@@ -12,16 +12,24 @@ import styles from './MyLocation.module.css'
 export function MyLocation({
   onNotice,
   startSignal = 0,
+  onArrive,
 }: {
   onNotice: (message: string) => void
   /** Increase to start following from outside (e.g. the welcome's "Use my location"). */
   startSignal?: number
+  /** Where the map goes on the first fix (your barangay, like a search); without it, street level. */
+  onArrive?: (here: { lng: number; lat: number }) => void
 }) {
   const { current: map } = useMap()
   const [following, setFollowing] = useState(false)
   const [position, setPosition] = useState<{ lng: number; lat: number } | null>(null)
   const watch = useRef<number | null>(null)
   const centered = useRef(false)
+  const known = useRef(false) // a position has arrived since following started
+  const arrive = useRef(onArrive)
+  useEffect(() => {
+    arrive.current = onArrive
+  })
 
   // A MapLibre control whose contents React renders, so it stacks with the other controls.
   const container = useMemo(() => {
@@ -36,6 +44,7 @@ export function MyLocation({
   const stop = useCallback(() => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current)
     watch.current = null
+    known.current = false
     setFollowing(false)
     setPosition(null)
   }, [])
@@ -57,18 +66,25 @@ export function MyLocation({
           stop()
           return
         }
+        known.current = true
         setPosition(here)
         if (!centered.current && map) {
           centered.current = true
-          const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-          map.flyTo({
-            center: [here.lng, here.lat],
-            zoom: Math.max(map.getZoom(), mapZoom(map, 10)), // street level
-            duration: still ? 0 : 1600,
-          })
+          if (arrive.current) arrive.current(here)
+          else {
+            const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            map.flyTo({
+              center: [here.lng, here.lat],
+              zoom: Math.max(map.getZoom(), mapZoom(map, 10)), // street level
+              duration: still ? 0 : 1600,
+            })
+          }
         }
       },
       (error) => {
+        // Once we know where you are, a slow or missing update keeps the dot where it was (a
+        // computer without GPS often has nothing new for a while); only a refusal ends it.
+        if (known.current && error.code !== error.PERMISSION_DENIED) return
         onNotice(locationProblem(error.code))
         stop()
       },

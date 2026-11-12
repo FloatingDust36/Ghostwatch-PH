@@ -57,24 +57,35 @@ test('the zoom bar shows the zoom and changes it', async ({ page }) => {
   await expect(pinLabel(page)).toHaveText(/Bulacan/) // the province level
 })
 
-test('the zoom bar lists every level and highlights the one the map is on', async ({ page }) => {
+test('the zoom bar lists every level, highlights the one the map is on, and carries the zoom on its knob', async ({
+  page,
+}) => {
   await page.goto(MALOLOS)
   await waitForMap(page)
   const levels = page.getByTestId('zoom-levels').locator('li') // hidden from screen readers
   await expect(levels).toHaveText([
-    'Barangay9',
+    'Barangay',
     'City or municipality',
     'Province',
     'Region',
     'Country',
   ])
+  await expect(levels.nth(0)).toHaveAttribute('data-current', 'true')
+  await expect(page.getByTestId('zoom-level')).toHaveText('9')
   await expect(page.getByRole('slider', { name: 'Zoom' })).toHaveAttribute(
     'aria-valuetext',
     'Zoom 9, barangay level',
   )
+  // The number sits on the slider's own knob, wherever it is.
+  const knobAt = async () => {
+    const knob = await page.getByTestId('zoom-level').boundingBox()
+    return knob!.y + knob!.height / 2
+  }
+  const at9 = await knobAt()
   await page.getByRole('slider', { name: 'Zoom' }).fill('5')
-  await expect(levels.nth(1)).toHaveText('City or municipality5')
+  await expect(page.getByTestId('zoom-level')).toHaveText('5')
   await expect(levels.nth(1)).toHaveAttribute('data-current', 'true')
+  expect(await knobAt()).toBeGreaterThan(at9) // farther out is lower on the bar
 })
 
 for (const [width, height] of [

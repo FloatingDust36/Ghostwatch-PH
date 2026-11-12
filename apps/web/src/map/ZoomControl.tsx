@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useControl, useMap } from 'react-map-gl/maplibre'
 import { LEVEL_FROM_ZOOM, levelAt, type Level } from './levels'
@@ -69,6 +69,15 @@ export function ZoomControl() {
           <span className="maplibregl-ctrl-icon" aria-hidden />
         </button>
         <div className={styles.track}>
+          {/* The zoom, on the knob itself (a range input's own knob can't hold text). */}
+          <output
+            className={styles.knob}
+            style={{ '--at': Number(shown) / MAX_ZOOM } as CSSProperties}
+            data-testid="zoom-level"
+            aria-hidden
+          >
+            {shown}
+          </output>
           <input
             type="range"
             className={styles.slider}
@@ -104,11 +113,6 @@ export function ZoomControl() {
             title={`From zoom ${LEVEL_FROM_ZOOM[l.level]}`}
           >
             {l.name}
-            {l.level === level && (
-              <output className={styles.value} data-testid="zoom-level">
-                {shown}
-              </output>
-            )}
           </li>
         ))}
       </ol>

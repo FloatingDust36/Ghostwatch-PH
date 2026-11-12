@@ -54,7 +54,7 @@ test('a shared link goes straight to its view', async ({ page }) => {
   await expect(welcome(page)).toBeHidden()
 })
 
-test('"Use my location" flies to where you are', async ({ browser }) => {
+test('"Use my location" lands on your barangay, as a search for it would', async ({ browser }) => {
   const context = await browser.newContext({
     geolocation: { latitude: 14.6091, longitude: 121.0223 }, // Manila
     permissions: ['geolocation'],
@@ -64,7 +64,11 @@ test('"Use my location" flies to where you are', async ({ browser }) => {
   await waitForMap(page)
   await page.getByRole('button', { name: 'Use my location' }).click()
   await expect(welcome(page)).toBeHidden()
-  await expect(page).toHaveURL(/lat=14\.6\d*&lng=121\.0[12]/, { timeout: 15_000 })
+  // Fitted to the barangay and tilted like any place you search (view.ts PLACE_TILT).
+  await expect(page).toHaveURL(/lat=14\.6\d*&lng=121\.0[12]\d*&zoom=\d+&pitch=55&bearing=-18/, {
+    timeout: 15_000,
+  })
+  await expect(page.getByText(/^Brgy\. /).first()).toBeVisible()
   await expect(page.getByRole('img', { name: 'Your location' })).toBeVisible()
   await context.close()
 })

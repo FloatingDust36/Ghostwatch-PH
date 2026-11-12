@@ -11,7 +11,7 @@ import { TopBar } from '../components/TopBar'
 import { DATA_URL, DataFormatError, loadPublicData, retryPublicData, type AreaKind } from '../data'
 import { CenterPin } from '../map/CenterPin'
 import { mappedSites } from '../map/layers'
-import { describePlace } from '../map/places'
+import { BarangayIndex, describePlace } from '../map/places'
 import { usePlaceLookup } from '../map/usePlaceLookup'
 import { currentPosition } from '../map/location'
 import { readMapColors } from '../map/colors'
@@ -30,6 +30,7 @@ import {
   mapZoom,
   NATIONAL_ANGLE,
   nationalCenter,
+  PLACE_TILT,
   searchFromView,
   viewFromSearch,
   type View,
@@ -201,7 +202,28 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const locateMe = async () => {
     await currentPosition() // rejects with a message the welcome shows; then search instead
     closeWelcome()
-    setLocateSignal((n) => n + 1) // "my location" flies there and keeps following
+    setLocateSignal((n) => n + 1) // "my location" finds you and keeps following
+  }
+  /** Where "my location" lands: your barangay, exactly as if you had searched it (fitted,
+   * tilted, outlined); out at sea or without borders, a tilted street-level view of you. */
+  const arriveAt = (here: { lng: number; lat: number }) => {
+    void (async () => {
+      let index = lookup?.index ?? null
+      if (!index) {
+        const outlines = await data.barangayOutlines().catch(() => null)
+        index = outlines ? new BarangayIndex(outlines) : null
+      }
+      const barangay = index?.find(here.lng, here.lat)
+      if (barangay !== undefined) focusPlace('barangay', barangay)
+      else if (map) {
+        map.flyTo({
+          center: [here.lng, here.lat],
+          zoom: mapZoom(map, 10),
+          ...PLACE_TILT,
+          duration: flightDuration(),
+        })
+      }
+    })()
   }
 
   // A bare address opens the national view, so the link stays bare until the map first leaves it.
@@ -441,6 +463,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         onViewChange={onViewChange}
         onNotice={setNotice}
         locateSignal={locateSignal}
+        onArrive={arriveAt}
         selected={open?.site ?? null}
         onPickSite={(site, at) => {
           setUnpinnedList(null)

@@ -95,6 +95,7 @@ export function ProjectMap({
   onViewChange,
   onNotice,
   locateSignal,
+  onArrive,
   selected,
   onPickSite,
   onPickNothing,
@@ -110,6 +111,8 @@ export function ProjectMap({
   onNotice: (message: string) => void
   /** Increase to start "my location" from outside the map. */
   locateSignal: number
+  /** Where the map goes on "my location"'s first fix (MyLocation). */
+  onArrive?: (here: { lng: number; lat: number }) => void
   /** The open project's site in view (a site row), or null. */
   selected: number | null
   /** A column was clicked: its site row and where on screen it was. */
@@ -288,7 +291,7 @@ export function ProjectMap({
     >
       <ZoomControl />
       <NavigationControl position="top-right" showZoom={false} visualizePitch />
-      <MyLocation onNotice={onNotice} startSignal={locateSignal} />
+      <MyLocation onNotice={onNotice} startSignal={locateSignal} onArrive={onArrive} />
       <DeckOverlay
         layers={layers}
         onClick={pick}
