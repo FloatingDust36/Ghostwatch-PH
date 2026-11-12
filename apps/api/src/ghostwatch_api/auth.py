@@ -62,7 +62,11 @@ def staff_member(db: Supabase, request: Request, need: Role = "reviewer") -> Sta
     """The active staff member making this request, with at least the role needed; 401 or 403."""
     found = db.rpc("staff_member", {"p_user_id": user_id_from(request)})
     if not found:
-        raise HTTPException(403, "This account isn’t on the GhostWatch staff.")
+        raise HTTPException(
+            403,
+            "This account doesn’t have watcher access. If you think that’s a mistake, "
+            "ask a GhostWatch administrator.",
+        )
     member = StaffMember(found["user_id"], found["email"], found["role"])
     if need == "administrator" and member.role != "administrator":
         raise HTTPException(403, "Only administrators can do this.")

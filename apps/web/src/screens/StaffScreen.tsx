@@ -12,7 +12,7 @@ import {
   type RejectReason,
   type StaffApi,
 } from '../api/staff'
-import { arrivedFor, arrivedToSetPassword, supabase } from '../api/supabase'
+import { arrivedFor, arrivedToSetPassword, linkFailed, supabase } from '../api/supabase'
 import page from '../components/Page.module.css'
 import { ReportListControls } from '../components/ReportListControls'
 import { AccountMenu } from '../components/AccountMenu'
@@ -25,7 +25,7 @@ import { EvaluationTab } from './Evaluation'
 import { TeamTab } from './TeamTab'
 import form from './ReportScreen.module.css'
 import styles from './StaffScreen.module.css'
-import { AuthLayout, ChoosePassword, SignIn } from './WatcherAuth'
+import { AuthLayout, ChoosePassword, NoAccess, SignIn } from './WatcherAuth'
 
 /**
  * Watchers only (ADR 0036): sign in, then moderate reports (and, for administrators, manage the team and read
@@ -60,7 +60,7 @@ export function StaffScreen() {
           <p className={form.hint}>Checking your session…</p>
         ) : !session ? (
           <AuthLayout>
-            <SignIn />
+            <SignIn linkFailed={linkFailed} />
           </AuthLayout>
         ) : !passwordSet ? (
           <AuthLayout>
@@ -79,7 +79,7 @@ export function StaffScreen() {
           <>
             {/* The page's title for screen readers; the account menu shows who is signed in. */}
             <h1 className={styles.hidden}>Watchers</h1>
-            <StaffHome token={session.access_token} onMe={setMe} />
+            <StaffHome token={session.access_token} onMe={setMe} onSignOut={signOut} />
           </>
         )}
       </main>
@@ -110,10 +110,18 @@ const TAB_LABELS: Record<Tab, string> = {
   audit: 'Audit log',
 }
 
-function StaffHome({ token, onMe }: { token: string; onMe: (me: Me) => void }) {
+function StaffHome({
+  token,
+  onMe,
+  onSignOut,
+}: {
+  token: string
+  onMe: (me: Me) => void
+  onSignOut: () => void
+}) {
   const api = useMemo(() => staffApi(token), [token])
   const [me, setMe] = useState<Me | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<unknown>(null)
   const [tab, setTab] = useState<Tab>('queue')
   const [opened, setOpened] = useState<number | null>(null)
   const [openedProject, setOpenedProject] = useState<string | null>(null)
@@ -126,17 +134,24 @@ function StaffHome({ token, onMe }: { token: string; onMe: (me: Me) => void }) {
         setMe(who)
         onMe(who)
       })
-      .catch((error: unknown) => !cancelled && setProblem(messageOf(error)))
+      .catch((error: unknown) => !cancelled && setProblem(error))
     return () => {
       cancelled = true
     }
   }, [api, onMe])
 
   if (problem) {
+    // No watcher access (never given, or removed), or the account couldn't be checked.
+    const noAccess = problem instanceof StaffError && problem.status === 403
     return (
-      <p className={form.problem} role="alert">
-        {problem}
-      </p>
+      <AuthLayout>
+        <NoAccess
+          title={noAccess ? 'No watcher access' : 'We couldn’t load your account'}
+          message={messageOf(problem)}
+          onRetry={noAccess ? undefined : () => window.location.reload()}
+          onSignOut={onSignOut}
+        />
+      </AuthLayout>
     )
   }
   if (!me) return <p className={form.hint}>Loading…</p>

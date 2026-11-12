@@ -104,6 +104,26 @@
   color: var(--accent);
 }
 
+/* A notice in a card: an email link that no longer works, or no watcher access. */
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border) solid var(--edge);
+  border-left: 6px solid var(--sun);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
+.notice strong {
+  font-weight: var(--weight-strong);
+}
+
+.notice em {
+  font-style: normal;
+  font-weight: var(--weight-label);
+}
+
 .ok {
   margin: 0;
   font-size: var(--text-sm);

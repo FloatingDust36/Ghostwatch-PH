@@ -27,3 +27,18 @@ export const arrivedFor: 'invite' | 'recovery' | null =
     ? null
     : ((window.location.hash.match(/type=(invite|recovery)/)?.[1] as 'invite' | 'recovery') ?? null)
 export const arrivedToSetPassword = arrivedFor !== null
+
+/** Whether this page was opened from an email link that no longer works (expired, used, or
+ * cancelled: Supabase can't tell them apart). Supabase puts the error in the address; it is read
+ * once here and taken out, so the page says it instead and a reload or shared link doesn't. */
+export const linkFailed: boolean = typeof window !== 'undefined' && readLinkError(window)
+
+export function readLinkError(w: Pick<Window, 'location' | 'history'>): boolean {
+  const { hash, search, pathname } = w.location
+  const found = [hash.slice(1), search.slice(1)].some((part) => {
+    const params = new URLSearchParams(part)
+    return params.has('error') || params.has('error_code')
+  })
+  if (found) w.history.replaceState(null, '', pathname)
+  return found
+}

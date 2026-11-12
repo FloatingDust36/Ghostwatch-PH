@@ -90,7 +90,35 @@ function PasswordField({
 }
 
 /** Sign in, or ask for a reset link. */
-export function SignIn() {
+/** Signed in, but the watchers' area can't open: no watcher access, or the check failed. */
+export function NoAccess({
+  title,
+  message,
+  onRetry,
+  onSignOut,
+}: {
+  title: string
+  message: string
+  onRetry?: () => void
+  onSignOut: () => void
+}) {
+  return (
+    <div className={styles.card} role="alert">
+      <h2>{title}</h2>
+      <p className={form.hint}>{message}</p>
+      {onRetry && (
+        <button type="button" className={page.primary} onClick={onRetry}>
+          Try again
+        </button>
+      )}
+      <button type="button" className={onRetry ? styles.link : page.primary} onClick={onSignOut}>
+        Sign out
+      </button>
+    </div>
+  )
+}
+
+export function SignIn({ linkFailed = false }: { linkFailed?: boolean }) {
   const ids = useId()
   const [mode, setMode] = useState<'sign-in' | 'forgot' | 'sent'>('sign-in')
   const [email, setEmail] = useState('')
@@ -147,6 +175,13 @@ export function SignIn() {
           ? 'Enter the email you sign in with, and we’ll send you a link to choose a new password.'
           : 'For GhostWatch PH’s volunteer watchers. Accounts are made by an administrator.'}
       </p>
+      {linkFailed && !forgot && (
+        <div className={styles.notice} role="status">
+          <strong>This email link no longer works.</strong> It may have expired, been used already,
+          or been cancelled. Ask an administrator for a new invite, or use{' '}
+          <em>Forgot your password?</em> below for a new reset link.
+        </div>
+      )}
       <label className={form.label} htmlFor={`${ids}-email`}>
         Email
       </label>

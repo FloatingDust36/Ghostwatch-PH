@@ -27,6 +27,13 @@ describe('signing in', () => {
     expect(password).toHaveAttribute('type', 'password')
   })
 
+  it('says so on the page when an email link no longer works', () => {
+    render(<SignIn linkFailed />)
+    expect(screen.getByRole('status')).toHaveTextContent('This email link no longer works.')
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot your password?' }))
+    expect(screen.queryByText(/no longer works/)).toBeNull()
+  })
+
   it('warns when Caps Lock is on', () => {
     render(<SignIn />)
     const password = screen.getByLabelText('Password', { exact: true })
