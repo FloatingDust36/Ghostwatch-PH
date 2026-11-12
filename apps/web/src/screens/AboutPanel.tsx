@@ -2,25 +2,14 @@ import { motion } from 'motion/react'
 import { useEffect, useId, useRef } from 'react'
 import { RED_FLAG_CODES, type Manifest } from '../data'
 import { RED_FLAG_CHECKS, RED_FLAG_LABELS } from '../format/redFlags'
+import {
+  BAND_RULES,
+  BASEMAP,
+  BORDERS,
+  DOCUMENT_CHECK,
+  RED_FLAGS_ARE_NOT_FINDINGS,
+} from '../format/siteText'
 import styles from './AboutPanel.module.css'
-
-/** What the bands mean, in the ledger's terms (ghostwatch_core.ledger.record.band). */
-const BAND_RULES = [
-  'No red flags in the record.',
-  'One or two kinds of red flag.',
-  'Three or more kinds of red flag.',
-]
-
-/** The basemap's sources, credited here as well as in the map's corner. */
-const BASEMAP = [
-  {
-    name: 'OpenStreetMap contributors',
-    url: 'https://www.openstreetmap.org/copyright',
-    license: 'ODbL',
-  },
-  { name: 'OpenMapTiles', url: 'https://openmaptiles.org/', license: 'BSD and CC-BY 4.0' },
-  { name: 'OpenFreeMap', url: 'https://openfreemap.org/', license: 'map tiles' },
-]
 
 /** "About this map": the columns and bands, each red flag, the borders, and every source. */
 export function AboutPanel({ manifest, onClose }: { manifest: Manifest; onClose: () => void }) {
@@ -77,9 +66,7 @@ export function AboutPanel({ manifest, onClose }: { manifest: Manifest; onClose:
       <div className={styles.body}>
         <p className={styles.lead}>
           Every DPWH infrastructure project with coordinates in its record, pinned where those
-          coordinates are. Red flags are gaps or contradictions in the public record. They show
-          where a closer look is warranted; they are not findings of wrongdoing, and many have
-          ordinary explanations, such as a typing error.
+          coordinates are. {RED_FLAGS_ARE_NOT_FINDINGS}
         </p>
 
         <section aria-labelledby={`${id}-columns`}>
@@ -115,20 +102,12 @@ export function AboutPanel({ manifest, onClose }: { manifest: Manifest; onClose:
               </div>
             ))}
           </dl>
-          <p>
-            For some projects, the contract documents DPWH publishes are also read and compared with
-            the record. A reviewer checks every result before it appears on a project’s card, under
-            “Document check”.
-          </p>
+          <p>{DOCUMENT_CHECK}</p>
         </section>
 
         <section aria-labelledby={`${id}-borders`}>
           <h3 id={`${id}-borders`}>Borders and place names</h3>
-          <p>
-            Borders and place names come from NAMRIA’s boundaries, published by OCHA, with the PSA’s
-            official codes. The borders are approximate, not legal boundaries (those belong to the
-            Land Management Bureau), so a spot right at a border may be named after its neighbor.
-          </p>
+          <p>{BORDERS}</p>
         </section>
 
         <section aria-labelledby={`${id}-sources`}>

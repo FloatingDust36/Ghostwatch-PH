@@ -54,9 +54,11 @@ describe.skipIf(!hasRealData)('the table rows, on the real projects', () => {
       const amounts = Array.from(rows, (i) => data.projects.award[i])
       const recorded = amounts.filter((a) => !Number.isNaN(a))
       const sign = descending ? -1 : 1
+      let outOfOrder = 0 // counted, then checked once: 248,421 expects are too slow
       for (let k = 1; k < recorded.length; k++) {
-        expect(sign * (recorded[k] - recorded[k - 1])).toBeGreaterThanOrEqual(0)
+        if (sign * (recorded[k] - recorded[k - 1]) < 0) outOfOrder++
       }
+      expect(outOfOrder).toBe(0)
       expect(amounts.slice(recorded.length).every(Number.isNaN)).toBe(true)
     }
   })

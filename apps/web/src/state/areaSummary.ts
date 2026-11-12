@@ -87,7 +87,7 @@ export function areaToFocus(
 }
 
 /** Whether a site row is in the area. */
-function inArea(sites: Sites, row: number, area: Area): boolean {
+export function inArea(sites: Sites, row: number, area: Area): boolean {
   switch (area.kind) {
     case 'country':
       return true

@@ -79,7 +79,7 @@ TOOLS = [
     _tool("list_projects", "Projects in a place (default: the country), filtered and sorted; at "
           "most 10.", place=_optional(PLACE), filters=_optional(FILTERS),
           sort=_optional({"type": "string",
-                          "enum": ["most_red_flags", "largest_contract", "newest"]}),
+                          "enum": ["most_red_flags", "largest_contract"]}),
           limit=_optional({"type": "integer", "minimum": 1, "maximum": 10})),
     _tool("search_projects", "Projects whose descriptions contain these words, optionally in a "
           "place; at most 10.", words={"type": "string"}, place=_optional(PLACE)),
