@@ -1,0 +1,68 @@
+<!--
+  GhostWatch PH: the password reset email (ADR 0037).
+  Paste into Supabase → Authentication → Emails → Templates → Reset password.
+  Subject: Reset your GhostWatch PH password
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
+    <title>Reset your GhostWatch PH password</title>
+  </head>
+  <body style="margin: 0; padding: 0; background: #f5f0e4">
+    <div style="display: none; max-height: 0; overflow: hidden; opacity: 0">
+      Choose a new password for your watcher account. The link works for 24 hours.
+    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #f5f0e4">
+      <tr>
+        <td align="center" style="padding: 32px 16px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; font-family: 'Nunito', 'Segoe UI', Helvetica, Arial, sans-serif; color: #1f2633">
+            <tr>
+              <td style="padding: 0 4px 20px">
+                <a href="https://www.ghostwatchph.workers.dev" style="text-decoration: none; color: #1f2633">
+                  <img src="https://www.ghostwatchph.workers.dev/apple-touch-icon.png" width="40" height="40" alt="" style="display: inline-block; vertical-align: middle; border: 0; border-radius: 10px" />
+                  <span style="display: inline-block; vertical-align: middle; padding-left: 10px; font-size: 20px; font-weight: 800; letter-spacing: -0.2px">GhostWatch</span>
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td style="background: #fffdf8; border: 2px solid #e6dcc6; border-radius: 20px; padding: 32px 28px">
+                <p style="margin: 0 0 16px">
+                  <span style="display: inline-block; background: #f2b705; color: #5c4200; font-size: 12px; font-weight: 800; letter-spacing: 0.3px; padding: 4px 12px; border-radius: 999px">Password reset</span>
+                </p>
+                <h1 style="margin: 0 0 12px; font-size: 24px; line-height: 1.25; font-weight: 800">Choose a new password</h1>
+                <p style="margin: 0 0 24px; font-size: 16px; line-height: 1.5; font-weight: 600">
+                  Someone asked to reset the password for <strong style="font-weight: 800">{{ .Email }}</strong> on GhostWatch PH. If it was you, choose a new one here.
+                </p>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="background: #1d4ea3; border-radius: 16px; border-bottom: 4px solid #133a7d">
+                      <a href="{{ .ConfirmationURL }}" style="display: inline-block; padding: 14px 28px; font-size: 16px; font-weight: 800; color: #ffffff; text-decoration: none; font-family: 'Nunito', 'Segoe UI', Helvetica, Arial, sans-serif">Choose a new password</a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin: 24px 0 0; font-size: 14px; line-height: 1.5; font-weight: 600; color: #5f6878">
+                  The link works once, for 24 hours. Didn&rsquo;t ask for this? Ignore this email: your password stays the same.
+                </p>
+                <p style="margin: 20px 0 0; padding-top: 20px; border-top: 2px solid #f5f0e4; font-size: 13px; line-height: 1.5; font-weight: 600; color: #5f6878">
+                  If the button doesn&rsquo;t work, paste this link into your browser:<br />
+                  <a href="{{ .ConfirmationURL }}" style="color: #1d4ea3; word-break: break-all">{{ .ConfirmationURL }}</a>
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 20px 8px 0; font-size: 13px; line-height: 1.5; font-weight: 600; color: #5f6878">
+                <p style="margin: 0">
+                  GhostWatch PH points out public works projects that may warrant a closer look, using public records. Its red flags are leads for review, never findings of wrongdoing.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
