@@ -83,14 +83,12 @@ export function ProjectsArea({
   const runner = useRunner(api, admin)
   return (
     <div className={styles.area}>
-      {admin && (
+      {admin && (runner.doing || runner.problem) && (
         <p className={styles.worker} data-running="true" role="status">
-          {runner.doing ? (
+          {runner.doing && (
             <>
               Running <strong>{runner.contractId}</strong>: {runner.doing}…
             </>
-          ) : (
-            'This page runs the queued projects: keep it open while they run.'
           )}
           {runner.problem && <span className={styles.runnerProblem}>{runner.problem}</span>}
         </p>
