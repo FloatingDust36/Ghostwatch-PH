@@ -207,7 +207,9 @@ def accounts(db):
     ids: dict[str, str] = {}
     for name in ("reviewer", "administrator", "outsider"):
         email = f"gw-test-{name}-{secrets.token_hex(4)}@example.com"
-        password = secrets.token_urlsafe(18)
+        # Random, and meeting the password rules (ADR 0036): a capital, a small letter, a number,
+        # and a symbol.
+        password = f"Gw#{secrets.token_urlsafe(18)}9a"
         user = db.client.post(
             f"{s.supabase_url}/auth/v1/admin/users",
             json={"email": email, "password": password, "email_confirm": True},

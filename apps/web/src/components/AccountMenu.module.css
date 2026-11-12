@@ -1,0 +1,88 @@
+.account {
+  position: relative;
+}
+
+/* The round button with the watcher's initial. */
+.button {
+  composes: press from '../styles/tile.module.css';
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: var(--border) solid var(--accent-edge);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  box-shadow: var(--ledge-accent);
+}
+
+.button[aria-expanded='true'] {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.menu {
+  composes: tile from '../styles/tile.module.css';
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  width: min(320px, calc(100vw - 2 * var(--gutter)));
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  display: grid;
+  gap: 2px;
+  z-index: 20;
+}
+
+.who {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--edge);
+}
+
+.role {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.email {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.email strong {
+  color: var(--text);
+  font-weight: var(--weight-label);
+}
+
+.item {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  text-align: left;
+  font-weight: var(--weight-label);
+  color: var(--text);
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--raised);
+  outline: none;
+}
+
+/* Phones: the menu spans the screen under the header, so it never runs off an edge. */
+@media (max-width: 720px) {
+  .menu {
+    position: fixed;
+    top: 80px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}

@@ -32,7 +32,8 @@ test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-
 
 async function throwawayAdmin(): Promise<{ id: string; email: string; password: string }> {
   const email = `gw-e2e-admin-${randomBytes(4).toString('hex')}@example.com`
-  const password = randomBytes(18).toString('base64url')
+  // Random, and meeting the password rules (ADR 0036): a capital, a small letter, a number, a symbol.
+  const password = `Gw#${randomBytes(18).toString('base64url')}9a`
   const user = await fetch(`${SUPABASE}/auth/v1/admin/users`, {
     method: 'POST',
     headers: admin,
@@ -58,7 +59,9 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByTestId('signed-in-as')).toContainText('Administrator', { timeout: 20_000 })
+  await expect(page.getByTestId('signed-in-as')).toHaveAttribute('aria-label', /Administrator/, {
+    timeout: 20_000,
+  })
 }
 
 const OCR_READY = existsSync(`${ROOT}apps/web/public/ocr/models/rec.onnx`)

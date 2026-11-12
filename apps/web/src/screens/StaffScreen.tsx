@@ -17,6 +17,7 @@ import {
 import { arrivedFor, arrivedToSetPassword, supabase } from '../api/supabase'
 import page from '../components/Page.module.css'
 import { ReportListControls } from '../components/ReportListControls'
+import { AccountMenu } from '../components/AccountMenu'
 import { PageBar } from '../components/PageBar'
 import { shortDate } from '../format/timeline'
 import { searchAndSort, type ReportSort } from '../state/reportList'
@@ -37,26 +38,22 @@ export function StaffScreen() {
   const { session, ready } = useSession()
   const [passwordSet, setPasswordSet] = useState(!arrivedToSetPassword)
   const [changing, setChanging] = useState(false) // "Change password" is open
-  const signedIn = session && passwordSet
+  const [me, setMe] = useState<Me | null>(null) // the signed-in watcher, once the API says
+  const signOut = () => {
+    setChanging(false)
+    setMe(null)
+    void supabase().auth.signOut()
+  }
   return (
     <div className={page.page}>
       <PageBar theme={theme} onToggleTheme={toggle}>
-        {signedIn && !changing && (
-          <button type="button" className={page.secondary} onClick={() => setChanging(true)}>
-            Change password
-          </button>
-        )}
         {session && (
-          <button
-            type="button"
-            className={page.secondary}
-            onClick={() => {
-              setChanging(false)
-              void supabase().auth.signOut()
-            }}
-          >
-            Sign out
-          </button>
+          <AccountMenu
+            email={session.user.email ?? ''}
+            role={me ? (me.role === 'administrator' ? 'Administrator' : 'Reviewer') : null}
+            onChangePassword={() => setChanging(true)}
+            onSignOut={signOut}
+          />
         )}
       </PageBar>
       <main className={form.main}>
@@ -81,8 +78,9 @@ export function StaffScreen() {
           </AuthLayout>
         ) : (
           <>
-            <h1 className={form.title}>Watchers</h1>
-            <StaffHome token={session.access_token} />
+            {/* The page's title for screen readers; the account menu shows who is signed in. */}
+            <h1 className={styles.hidden}>Watchers</h1>
+            <StaffHome token={session.access_token} onMe={setMe} />
           </>
         )}
       </main>
@@ -113,7 +111,7 @@ const TAB_LABELS: Record<Tab, string> = {
   audit: 'Audit log',
 }
 
-function StaffHome({ token }: { token: string }) {
+function StaffHome({ token, onMe }: { token: string; onMe: (me: Me) => void }) {
   const api = useMemo(() => staffApi(token), [token])
   const [me, setMe] = useState<Me | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -124,12 +122,16 @@ function StaffHome({ token }: { token: string }) {
     let cancelled = false
     api
       .session()
-      .then((who) => !cancelled && setMe(who))
+      .then((who) => {
+        if (cancelled) return
+        setMe(who)
+        onMe(who)
+      })
       .catch((error: unknown) => !cancelled && setProblem(messageOf(error)))
     return () => {
       cancelled = true
     }
-  }, [api])
+  }, [api, onMe])
 
   if (problem) {
     return (
@@ -142,9 +144,6 @@ function StaffHome({ token }: { token: string }) {
   const admin = me.role === 'administrator'
   return (
     <>
-      <p className={form.hint} data-testid="signed-in-as">
-        Signed in as {me.email} · {admin ? 'Administrator' : 'Reviewer'}
-      </p>
       <div className={styles.tabs} role="tablist" aria-label="Watcher work">
         {(['queue', 'projects', 'evaluation', ...(admin ? ['team', 'audit'] : [])] as Tab[]).map(
           (name) => (

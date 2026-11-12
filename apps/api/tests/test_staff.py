@@ -137,3 +137,19 @@ def test_only_administrators_manage_staff_and_read_the_audit_log(client, account
     actions = {(entry["action"], entry["actor"]) for entry in log}
     assert ("set_staff", me) in actions
     assert ("publish_report", accounts["ids"]["reviewer"]) in actions
+
+
+def test_a_sign_in_that_cant_be_checked_says_so_not_that_it_ended(client, accounts, monkeypatch):
+    # Supabase's public keys unreachable (a slow network): try again, not "your session has ended".
+    import jwt
+    from ghostwatch_api import auth
+
+    class Unreachable:
+        def get_signing_key_from_jwt(self, token):
+            raise jwt.PyJWKClientConnectionError("timed out")
+
+    monkeypatch.setattr(auth, "_keys", lambda: Unreachable())
+    headers = {"Authorization": f"Bearer {accounts['tokens']['reviewer']}"}
+    answer = client.post("/staff/session", headers=headers)
+    assert answer.status_code == 503
+    assert "couldn’t check your sign-in" in answer.json()["detail"]

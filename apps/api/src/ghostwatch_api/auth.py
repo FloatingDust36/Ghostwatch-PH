@@ -44,7 +44,15 @@ def user_id_from(request: Request) -> str:
             algorithms=["ES256", "RS256"],
             audience="authenticated",
             issuer=f"{settings().supabase_url}/auth/v1",
+            # Supabase's clock and ours differ by a moment: a token just issued can look issued in
+            # our future, and one just expired still in our past.
+            leeway=60,
         )
+    except jwt.PyJWKClientConnectionError as error:
+        # Supabase's public keys couldn't be fetched: the sign-in may be fine; try again.
+        raise HTTPException(
+            503, "We couldn’t check your sign-in just now. Please try again."
+        ) from error
     except jwt.PyJWTError as error:
         raise HTTPException(401, "Your session has ended. Sign in again.") from error
     return claims["sub"]
