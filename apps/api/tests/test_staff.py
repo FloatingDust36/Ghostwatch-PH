@@ -2,6 +2,7 @@
 (spec: docs/specs/A12-B8-reports.md, criteria 4–7). Real accounts, signed in through Supabase Auth.
 """
 
+import datetime as dt
 import io
 
 import httpx
@@ -138,6 +139,45 @@ def test_only_administrators_manage_staff_and_read_the_audit_log(client, account
     actions = {(entry["action"], entry["actor"]) for entry in log}
     assert ("set_staff", me) in actions
     assert ("publish_report", accounts["ids"]["reviewer"]) in actions
+
+
+def test_the_audit_log_reads_by_kind_who_and_dates(client, accounts, no_email):
+    admin = as_(accounts, "administrator")
+    me = accounts["ids"]["administrator"]
+    client.post("/staff/session", headers=admin)  # a sign-in
+    invited = client.post(
+        "/staff/members",
+        json={"email": "gw-test-audit@example.com", "role": "reviewer"},
+        headers=admin,
+    )
+    user_id = invited.json()["user_id"]
+    accounts["created"].append(user_id)
+    client.post(
+        f"/staff/members/{user_id}", json={"role": "reviewer", "active": False}, headers=admin
+    )
+
+    def read(**params) -> list[dict]:
+        answer = client.get("/staff/audit", params=params, headers=admin)
+        assert answer.status_code == 200
+        return answer.json()
+
+    # Everything but sign-ins, which have their own filter.
+    assert "sign_in" not in {e["action"] for e in read()}
+    assert {e["action"] for e in read(kind="sign_ins")} == {"sign_in"}
+
+    team = read(kind="team", who=me)
+    assert {e["action"] for e in team} <= {"set_staff", "resend_invite", "cancel_invite"}
+    assert {e["actor"] for e in team} == {me}
+    # A team change records what the member had before: nothing when invited, then access.
+    mine = [e["details"] for e in team if e["details"].get("user_id") == user_id]
+    assert [d.get("was") for d in mine] == [{"role": "reviewer", "active": True}, None]
+
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+    assert any(e["details"].get("user_id") == user_id for e in read(**{"from": today, "to": today}))
+    yesterday = today - dt.timedelta(days=1)
+    assert all(e["details"].get("user_id") != user_id for e in read(kind="team", to=yesterday))
+    assert len(read(limit=1)) == 1
+    assert client.get("/staff/audit?kind=gossip", headers=admin).status_code == 422
 
 
 def test_a_sign_in_that_cant_be_checked_says_so_not_that_it_ended(client, accounts, monkeypatch):

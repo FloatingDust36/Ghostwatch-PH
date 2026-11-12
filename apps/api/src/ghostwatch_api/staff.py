@@ -5,6 +5,7 @@ database function that performs it.
 
 import datetime as dt
 import os
+import uuid
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -26,6 +27,24 @@ REASONS = {
     "not_public_works": "It isn’t about a public works project.",
     "duplicate": "It repeats a report that was already sent.",
     "not_enough_detail": "It doesn’t have enough detail to check.",
+}
+
+
+# The audit log's filters (spec 7): each kind is the actions it shows.
+AuditKind = Literal["everything", "reports", "projects", "team", "sign_ins"]
+AUDIT_KINDS: dict[str, list[str]] = {
+    "reports": ["open_report", "publish_report", "reject_report"],
+    "projects": [
+        "import_project",
+        "add_current_projects",
+        "queue_runs",
+        "upload_document",
+        "review_flag",
+        "check_fact",
+        "publish_project",
+    ],
+    "team": ["set_staff", "resend_invite", "cancel_invite"],
+    "sign_ins": ["sign_in"],
 }
 
 
@@ -241,6 +260,26 @@ def add_staff_routes(app: FastAPI, db: Supabase) -> None:
         return {"role": change.role, "active": change.active}
 
     @app.get("/staff/audit")
-    def audit(request: Request, before: Annotated[int | None, Query(ge=1)] = None) -> list:
+    def audit(
+        request: Request,
+        before: Annotated[int | None, Query(ge=1)] = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        kind: AuditKind = "everything",
+        who: uuid.UUID | None = None,
+        date_from: Annotated[dt.date | None, Query(alias="from")] = None,
+        date_to: Annotated[dt.date | None, Query(alias="to")] = None,
+    ) -> list:
         staff_member(db, request, need="administrator")
-        return db.rpc("audit_page", {"p_before": before, "p_limit": 50})
+        return db.rpc(
+            "audit_page",
+            {
+                "p_before": before,
+                "p_limit": limit,
+                # "Everything" leaves out sign-ins: they have their own filter.
+                "p_actions": AUDIT_KINDS.get(kind),
+                "p_skip_actions": AUDIT_KINDS["sign_ins"] if kind == "everything" else None,
+                "p_actor": str(who) if who else None,
+                "p_from": date_from.isoformat() if date_from else None,
+                "p_to": date_to.isoformat() if date_to else None,
+            },
+        )

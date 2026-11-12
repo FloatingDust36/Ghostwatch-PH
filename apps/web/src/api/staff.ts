@@ -76,6 +76,7 @@ export interface AuditEntry {
   action: string
   report_id: number | null
   details: Record<string, unknown>
+  /** Null when the watcher's account was deleted. */
   actor: string | null
   actor_email: string | null
 }
@@ -256,8 +257,22 @@ export function staffApi(token: string, fetcher = fetch) {
       call<{ cancelled: boolean }>('POST', `/staff/members/${userId}/cancel`),
     change: (userId: string, role: Role, active: boolean) =>
       call<{ role: Role; active: boolean }>('POST', `/staff/members/${userId}`, { role, active }),
-    audit: (before?: number) =>
-      call<AuditEntry[]>('GET', `/staff/audit${before ? `?before=${before}` : ''}`),
+    /** The audit log, newest first: `limit` entries older than `before`, filtered. */
+    audit: (q: {
+      before?: number
+      limit: number
+      kind: string
+      who?: string | null
+      from?: string
+      to?: string
+    }) => {
+      const params = new URLSearchParams({ limit: String(q.limit), kind: q.kind })
+      if (q.before) params.set('before', String(q.before))
+      if (q.who) params.set('who', q.who)
+      if (q.from) params.set('from', q.from)
+      if (q.to) params.set('to', q.to)
+      return call<AuditEntry[]>('GET', `/staff/audit?${params}`)
+    },
     projects: () => call<WorkingSet>('GET', '/staff/projects'),
     importFiles: (files: File[]) => {
       const form = new FormData()

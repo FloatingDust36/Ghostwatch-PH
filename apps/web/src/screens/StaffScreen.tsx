@@ -5,7 +5,6 @@ import {
   REJECT_REASONS,
   StaffError,
   staffApi,
-  type AuditEntry,
   type Me,
   type OpenedReport,
   type QueueItem,
@@ -22,6 +21,7 @@ import { searchAndSort, type ReportSort } from '../state/reportList'
 import { useTheme } from '../theme/useTheme'
 import { ProjectRun, ProjectsArea, ProjectsTab } from './AdminProjects'
 import { EvaluationTab } from './Evaluation'
+import { AuditTab } from './AuditTab'
 import { TeamTab } from './TeamTab'
 import form from './ReportScreen.module.css'
 import styles from './StaffScreen.module.css'
@@ -199,7 +199,7 @@ function StaffHome({
       )}
       {tab === 'evaluation' && <EvaluationTab api={api} />}
       {tab === 'team' && <TeamTab api={api} meEmail={me.email} />}
-      {tab === 'audit' && <Audit api={api} />}
+      {tab === 'audit' && <AuditTab api={api} meEmail={me.email} />}
     </>
   )
 }
@@ -472,91 +472,5 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
         </div>
       </div>
     </section>
-  )
-}
-
-const ACTIONS: Record<string, string> = {
-  sign_in: 'Signed in',
-  open_report: 'Opened report',
-  publish_report: 'Published report',
-  reject_report: 'Didn’t publish report',
-  set_staff: 'Changed the team',
-  resend_invite: 'Sent an invite again',
-  cancel_invite: 'Cancelled an invite',
-}
-
-function Audit({ api }: { api: StaffApi }) {
-  const [entries, setEntries] = useState<AuditEntry[]>([])
-  const [done, setDone] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-  const more = useCallback(
-    async (before: number) => {
-      try {
-        const page = await api.audit(before)
-        setEntries((shown) => [...shown, ...page])
-        setDone(page.length < 50)
-      } catch (error) {
-        setProblem(messageOf(error))
-      }
-    },
-    [api],
-  )
-  useEffect(() => {
-    let cancelled = false
-    api
-      .audit()
-      .then((page) => {
-        if (cancelled) return
-        setEntries(page)
-        setDone(page.length < 50)
-      })
-      .catch((error: unknown) => !cancelled && setProblem(messageOf(error)))
-    return () => {
-      cancelled = true
-    }
-  }, [api])
-  return (
-    <div className={styles.card}>
-      <h2>Audit log</h2>
-      {problem && <p className={form.problem}>{problem}</p>}
-      <div className={styles.scroll}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Who</th>
-              <th scope="col">What</th>
-              <th scope="col">Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((e) => (
-              <tr key={e.id}>
-                <td>{new Date(e.at).toLocaleString('en-PH')}</td>
-                <td>{e.actor_email ?? 'Former watcher'}</td>
-                <td>
-                  {ACTIONS[e.action] ?? e.action}
-                  {e.report_id !== null && ` #${e.report_id}`}
-                </td>
-                <td className={form.hint}>
-                  {Object.entries(e.details)
-                    .map(([k, v]) => `${k.replaceAll('_', ' ')}: ${String(v)}`)
-                    .join(' · ')}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!done && entries.length > 0 && (
-        <button
-          type="button"
-          className={page.secondary}
-          onClick={() => void more(entries.at(-1)!.id)}
-        >
-          Older
-        </button>
-      )}
-    </div>
   )
 }
