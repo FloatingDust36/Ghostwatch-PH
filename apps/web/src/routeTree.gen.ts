@@ -15,6 +15,7 @@ import { Route as ReportRouteImport } from './routes/report'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as TrackRouteImport } from './routes/track'
+import { Route as WatchersRouteImport } from './routes/watchers'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,11 @@ const TrackRoute = TrackRouteImport.update({
   path: '/track',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WatchersRoute = WatchersRouteImport.update({
+  id: '/watchers',
+  path: '/watchers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof ReportsRoute
   '/staff': typeof StaffRoute
   '/track': typeof TrackRoute
+  '/watchers': typeof WatchersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/reports': typeof ReportsRoute
   '/staff': typeof StaffRoute
   '/track': typeof TrackRoute
+  '/watchers': typeof WatchersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,13 +79,23 @@ export interface FileRoutesById {
   '/reports': typeof ReportsRoute
   '/staff': typeof StaffRoute
   '/track': typeof TrackRoute
+  '/watchers': typeof WatchersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/map' | '/report' | '/reports' | '/staff' | '/track'
+  fullPaths:
+    '/' | '/map' | '/report' | '/reports' | '/staff' | '/track' | '/watchers'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/map' | '/report' | '/reports' | '/staff' | '/track'
-  id: '__root__' | '/' | '/map' | '/report' | '/reports' | '/staff' | '/track'
+  to: '/' | '/map' | '/report' | '/reports' | '/staff' | '/track' | '/watchers'
+  id:
+    | '__root__'
+    | '/'
+    | '/map'
+    | '/report'
+    | '/reports'
+    | '/staff'
+    | '/track'
+    | '/watchers'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -87,6 +105,7 @@ export interface RootRouteChildren {
   ReportsRoute: typeof ReportsRoute
   StaffRoute: typeof StaffRoute
   TrackRoute: typeof TrackRoute
+  WatchersRoute: typeof WatchersRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -133,6 +152,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/watchers': {
+      id: '/watchers'
+      path: '/watchers'
+      fullPath: '/watchers'
+      preLoaderRoute: typeof WatchersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -143,6 +169,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportsRoute: ReportsRoute,
   StaffRoute: StaffRoute,
   TrackRoute: TrackRoute,
+  WatchersRoute: WatchersRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

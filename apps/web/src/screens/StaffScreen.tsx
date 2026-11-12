@@ -27,7 +27,7 @@ import form from './ReportScreen.module.css'
 import styles from './StaffScreen.module.css'
 
 /**
- * Staff only: sign in, then moderate reports (and, for administrators, manage the team and read
+ * Watchers only (ADR 0036): sign in, then moderate reports (and, for administrators, manage the team and read
  * the audit log). Spec: docs/specs/A12-B8-reports.md (4, 5, 7, 9). The server checks every request;
  * nothing here grants access by itself.
  */
@@ -49,7 +49,7 @@ export function StaffScreen() {
         )}
       </PageBar>
       <main className={form.main}>
-        <h1 className={form.title}>Staff</h1>
+        <h1 className={form.title}>Watchers</h1>
         {!ready ? (
           <p className={form.hint}>Checking your session…</p>
         ) : !session ? (
@@ -89,7 +89,7 @@ function SignIn() {
     setBusy(true)
     const { error } = await supabase().auth.signInWithPassword({ email, password })
     setBusy(false)
-    setProblem(error ? 'That email and password don’t match a staff account.' : null)
+    setProblem(error ? 'That email and password don’t match a watcher account.' : null)
   }
   return (
     <form className={styles.card} onSubmit={submit}>
@@ -207,9 +207,9 @@ function StaffHome({ token }: { token: string }) {
   return (
     <>
       <p className={form.hint} data-testid="signed-in-as">
-        Signed in as {me.email} · {admin ? 'Administrator' : 'Investigator'}
+        Signed in as {me.email} · {admin ? 'Administrator' : 'Reviewer'}
       </p>
-      <div className={styles.tabs} role="tablist" aria-label="Staff work">
+      <div className={styles.tabs} role="tablist" aria-label="Watcher work">
         {(['queue', 'projects', 'evaluation', ...(admin ? ['team', 'audit'] : [])] as Tab[]).map(
           (name) => (
             <button
@@ -530,7 +530,7 @@ function Team({ api }: { api: StaffApi }) {
   const ids = useId()
   const [members, setMembers] = useState<Member[] | null>(null)
   const [email, setEmail] = useState('')
-  const [role, setRole] = useState<Role>('investigator')
+  const [role, setRole] = useState<Role>('reviewer')
   const [link, setLink] = useState<{ email: string; url: string } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
@@ -590,7 +590,7 @@ function Team({ api }: { api: StaffApi }) {
           value={role}
           onChange={(event) => setRole(event.target.value as Role)}
         >
-          <option value="investigator">Investigator: reviews reports</option>
+          <option value="reviewer">Reviewer: reviews reports and red flags</option>
           <option value="administrator">Administrator: also manages the team</option>
         </select>
         <button type="submit" className={page.primary} disabled={!email.trim()}>
@@ -629,7 +629,7 @@ function Team({ api }: { api: StaffApi }) {
                 <span>
                   <strong>{m.email}</strong>
                   <span className={form.hint}>
-                    {m.role === 'administrator' ? 'Administrator' : 'Investigator'}
+                    {m.role === 'administrator' ? 'Administrator' : 'Reviewer'}
                     {m.active ? '' : ' · no access'}
                   </span>
                 </span>
@@ -639,12 +639,12 @@ function Team({ api }: { api: StaffApi }) {
                     className={page.secondary}
                     onClick={() =>
                       void change(m, {
-                        role: m.role === 'administrator' ? 'investigator' : 'administrator',
+                        role: m.role === 'administrator' ? 'reviewer' : 'administrator',
                         active: m.active,
                       })
                     }
                   >
-                    Make {m.role === 'administrator' ? 'investigator' : 'administrator'}
+                    Make {m.role === 'administrator' ? 'reviewer' : 'administrator'}
                   </button>
                   <button
                     type="button"
@@ -719,7 +719,7 @@ function Audit({ api }: { api: StaffApi }) {
             {entries.map((e) => (
               <tr key={e.id}>
                 <td>{new Date(e.at).toLocaleString('en-PH')}</td>
-                <td>{e.actor_email ?? 'Former staff'}</td>
+                <td>{e.actor_email ?? 'Former watcher'}</td>
                 <td>
                   {ACTIONS[e.action] ?? e.action}
                   {e.report_id !== null && ` #${e.report_id}`}

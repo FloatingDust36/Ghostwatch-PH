@@ -4,7 +4,7 @@ import { API_URL } from './reports'
 import type { ReportKind, ReportStatus } from './reports'
 
 /** The staff API (apps/api/src/ghostwatch_api/staff.py), called with the signed-in token. */
-export type Role = 'investigator' | 'administrator'
+export type Role = 'reviewer' | 'administrator'
 
 export interface Me {
   email: string

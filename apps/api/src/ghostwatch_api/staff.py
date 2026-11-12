@@ -15,7 +15,7 @@ from ghostwatch_api.supabase import Supabase
 ORIGINALS = "report-originals"
 PUBLISHED = "report-photos"
 # Where an invited staff member lands to set their password (the web app's staff page).
-STAFF_PAGE = os.environ.get("GHOSTWATCH_STAFF_URL", "http://127.0.0.1:5173/staff")
+STAFF_PAGE = os.environ.get("GHOSTWATCH_STAFF_URL", "http://127.0.0.1:5173/watchers")
 
 # What the reporter is told when a report isn't published (spec 5).
 REASONS = {

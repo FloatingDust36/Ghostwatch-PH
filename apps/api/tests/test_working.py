@@ -33,8 +33,8 @@ def import_(client, accounts, *files: tuple[str, bytes]) -> list:
 def test_only_administrators_import_run_and_publish(client, accounts, response_for):
     assert client.get("/staff/projects").status_code == 401
     assert client.get("/staff/projects", headers=as_(accounts, "outsider")).status_code == 403
-    assert client.get("/staff/projects", headers=as_(accounts, "investigator")).status_code == 200
-    staff = as_(accounts, "investigator")
+    assert client.get("/staff/projects", headers=as_(accounts, "reviewer")).status_code == 200
+    staff = as_(accounts, "reviewer")
     files = [("file", ("a.json", response_for(new_id()), "application/json"))]
     assert client.post("/staff/projects/import", headers=staff, files=files).status_code == 403
     ids = {"contract_ids": ["24MC0100"]}
@@ -74,7 +74,7 @@ def test_imports_are_kept_compared_and_refused_with_a_reason(
     stored = db.client.get(f"{db.url}/storage/v1/object/imports/{kept[0]['storage_path']}")
     assert stored.content == response_for(fresh)  # byte for byte
 
-    listed = client.get("/staff/projects", headers=as_(accounts, "investigator")).json()
+    listed = client.get("/staff/projects", headers=as_(accounts, "reviewer")).json()
     mine = next(p for p in listed["projects"] if p["contract_id"] == fresh)
     assert mine["state"] == "ready" and mine["comparison"] == "new"
 
@@ -88,7 +88,7 @@ def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_pr
 
     fresh = new_id()
     run_project(fresh)
-    staff = as_(accounts, "investigator")
+    staff = as_(accounts, "reviewer")
     key = "location_mismatch:6:components[].province"  # labelled CAPIZ, in Cotabato
     reviewed = client.post(
         f"/staff/projects/{fresh}/reviews", headers=staff,

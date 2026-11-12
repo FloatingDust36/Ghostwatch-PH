@@ -37,7 +37,7 @@ def send(client, photos=0) -> str:
 
 def report_id(client, accounts, code) -> int:
     """The newest queued report (the one just sent: sent from its own address, in order)."""
-    queue = client.get("/staff/queue", headers=as_(accounts, "investigator")).json()
+    queue = client.get("/staff/queue", headers=as_(accounts, "reviewer")).json()
     return queue[-1]["id"]
 
 
@@ -46,14 +46,14 @@ def test_staff_pages_need_a_staff_account(client, accounts):
     bad = {"Authorization": "Bearer not.a.token"}
     assert client.get("/staff/queue", headers=bad).status_code == 401
     assert client.get("/staff/queue", headers=as_(accounts, "outsider")).status_code == 403
-    me = client.post("/staff/session", headers=as_(accounts, "investigator")).json()
-    assert me["role"] == "investigator"
+    me = client.post("/staff/session", headers=as_(accounts, "reviewer")).json()
+    assert me["role"] == "reviewer"
 
 
 def test_publishing_shows_only_the_moderated_text_and_chosen_photo(client, accounts, db):
     code = send(client, photos=2)
     rid = report_id(client, accounts, code)
-    staff = as_(accounts, "investigator")
+    staff = as_(accounts, "reviewer")
 
     opened = client.get(f"/staff/reports/{rid}", headers=staff).json()
     assert opened["body"] == REPORT["body"]
@@ -91,7 +91,7 @@ def test_publishing_shows_only_the_moderated_text_and_chosen_photo(client, accou
 def test_not_publishing_tells_the_reporter_why(client, accounts):
     code = send(client)
     rid = report_id(client, accounts, code)
-    staff = as_(accounts, "investigator")
+    staff = as_(accounts, "reviewer")
     answer = client.post(
         f"/staff/reports/{rid}/reject", json={"reason": "names_person"}, headers=staff
     )
@@ -103,13 +103,13 @@ def test_not_publishing_tells_the_reporter_why(client, accounts):
 
 
 def test_only_administrators_manage_staff_and_read_the_audit_log(client, accounts):
-    investigator, admin = as_(accounts, "investigator"), as_(accounts, "administrator")
-    assert client.get("/staff/members", headers=investigator).status_code == 403
-    assert client.get("/staff/audit", headers=investigator).status_code == 403
+    reviewer, admin = as_(accounts, "reviewer"), as_(accounts, "administrator")
+    assert client.get("/staff/members", headers=reviewer).status_code == 403
+    assert client.get("/staff/audit", headers=reviewer).status_code == 403
 
     invited = client.post(
         "/staff/members",
-        json={"email": "gw-test-invited@example.com", "role": "investigator"},
+        json={"email": "gw-test-invited@example.com", "role": "reviewer"},
         headers=admin,
     )
     assert invited.status_code == 201
@@ -117,23 +117,23 @@ def test_only_administrators_manage_staff_and_read_the_audit_log(client, account
     assert "/auth/v1/verify" in invited.json()["invite_link"]
     again = client.post(
         "/staff/members",
-        json={"email": "gw-test-invited@example.com", "role": "investigator"},
+        json={"email": "gw-test-invited@example.com", "role": "reviewer"},
         headers=admin,
     )
     assert again.status_code == 409
 
     user_id = invited.json()["user_id"]
     changed = client.post(
-        f"/staff/members/{user_id}", json={"role": "investigator", "active": False}, headers=admin
+        f"/staff/members/{user_id}", json={"role": "reviewer", "active": False}, headers=admin
     )
     assert changed.status_code == 200
     me = accounts["ids"]["administrator"]
     own = client.post(
-        f"/staff/members/{me}", json={"role": "investigator", "active": True}, headers=admin
+        f"/staff/members/{me}", json={"role": "reviewer", "active": True}, headers=admin
     )
     assert own.status_code == 409
 
     log = client.get("/staff/audit", headers=admin).json()
     actions = {(entry["action"], entry["actor"]) for entry in log}
     assert ("set_staff", me) in actions
-    assert ("publish_report", accounts["ids"]["investigator"]) in actions
+    assert ("publish_report", accounts["ids"]["reviewer"]) in actions

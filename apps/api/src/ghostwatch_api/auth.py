@@ -15,7 +15,7 @@ from fastapi import HTTPException, Request
 from ghostwatch_api.settings import settings
 from ghostwatch_api.supabase import Supabase
 
-Role = Literal["investigator", "administrator"]
+Role = Literal["reviewer", "administrator"]
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ def user_id_from(request: Request) -> str:
     return claims["sub"]
 
 
-def staff_member(db: Supabase, request: Request, need: Role = "investigator") -> StaffMember:
+def staff_member(db: Supabase, request: Request, need: Role = "reviewer") -> StaffMember:
     """The active staff member making this request, with at least the role needed; 401 or 403."""
     found = db.rpc("staff_member", {"p_user_id": user_id_from(request)})
     if not found:

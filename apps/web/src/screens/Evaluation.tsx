@@ -8,9 +8,9 @@ import form from './ReportScreen.module.css'
 import styles from './StaffScreen.module.css'
 
 /**
- * How well the document reading and the red flags hold up, from staff decisions (A11 part,
+ * How well the document reading and the red flags hold up, from watchers' decisions (A11 part,
  * docs/specs/A11-evaluation-from-reviews.md): facts marked right or wrong on draft cards, and
- * red flags reviewed. Staff only.
+ * red flags reviewed. Watchers only.
  */
 export function EvaluationTab({ api }: { api: StaffApi }) {
   const [result, setResult] = useState<Evaluation | null>(null)
@@ -44,7 +44,7 @@ export function EvaluationTab({ api }: { api: StaffApi }) {
       <section className={styles.card} aria-label="Facts read from documents">
         <h2>Facts read from documents</h2>
         <p className={form.hint}>
-          Marked right or wrong by staff on draft cards. Every fact is kept only with a passage
+          Marked right or wrong by watchers on draft cards. Every fact is kept only with a passage
           found in the document, so each can be checked against its source.
         </p>
         <div className={styles.scroll}>

@@ -166,6 +166,9 @@ function Sources() {
         ))}
       </ul>
       <p>Red flags show where a closer look is warranted. They are not findings of wrongdoing.</p>
+      <p>
+        <Link to="/watchers">Watcher sign-in</Link>
+      </p>
     </footer>
   )
 }

@@ -32,4 +32,4 @@ services:
       - key: GHOSTWATCH_SITE_ORIGINS
         value: https://www.ghostwatchph.workers.dev
       - key: GHOSTWATCH_STAFF_URL
-        value: https://www.ghostwatchph.workers.dev/staff
+        value: https://www.ghostwatchph.workers.dev/watchers

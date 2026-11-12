@@ -91,6 +91,6 @@ def test_a_project_on_the_map_is_read_as_the_map_has_it(client, accounts, db, dr
 
 
 def test_only_administrators_drive_runs(client, accounts):
-    staff = as_(accounts, "investigator")
+    staff = as_(accounts, "reviewer")
     assert client.post("/staff/runs/take", headers=staff).status_code == 403
     assert client.get("/staff/runs/1/next", headers=staff).status_code == 403

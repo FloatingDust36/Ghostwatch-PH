@@ -22,7 +22,7 @@ def counts(client, headers) -> dict:
 
 
 def test_fact_checks_and_flag_reviews_become_the_evaluations_counts(client, accounts, run_project):
-    staff = as_(accounts, "investigator")
+    staff = as_(accounts, "reviewer")
     before = counts(client, staff)
     fresh = f"T{secrets.token_hex(3).upper()}"
     run_project(fresh)
@@ -84,5 +84,5 @@ def test_the_evaluation_is_for_staff_only(client, accounts):
     assert client.get("/staff/evaluation").status_code == 401
     assert client.get("/staff/evaluation", headers=as_(accounts, "outsider")).status_code == 403
     bad = {"doc_type": "notice_of_award", "fact": "Robert'); --", "verdict": "right"}
-    assert client.post("/staff/projects/X/facts", headers=as_(accounts, "investigator"),
+    assert client.post("/staff/projects/X/facts", headers=as_(accounts, "reviewer"),
                        json=bad).status_code == 422  # fmt: skip

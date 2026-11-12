@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 /**
- * Supabase in the browser, with the publishable key: staff sign-in (Auth) and reading the public
+ * Supabase in the browser, with the publishable key: watcher sign-in (Auth) and reading the public
  * feed (published copies only; row-level security refuses everything else).
  */
 let client: SupabaseClient | null = null
@@ -10,7 +10,7 @@ export function supabase(): SupabaseClient {
   client ??= createClient(
     import.meta.env.VITE_SUPABASE_URL ?? '',
     import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '',
-    // An invite link lands on /staff with the session in the address; read it from there.
+    // An invite or reset link lands on /watchers with the session in the address; read it from there.
     {
       auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' },
       // Locally, the feed can read the test schema the local API writes to (VITE_SUPABASE_SCHEMA).

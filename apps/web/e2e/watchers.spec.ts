@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test'
+
+// The watchers' area signs in through Supabase Auth; the moderation itself is tested in apps/api
+// with real accounts. Here: the page asks for an account, and says so when it doesn't match.
+test('the watchers page asks for a watcher account', async ({ page }) => {
+  await page.goto('/watchers')
+  await expect(page.getByRole('heading', { name: 'Watchers' })).toBeVisible({ timeout: 20_000 })
+  await page.getByLabel('Email').fill('nobody@example.com')
+  await page.getByLabel('Password').fill('not-the-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('alert')).toContainText('don’t match a watcher account', {
+    timeout: 20_000,
+  })
+  await expect(page.getByRole('tablist')).toHaveCount(0)
+})
+
+test('the old /staff address forwards to /watchers, keeping what follows (ADR 0036)', async ({
+  page,
+}) => {
+  await page.goto('/staff?from=old#type=nothing')
+  await expect(page).toHaveURL(/\/watchers\?from=old#type=nothing$/)
+})
+
+test('the home page links to the watcher sign-in', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Watcher sign-in' }).click()
+  await expect(page).toHaveURL(/\/watchers$/)
+})

@@ -199,13 +199,13 @@ def rows(db):
 
 @pytest.fixture(scope="session")
 def accounts(db):
-    """Throwaway accounts, signed in for real: an investigator, an administrator, and someone who
+    """Throwaway accounts, signed in for real: an reviewer, an administrator, and someone who
     isn't staff. Deleted (with anything invited during the run) at the end."""
     s = settings()
     created: list[str] = []
     tokens: dict[str, str] = {}
     ids: dict[str, str] = {}
-    for name in ("investigator", "administrator", "outsider"):
+    for name in ("reviewer", "administrator", "outsider"):
         email = f"gw-test-{name}-{secrets.token_hex(4)}@example.com"
         password = secrets.token_urlsafe(18)
         user = db.client.post(

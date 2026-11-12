@@ -54,7 +54,7 @@ async function throwawayAdmin(): Promise<{ id: string; email: string; password: 
 }
 
 async function signIn(page: Page, email: string, password: string) {
-  await page.goto('/staff')
+  await page.goto('/watchers')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()

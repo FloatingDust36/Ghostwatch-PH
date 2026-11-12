@@ -100,7 +100,7 @@ export function ProjectsArea({
   )
 }
 
-/** For staff who can't run projects: whether an administrator's page is running them. */
+/** For watchers who can't run projects: whether an administrator's page is running them. */
 function RunnerSeen({ running }: { running: boolean }) {
   return (
     <p className={styles.worker} data-running={running} role="status">
@@ -863,7 +863,7 @@ function FlagReview({
       </div>
       {review && review.status !== 'new' && (
         <span className={staff.meta}>
-          {REVIEW_LABELS[review.status]} by {review.reviewed_by ?? 'a former staff member'} on{' '}
+          {REVIEW_LABELS[review.status]} by {review.reviewed_by ?? 'a former watcher'} on{' '}
           {shortDate(review.reviewed_at.slice(0, 10))}
         </span>
       )}
