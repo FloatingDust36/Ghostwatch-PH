@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 
 from ghostwatch_api import codes, photos
 from ghostwatch_api.ghost import add_ghost_routes
+from ghostwatch_api.internal import add_internal_routes
 from ghostwatch_api.matching import match
 from ghostwatch_api.projects import projects
 from ghostwatch_api.runs import add_run_routes
@@ -57,6 +58,7 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
     add_working_routes(app, db)
     add_run_routes(app, db)
     add_ghost_routes(app, db)
+    add_internal_routes(app)
 
     @app.get("/health")
     def health() -> dict:
