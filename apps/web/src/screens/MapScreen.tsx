@@ -23,9 +23,13 @@ import { levelAt } from '../map/levels'
 import type { MunicipalityMatch } from '../map/municipalities'
 import {
   COLUMNS_FROM_ZOOM,
+  flightDuration,
   flyToArea,
   isNationalView,
   MAP_ID,
+  mapZoom,
+  NATIONAL_ANGLE,
+  nationalCenter,
   searchFromView,
   viewFromSearch,
   type View,
@@ -43,6 +47,7 @@ import {
   searchFromFilters,
   type Filters,
 } from '../state/filters'
+import { act, isAction, type MapActions } from '../ghost/actions'
 import { AboutButton, AboutPanel } from './AboutPanel'
 import { AreaSummary } from './AreaSummary'
 import type { SiteItem } from './CardDetails'
@@ -312,6 +317,55 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     setUnpinnedList(null)
     show(index, null, 'fly')
   }
+
+  // Ghost's actions (A18): the same handlers as the controls, kept current for its loop.
+  const mapActions: MapActions = {
+    focus: (area) => {
+      close()
+      setUnpinnedList(null)
+      if (!onMap) showView('map')
+      focusPlace(area.kind, area.index)
+    },
+    wholeCountry: () => {
+      close()
+      setUnpinnedList(null)
+      setFocus(null)
+      if (!onMap) showView('map')
+      if (!map) return
+      const { longitude, latitude } = nationalCenter()
+      map.flyTo({
+        center: [longitude, latitude],
+        zoom: mapZoom(map, 0),
+        ...NATIONAL_ANGLE,
+        duration: flightDuration(),
+      })
+    },
+    openProject: (index, site) => {
+      setUnpinnedList(null)
+      show(index, null, 'fly', site)
+    },
+    setFilters,
+    filters: () => filters,
+    showView,
+    showNotPinned: (place, projects) => setUnpinnedList({ place, projects }),
+    locateMe: async () => {
+      await currentPosition()
+      setLocateSignal((n) => n + 1)
+    },
+    openReportForm: (id) => void navigate({ to: '/report', search: id ? { project: id } : {} }),
+  }
+  const mapActionsRef = useRef(mapActions)
+  mapActionsRef.current = mapActions
+  useEffect(() => {
+    // Browser tests drive Ghost's actions directly (dev builds only).
+    if (!import.meta.env.DEV) return
+    const ghost = (name: string, args: Record<string, unknown>) =>
+      isAction(name)
+        ? act(name, args, data, mapActionsRef.current)
+        : Promise.reject(new Error(`${name} is not an action`))
+    // The map adds its own test hooks when it is ready; this one may come first.
+    window.__ghostwatch = { ...window.__ghostwatch, ghost } as typeof window.__ghostwatch
+  }, [data])
 
   return (
     // While a card is open, the basemap fades so the columns and the card stand out.

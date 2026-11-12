@@ -39,6 +39,8 @@ declare global {
       overlay: MapboxOverlay
       readyAt?: number
       focused?: { kind: AreaKind; index: number } | null
+      /** Carry out one of Ghost's actions (A18), as its loop does. */
+      ghost?: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>
     }
   }
 }
