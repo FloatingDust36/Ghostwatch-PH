@@ -4,9 +4,11 @@ import { expect, test } from '@playwright/test'
 // with real accounts. Here: the page asks for an account, and says so when it doesn't match.
 test('the watchers page asks for a watcher account', async ({ page }) => {
   await page.goto('/watchers')
-  await expect(page.getByRole('heading', { name: 'Watchers' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Watcher sign-in' })).toBeVisible({
+    timeout: 20_000,
+  })
   await page.getByLabel('Email').fill('nobody@example.com')
-  await page.getByLabel('Password').fill('not-the-password')
+  await page.getByLabel('Password', { exact: true }).fill('not-the-password')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('alert')).toContainText('don’t match a watcher account', {
     timeout: 20_000,

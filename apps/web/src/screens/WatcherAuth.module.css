@@ -1,0 +1,144 @@
+/* The sign-in cards: centered on the page, one column. */
+.layout {
+  min-height: calc(100vh - 220px);
+  display: grid;
+  place-items: center;
+  padding: var(--space-5) 0;
+}
+
+.card {
+  composes: tile from '../styles/tile.module.css';
+  width: min(440px, 100%);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border-radius: var(--radius-xl);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.card h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  text-align: center;
+}
+
+.card > p:first-of-type {
+  text-align: center;
+}
+
+/* The password field, with its show/hide button inside the box. */
+.password {
+  position: relative;
+}
+
+.password input {
+  padding-right: 48px;
+}
+
+.eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--muted);
+}
+
+.eye:hover,
+.eye[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.eye svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.caps {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  color: var(--text);
+}
+
+.caps::before {
+  content: '⇪ ';
+}
+
+/* The password rules, ticked as they are met. */
+.rules {
+  margin: 0;
+  padding: var(--space-3);
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.rules li[data-met='true'] {
+  color: var(--text);
+}
+
+.mark {
+  display: inline-block;
+  width: 1.4em;
+  font-weight: var(--weight-strong);
+}
+
+.rules li[data-met='true'] .mark {
+  color: var(--accent);
+}
+
+.ok {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.link {
+  justify-self: center;
+  padding: var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Edge and IE draw their own show-password button; ours replaces it. */
+.password input::-ms-reveal,
+.password input::-ms-clear {
+  display: none;
+}
+
+/* A button that can't be pressed yet looks it. */
+.card button[type='submit']:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

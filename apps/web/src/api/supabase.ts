@@ -22,5 +22,8 @@ export function supabase(): SupabaseClient {
 
 /** Whether this page was opened from an invite (or reset) link: time to set a password. Read once,
  * before Supabase clears the address. */
-export const arrivedToSetPassword =
-  typeof window !== 'undefined' && /type=(invite|recovery)/.test(window.location.hash)
+export const arrivedFor: 'invite' | 'recovery' | null =
+  typeof window === 'undefined'
+    ? null
+    : ((window.location.hash.match(/type=(invite|recovery)/)?.[1] as 'invite' | 'recovery') ?? null)
+export const arrivedToSetPassword = arrivedFor !== null

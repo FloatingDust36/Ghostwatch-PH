@@ -14,7 +14,7 @@ import {
   type Role,
   type StaffApi,
 } from '../api/staff'
-import { arrivedToSetPassword, supabase } from '../api/supabase'
+import { arrivedFor, arrivedToSetPassword, supabase } from '../api/supabase'
 import page from '../components/Page.module.css'
 import { ReportListControls } from '../components/ReportListControls'
 import { PageBar } from '../components/PageBar'
@@ -25,6 +25,7 @@ import { ProjectRun, ProjectsArea, ProjectsTab } from './AdminProjects'
 import { EvaluationTab } from './Evaluation'
 import form from './ReportScreen.module.css'
 import styles from './StaffScreen.module.css'
+import { AuthLayout, ChoosePassword, SignIn } from './WatcherAuth'
 
 /**
  * Watchers only (ADR 0036): sign in, then moderate reports (and, for administrators, manage the team and read
@@ -35,29 +36,54 @@ export function StaffScreen() {
   const { theme, toggle } = useTheme()
   const { session, ready } = useSession()
   const [passwordSet, setPasswordSet] = useState(!arrivedToSetPassword)
+  const [changing, setChanging] = useState(false) // "Change password" is open
+  const signedIn = session && passwordSet
   return (
     <div className={page.page}>
       <PageBar theme={theme} onToggleTheme={toggle}>
+        {signedIn && !changing && (
+          <button type="button" className={page.secondary} onClick={() => setChanging(true)}>
+            Change password
+          </button>
+        )}
         {session && (
           <button
             type="button"
             className={page.secondary}
-            onClick={() => void supabase().auth.signOut()}
+            onClick={() => {
+              setChanging(false)
+              void supabase().auth.signOut()
+            }}
           >
             Sign out
           </button>
         )}
       </PageBar>
       <main className={form.main}>
-        <h1 className={form.title}>Watchers</h1>
         {!ready ? (
           <p className={form.hint}>Checking your session…</p>
         ) : !session ? (
-          <SignIn />
+          <AuthLayout>
+            <SignIn />
+          </AuthLayout>
         ) : !passwordSet ? (
-          <SetPassword onDone={() => setPasswordSet(true)} />
+          <AuthLayout>
+            <ChoosePassword mode={arrivedFor ?? 'invite'} onDone={() => setPasswordSet(true)} />
+          </AuthLayout>
+        ) : changing ? (
+          <AuthLayout>
+            <ChoosePassword
+              mode="change"
+              email={session.user.email}
+              onDone={() => setChanging(false)}
+              onCancel={() => setChanging(false)}
+            />
+          </AuthLayout>
         ) : (
-          <StaffHome token={session.access_token} />
+          <>
+            <h1 className={form.title}>Watchers</h1>
+            <StaffHome token={session.access_token} />
+          </>
         )}
       </main>
     </div>
@@ -76,96 +102,6 @@ function useSession() {
     return () => data.subscription.unsubscribe()
   }, [])
   return state
-}
-
-function SignIn() {
-  const ids = useId()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    const { error } = await supabase().auth.signInWithPassword({ email, password })
-    setBusy(false)
-    setProblem(error ? 'That email and password don’t match a watcher account.' : null)
-  }
-  return (
-    <form className={styles.card} onSubmit={submit}>
-      <h2>Sign in</h2>
-      <p className={form.hint}>For GhostWatch staff. Accounts are created by an administrator.</p>
-      <label className={form.label} htmlFor={`${ids}-email`}>
-        Email
-      </label>
-      <input
-        id={`${ids}-email`}
-        className={form.input}
-        type="email"
-        autoComplete="username"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-      />
-      <label className={form.label} htmlFor={`${ids}-password`}>
-        Password
-      </label>
-      <input
-        id={`${ids}-password`}
-        className={form.input}
-        type="password"
-        autoComplete="current-password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-      />
-      {problem && (
-        <p className={form.problem} role="alert">
-          {problem}
-        </p>
-      )}
-      <button type="submit" className={page.primary} disabled={busy}>
-        {busy ? 'Signing in…' : 'Sign in'}
-      </button>
-    </form>
-  )
-}
-
-/** After an invite (or reset) link: choose the password for later sign-ins. */
-function SetPassword({ onDone }: { onDone: () => void }) {
-  const ids = useId()
-  const [password, setPassword] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (password.length < 10) return setProblem('Use at least 10 characters.')
-    const { error } = await supabase().auth.updateUser({ password })
-    if (error) return setProblem('The password couldn’t be saved. Try a different one.')
-    onDone()
-  }
-  return (
-    <form className={styles.card} onSubmit={submit}>
-      <h2>Choose your password</h2>
-      <p className={form.hint}>You’ll use it with your email to sign in from now on.</p>
-      <label className={form.label} htmlFor={`${ids}-new`}>
-        New password
-      </label>
-      <input
-        id={`${ids}-new`}
-        className={form.input}
-        type="password"
-        autoComplete="new-password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-      />
-      {problem && (
-        <p className={form.problem} role="alert">
-          {problem}
-        </p>
-      )}
-      <button type="submit" className={page.primary}>
-        Save password
-      </button>
-    </form>
-  )
 }
 
 type Tab = 'queue' | 'projects' | 'evaluation' | 'team' | 'audit'
