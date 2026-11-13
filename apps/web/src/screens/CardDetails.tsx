@@ -234,56 +234,34 @@ function Documents({ project }: { project: Project }) {
   )
 }
 
-/** Where a record came from, in words: the dataset it was read from, or DPWH's site itself. */
-function sourceOf(project: Project): { text: string; url?: string; license?: string } {
-  if (project.source.startsWith('huggingface.co/datasets/bettergovph/dpwh-transparency-data')) {
-    return {
-      text: 'DPWH’s transparency data, as published by BetterGov',
-      url: 'https://huggingface.co/datasets/bettergovph/dpwh-transparency-data',
-      license: 'CC0: free for anyone to use',
-    }
-  }
-  if (project.source.startsWith('api.transparency.dpwh.gov.ph')) {
-    return { text: 'DPWH’s transparency site, read directly and imported by an administrator' }
-  }
-  return { text: project.source }
-}
-
 /**
- * Where this comes from: the record's source, when it was retrieved, and the ledger snapshot it
- * is in; and the whole record, every field as GhostWatch publishes it, to read or download.
+ * Where this comes from: DPWH, and when the record was retrieved; and the record as the card has
+ * it saved (no other copy), to read or download.
  */
 function Provenance({ project }: { project: Project }) {
   const [whole, setWhole] = useState(false)
   const id = useId()
-  const source = sourceOf(project)
   const json = JSON.stringify(project, null, 2)
   const download = () => {
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = `${project.contract_id}-ghostwatch-${project.snapshot_id}.json`
+    link.download = `${project.contract_id}.json`
     link.click()
     URL.revokeObjectURL(url)
   }
   return (
     <div className={styles.provenance}>
-      <p>
-        From{' '}
-        {source.url ? (
-          <a href={source.url} target="_blank" rel="noopener noreferrer">
-            {source.text}
-          </a>
-        ) : (
-          source.text
-        )}
-        {source.license && ` (${source.license})`}, retrieved{' '}
-        {shortDate(project.retrieved_at.slice(0, 10))}. In GhostWatch’s ledger snapshot{' '}
-        {project.snapshot_id}.
-      </p>
-      <p className={styles.quietNote}>
-        The red flags are worked out from this record; the documents link to DPWH’s own files.
-      </p>
+      <dl className={styles.record}>
+        <div>
+          <dt>Source</dt>
+          <dd>DPWH’s transparency records</dd>
+        </div>
+        <div>
+          <dt>Retrieved</dt>
+          <dd>{shortDate(project.retrieved_at.slice(0, 10))}</dd>
+        </div>
+      </dl>
       <div className={styles.provenanceActions}>
         <button
           type="button"

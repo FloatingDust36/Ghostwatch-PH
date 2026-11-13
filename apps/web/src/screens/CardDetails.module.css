@@ -337,21 +337,6 @@
   font-size: var(--text-sm);
 }
 
-.provenance p {
-  margin: 0;
-  line-height: 1.45;
-}
-
-.provenance a {
-  color: var(--accent);
-  font-weight: var(--weight-label);
-}
-
-.quietNote {
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
-
 .provenanceActions {
   display: flex;
   flex-wrap: wrap;

@@ -31,22 +31,16 @@ describe.skipIf(!hasRealData)('CardDetails, on real projects', () => {
     ).toBeInTheDocument()
   })
 
-  it('says where the record comes from, and shows the whole of it (24MC0100)', async () => {
-    const project = await setup('24MC0100')
+  it('says where the record comes from, and shows the saved record (17DE0045)', async () => {
+    const project = await setup('17DE0045')
     open(/Where this comes from/)
-    const source = screen.getByRole('link', {
-      name: 'DPWH’s transparency data, as published by BetterGov',
-    })
-    expect(source).toHaveAttribute(
-      'href',
-      'https://huggingface.co/datasets/bettergovph/dpwh-transparency-data',
+    expect(screen.getByText('Source').nextSibling).toHaveTextContent('DPWH’s transparency records')
+    expect(screen.getByText('Retrieved').nextSibling).toHaveTextContent(
+      shortDate(project.retrieved_at.slice(0, 10)),
     )
-    const said = source.closest('p')!
-    expect(said).toHaveTextContent(`retrieved ${shortDate(project.retrieved_at.slice(0, 10))}`)
-    expect(said).toHaveTextContent(`ledger snapshot ${project.snapshot_id}`)
+    expect(screen.queryByRole('link', { name: /DPWH/ })).not.toBeInTheDocument() // no link
     open(/See the whole record/)
-    const whole = screen.getByLabelText('The whole record')
-    expect(JSON.parse(whole.textContent!)).toEqual(project)
+    expect(JSON.parse(screen.getByLabelText('The whole record').textContent!)).toEqual(project)
     expect(screen.getByRole('button', { name: 'Download it (JSON)' })).toBeInTheDocument()
   })
 
