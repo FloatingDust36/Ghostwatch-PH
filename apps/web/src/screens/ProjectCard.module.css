@@ -50,18 +50,10 @@
 }
 
 .band[data-band='1'] {
-  background: color-mix(in srgb, var(--b1) 22%, var(--surface));
-}
-
-.band[data-band='1'] i {
-  background: var(--b1);
-}
-
-.band[data-band='2'] {
   background: color-mix(in srgb, var(--b2) 18%, var(--surface));
 }
 
-.band[data-band='2'] i {
+.band[data-band='1'] i {
   background: var(--b2);
 }
 

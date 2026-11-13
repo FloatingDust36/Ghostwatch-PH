@@ -18,7 +18,7 @@ import {
 import { loadPublicData } from '../data'
 import { explainDocumentFlag } from '../format/documentFlags'
 import { contractorName, pesoShort, statusText } from '../format/record'
-import { documentName, RED_FLAG_LABELS } from '../format/redFlags'
+import { documentName, RED_FLAG_LABELS, redFlagKinds } from '../format/redFlags'
 import { shortDate } from '../format/timeline'
 import { FACT_LABELS } from '../state/evaluation'
 import { useRunner } from '../state/runner'
@@ -50,7 +50,7 @@ const STATE_LABELS: Record<WorkingState, string> = {
   published: 'Published',
 }
 
-const BANDS = ['Nothing unusual', 'A few red flags', 'Worth a closer look']
+const BANDS = ['Nothing unusual', 'Worth a closer look']
 const REVIEW_LABELS: Record<ReviewStatus, string> = {
   new: 'Not reviewed yet',
   reviewed: 'Reviewed',
@@ -361,15 +361,16 @@ function AddCurrent({ api, onDone }: { api: StaffApi; onDone: () => void }) {
   const id = useId()
   const [text, setText] = useState('')
   const [message, setMessage] = useState<string | null>(null)
-  const [worth, setWorth] = useState<string[] | null>(null)
+  const [mostFlagged, setMostFlagged] = useState<string[] | null>(null)
 
   useEffect(() => {
     let live = true
     loadPublicData()
       .then(async (data) => {
         const ids = await data.ids()
-        const found = ids.filter((_, i) => data.projects.band[i] === 2)
-        if (live) setWorth(found)
+        // The ones with the most red flags: three or more kinds.
+        const found = ids.filter((_, i) => redFlagKinds(data.projects.redFlags[i]) >= 3)
+        if (live) setMostFlagged(found)
       })
       .catch(() => {})
     return () => {
@@ -425,9 +426,9 @@ function AddCurrent({ api, onDone }: { api: StaffApi; onDone: () => void }) {
         <button type="submit" className={page.primary} disabled={typed.length === 0}>
           Add
         </button>
-        {worth && worth.length > 0 && (
-          <button type="button" className={page.secondary} onClick={() => void add(worth)}>
-            Add the {worth.length} worth a closer look
+        {mostFlagged && mostFlagged.length > 0 && (
+          <button type="button" className={page.secondary} onClick={() => void add(mostFlagged)}>
+            Add the {mostFlagged.length} with three or more kinds of red flag
           </button>
         )}
       </div>

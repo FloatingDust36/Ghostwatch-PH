@@ -49,7 +49,7 @@ describe.skipIf(!hasRealData)('ProjectCard, on real projects', () => {
   it('shows the band, the record essentials, and the disclaimer (22FC0015)', async () => {
     await setup('22FC0015')
     const card = screen.getByRole('dialog', { name: /CONSTRUCTION OF MALE BARRACKS/ })
-    expect(card).toHaveTextContent('A few red flags')
+    expect(card).toHaveTextContent('Worth a closer look')
     expect(card).toHaveTextContent('22FC0015 · Buildings and Facilities')
     expect(card).toHaveTextContent('Camarines Norte') // counted from its labels (ADR 0024)
     expect(card).toHaveTextContent('JAEJR ELECTRICAL, CONSTRUCTION & SUPPLY')
@@ -112,7 +112,7 @@ describe.skipIf(!hasRealData)('ProjectCard, on real projects', () => {
 
   it('shows the band at once and placeholders while the record loads', async () => {
     await setup('22FC0015', { project: null })
-    expect(screen.getByText('A few red flags')).toBeInTheDocument()
+    expect(screen.getByText('Worth a closer look')).toBeInTheDocument()
     expect(screen.getByLabelText('Loading the project')).toBeInTheDocument()
   })
 

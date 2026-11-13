@@ -5,6 +5,7 @@ On real data: DPWH's response for 24MC0100 as an administrator saved it, its not
 scan), the text the admin screen's OCR read from it, and the AI's answer for that text, replayed
 (conftest.py). The map's data must be published (data/public)."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -85,7 +86,9 @@ def test_a_project_on_the_map_is_read_as_the_map_has_it(client, accounts, db, dr
 
     opened = client.get("/staff/projects/15FL0081", headers=admin).json()
     first = opened["run"]["steps"][0]
-    assert first["summary"].startswith("As the map has it (ledger v2, checked when it was built:")
+    assert re.match(
+        r"As the map has it \(ledger v\d+, checked when it was built:", first["summary"]
+    )
     assert "location_mismatch" in opened["draft"]["entry"]["row"]["red_flags"]
     assert {d["status"] for d in opened["draft"]["documents"]} == {"unreadable"}
 

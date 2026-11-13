@@ -6,8 +6,7 @@
 /** What the bands mean, in the ledger's terms (ghostwatch_core.ledger.record.band). */
 export const BAND_RULES = [
   'No red flags in the record.',
-  'One or two kinds of red flag.',
-  'Three or more kinds of red flag.',
+  'One or more kinds of red flag; the more kinds, the taller its column.',
 ]
 
 /** The basemap's sources, credited in "About this map" as well as in the map's corner. */

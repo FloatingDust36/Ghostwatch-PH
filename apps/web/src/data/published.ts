@@ -88,7 +88,8 @@ export async function withPublished(data: PublicData, published: Published[]): P
       const k = lookups.red_flags.indexOf(code as (typeof lookups.red_flags)[number])
       return k < 0 ? bits : (bits | (1 << k)) >>> 0
     }, 0)
-    projects.band[i] = entry.row.band
+    // From its red flags, so a project published under older bands reads as today's.
+    projects.band[i] = projects.redFlags[i] ? 1 : 0
     const group = lookups.category_groups.indexOf(entry.row.category_group)
     projects.categoryGroup[i] = group < 0 ? other : group
     projects.status[i] = Math.max(0, lookups.statuses.indexOf(entry.row.status))

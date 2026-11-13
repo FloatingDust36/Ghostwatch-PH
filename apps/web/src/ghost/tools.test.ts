@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { PublicData } from '../data'
 import { normalize } from '../map/municipalities'
+import { BAND_RULES } from '../format/siteText'
 import { searchDescriptions } from '../search/search'
 import { summarize } from '../state/areaSummary'
 import { matches, NO_FILTERS } from '../state/filters'
@@ -85,7 +86,7 @@ describe.skipIf(!hasRealData)("Ghost's tools, on the real data", () => {
   it("reads a project's red flags in the card's words", async () => {
     const project = await getProject(ctx, '24mc0100')
     expect(project.contract_id).toBe('24MC0100')
-    expect(project.band).toBe('A few red flags')
+    expect(project.band).toBe('Worth a closer look')
     expect(project.red_flags[0].what).toContain('CAPIZ')
     expect(project.document_check).toBe('Could not be loaded')
     await expect(getProject(ctx, 'ZZ999999')).rejects.toThrow(ToolError)
@@ -101,7 +102,7 @@ describe.skipIf(!hasRealData)("Ghost's tools, on the real data", () => {
   it("explains in the site's own words", () => {
     const bands = explain(data, 'bands')
     expect(bands).toMatchObject({
-      bands: { 'Worth a closer look': 'Three or more kinds of red flag.' },
+      bands: { 'Worth a closer look': BAND_RULES[1] },
     })
     expect(explain(data, 'red_flags', 'budget_zero')).toMatchObject({
       checks: 'The budget is recorded as ₱0.',

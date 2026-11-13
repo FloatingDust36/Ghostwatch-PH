@@ -26,13 +26,13 @@ describe("Ghost's replies", () => {
     const { container } = render(
       <ReplyText
         text={
-          '| Band | Projects |\n|---|---|\n| Nothing unusual | 7,781 |\n| A few red flags | 1,276 |'
+          '| Band | Projects |\n|---|---|\n| Nothing unusual | 7,781 |\n| Worth a closer look | 1,276 |'
         }
       />,
     )
     expect([...container.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'Nothing unusual: 7,781',
-      'A few red flags: 1,276',
+      'Worth a closer look: 1,276',
     ])
     expect(container.textContent).not.toContain('|')
   })

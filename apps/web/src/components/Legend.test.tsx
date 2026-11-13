@@ -12,7 +12,7 @@ beforeAll(async () => {
 describe.skipIf(!hasRealData)('Legend, with the real snapshot', () => {
   it('names the project bands when showing single columns', () => {
     render(<Legend bands={manifest.lookups.bands} grouped={false} unmapped={0} />)
-    for (const band of ['Nothing unusual', 'A few red flags', 'Worth a closer look']) {
+    for (const band of ['Nothing unusual', 'Worth a closer look']) {
       expect(screen.getByText(band)).toBeInTheDocument()
     }
     expect(screen.getByText(/Each kind of red flag/)).toBeInTheDocument()

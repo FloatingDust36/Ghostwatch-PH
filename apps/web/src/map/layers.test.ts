@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { PublicData } from '../data'
+import { redFlagKinds } from '../format/redFlags'
 import { hasRealData, realData, realProject } from '../test/realData'
 import {
   columnHeight,
@@ -9,7 +10,6 @@ import {
   hexPerProject,
   mappedSites,
   METERS_PER_KIND,
-  redFlagKinds,
 } from './layers'
 
 let data: PublicData

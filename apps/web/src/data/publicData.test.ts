@@ -156,7 +156,10 @@ describe.skipIf(!hasRealData)('openPublicData, on the real snapshot', () => {
   })
 
   it('reads the descriptions in the parts the manifest lists (ADR 0032)', async () => {
-    const whole = (await realSource().text('descriptions.txt')) as string
+    // The real descriptions, whole, from the parts (or the single file) the real manifest lists.
+    const real = JSON.parse((await realSource().text('manifest.json')) as string)
+    const parts: string[] = real.descriptions ?? ['descriptions.txt']
+    const whole = (await Promise.all(parts.map((part) => realSource().text(part)))).join('')
     const cut = whole.indexOf('\n', whole.length >> 1) + 1
     const manifest = await manifestWith((m) => {
       m.descriptions = ['descriptions/0000.txt', 'descriptions/0001.txt']

@@ -35,7 +35,7 @@ describe.skipIf(!hasRealData)('filters in links, with the real lookups', () => {
     const filters = {
       groups: [group('Roads'), group('Flood Control and Drainage')],
       regions: [REGION_III],
-      bands: [2],
+      bands: [1],
       redFlags: [flag('far_offshore')],
     }
     const words = searchFromFilters(filters, data.manifest)
@@ -91,7 +91,7 @@ describe.skipIf(!hasRealData)('matches, on the real projects', () => {
       count({ ...NO_FILTERS, groups: [group('Roads'), group('Flood Control and Drainage')] }),
     ).toBe(121_952)
     expect(count({ ...NO_FILTERS, groups: [group('Roads')], regions: [REGION_III] })).toBe(8_488)
-    expect(count({ ...NO_FILTERS, groups: [group('Roads')], bands: [2] })).toBe(2)
+    expect(count({ ...NO_FILTERS, groups: [group('Roads')], bands: [1] })).toBe(10_669)
   })
 
   it('matches a region by where sites are, showing only those sites', async () => {
@@ -113,7 +113,7 @@ describe.skipIf(!hasRealData)('matches, on the real projects', () => {
       redFlags: [flag('far_offshore')],
     })
     expect(m.projects[(await realProject('22FC0015')).index]).toBe(1)
-    expect(count({ ...NO_FILTERS, bands: [2] })).toBe(19)
+    expect(count({ ...NO_FILTERS, bands: [1] })).toBe(38_892)
   })
 
   it('toggles an option in and out', () => {

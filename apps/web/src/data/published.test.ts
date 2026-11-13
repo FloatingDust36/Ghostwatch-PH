@@ -11,7 +11,7 @@ function entry(contractId: string, changes: Partial<PublishedEntry['row']> = {})
     record: {
       contract_id: contractId,
       description: `PUBLISHED ${contractId}`,
-      band: 2,
+      band: 1,
       sites: [{}, {}],
       bidders: [],
       red_flags: [],
@@ -19,7 +19,7 @@ function entry(contractId: string, changes: Partial<PublishedEntry['row']> = {})
     row: {
       award: 1_000_000,
       red_flags: ['budget_zero', 'no_coordinates', 'placeholder_date'],
-      band: 2,
+      band: 1,
       category_group: 'Roads',
       status: 'On-Going',
       ...changes,
@@ -72,7 +72,7 @@ describe.skipIf(!hasRealData)('withPublished, on the real snapshot', () => {
     expect(await merged.project(old + 1)).toEqual(nextOld)
 
     const { lookups } = merged.manifest
-    expect(merged.projects.band[old]).toBe(2)
+    expect(merged.projects.band[old]).toBe(1) // worth a closer look: it has red flags
     expect(lookups.statuses[merged.projects.status[before]]).toBe('Completed')
     expect(lookups.category_groups[merged.projects.categoryGroup[old]]).toBe('Roads')
     expect(merged.projects.redFlags[old].toString(2).replace(/0/g, '')).toBe('111')

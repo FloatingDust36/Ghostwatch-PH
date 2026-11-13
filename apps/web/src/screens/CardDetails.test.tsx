@@ -51,9 +51,8 @@ describe.skipIf(!hasRealData)('CardDetails, on real projects', () => {
     await setup('22FC0015')
     open(/Full record/)
     expect(screen.getByText('Site photos on DPWH’s site').nextSibling).toHaveTextContent('3')
-    expect(screen.getByText('Citizen reports on DPWH’s site').nextSibling).toHaveTextContent(
-      'Not recorded',
-    )
+    // The snapshot never has DPWH's own count of citizen reports, so the row isn't shown.
+    expect(screen.queryByText('Citizen reports on DPWH’s site')).not.toBeInTheDocument()
     expect(screen.getByText('Camarines Norte DEO, Region V')).toBeInTheDocument()
   })
 

@@ -1,5 +1,6 @@
 import type { Places, Projects, Sites } from '../data'
-import { redFlagKinds, SMOOTHING } from '../map/layers'
+import { redFlagKinds } from '../format/redFlags'
+import { SMOOTHING } from '../map/layers'
 import { levelAt } from '../map/levels'
 import {
   barangayAt,
@@ -145,7 +146,7 @@ export function summarize(
       summary.pinnedProjects++
       summary.pinnedKinds += redFlagKinds(projects.redFlags[i])
     }
-    if (projects.band[i] === 2) summary.flagged++
+    if (projects.band[i] > 0) summary.flagged++ // any red flag (ADR 0041)
     if (!Number.isNaN(projects.award[i])) summary.contracts += projects.award[i]
     if (!pinned) summary.unpinned.push(i)
   }

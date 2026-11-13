@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { PublicData } from '../data'
-import { redFlagKinds } from '../map/layers'
+import { redFlagKinds } from '../format/redFlags'
 import { hasRealData, realData, realProject } from '../test/realData'
 import { matches, NO_FILTERS } from './filters'
 import { page, PAGE_SIZE, placeText, sortRows, tableRows, type SortValues } from './table'

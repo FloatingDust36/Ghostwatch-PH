@@ -14,8 +14,8 @@ CATEGORY_GROUPS = [
 ]
 # The DPWH statuses (projects.bin status is the index); the ledger has no other value.
 STATUSES = ["For Procurement", "Not Yet Started", "On-Going", "Completed", "Terminated"]
-# Bands by the number of different kinds of red flag (ADR 0025): 0, 1–2, 3 or more.
-BANDS = ["Nothing unusual", "A few red flags", "Worth a closer look"]
+# Bands by the number of different kinds of red flag (ADR 0041): none, or any.
+BANDS = ["Nothing unusual", "Worth a closer look"]
 
 PROJECT_FIELDS = (
     "contract_id", "description", "category", "status", "procurement_status", "infra_year",
@@ -62,7 +62,7 @@ def category_group(category: str | None) -> str:
 
 def band(kinds: int) -> int:
     """The band (index into BANDS) for a number of different kinds of red flag."""
-    return 0 if kinds == 0 else 1 if kinds <= 2 else 2
+    return 0 if kinds == 0 else 1
 
 
 def project_record(project: dict, sites: list[dict], bidders: list[dict]) -> dict:

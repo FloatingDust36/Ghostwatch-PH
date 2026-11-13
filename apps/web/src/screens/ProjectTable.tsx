@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PublicData } from '../data'
 import { pesoShort } from '../format/record'
-import { redFlagKinds } from '../map/layers'
+import { redFlagKinds } from '../format/redFlags'
 import {
   DEFAULT_SORT,
   page,

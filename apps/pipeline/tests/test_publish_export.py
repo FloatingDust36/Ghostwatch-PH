@@ -121,8 +121,8 @@ def test_every_projects_red_flags_are_the_ledgers(con, projects, ids):  # 3
     np.testing.assert_array_equal(projects["red_flags"], expected)
     kinds = np.array([len(set(codes)) for _, codes in rows])
     np.testing.assert_array_equal(projects["band"], [fmt.band(k) for k in kinds])
-    bands = np.bincount(projects["band"], minlength=3).tolist()
-    assert bands == [209_529, 38_873, 19]  # 0, 1–2, and 3 or more kinds (ADR 0025)
+    bands = np.bincount(projects["band"], minlength=2).tolist()
+    assert bands == [209_529, 38_892]  # no red flag, and any (ADR 0041)
 
 
 def test_every_projects_status_is_the_ledgers(con, projects, ids):

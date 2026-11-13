@@ -20,7 +20,8 @@
   --veil: #f2f0eb;
   --veil-opacity: 0.4;
 
-  /* Risk bands: Nothing unusual, A few red flags, Worth a closer look */
+  /* Map colors: calm (nothing unusual), amber (a place higher than usual), red (worth a closer
+     look, or a place much higher than usual) */
   --b0: #d6cfbf;
   --b1: #f29d0c;
   --b2: #cf2e18;

@@ -1,6 +1,13 @@
 import type { Project, RedFlag, RedFlagCode } from '../data'
 import { shortDate } from './timeline'
 
+/** How many kinds of red flag a project has: the bits set in its red_flags. */
+export function redFlagKinds(bits: number): number {
+  let kinds = 0
+  for (let rest = bits >>> 0; rest; rest &= rest - 1) kinds++
+  return kinds
+}
+
 /** Short names for the red flags, for filter options and chips. */
 export const RED_FLAG_LABELS: Record<RedFlagCode, string> = {
   no_components: 'No components on record',
@@ -107,7 +114,7 @@ function explain(project: Project, flags: RedFlag[]): RedFlagText {
       const level = first.field.includes('region') ? 'region' : 'province'
       return {
         title: `${components(n, total)} ${verb(n, 'is', 'are')} labelled ${first.value}, but ${verb(n, 'its', 'their')} coordinates are in ${first.found}`,
-        detail: `The record names one ${level} and the coordinates show another. It may be a slip (some places share a name across provinces), but it’s worth checking where the work really is.`,
+        detail: `The record names one ${level} and the coordinates show another.`,
         components: parts,
       }
     }

@@ -7,6 +7,7 @@ import type { BorderChunk } from './levelBorders'
 import type { Level } from './levels'
 import type { PlaceLabel } from './placeLabels'
 import { COLUMNS_FROM_ZOOM, columnRadiusMeters, hexRadiusMeters, PHILIPPINES } from './view'
+import { redFlagKinds } from '../format/redFlags'
 
 /** The sites on the map, as rows of the sites table; each column is one site. */
 export interface MappedSites {
@@ -61,13 +62,6 @@ export function distinctProjects(rows: ArrayLike<number>, project: Uint32Array):
   const seen = new Set<number>()
   for (let k = 0; k < rows.length; k++) seen.add(project[rows[k]])
   return [...seen]
-}
-
-/** How many kinds of red flag a project has: the bits set in its red_flags. */
-export function redFlagKinds(bits: number): number {
-  let kinds = 0
-  for (let rest = bits >>> 0; rest; rest &= rest - 1) kinds++
-  return kinds
 }
 
 /** Meters a column rises per kind of red flag (ADR 0025; tuned on the real map). */
@@ -425,7 +419,7 @@ function hexLayers(
         // Average or below: calm. 1.5× the national rate: amber. 2× or more: red.
         colorScaleType: 'quantize',
         colorDomain: [average, average * 2.5],
-        colorRange: colors.bands,
+        colorRange: colors.areas,
         material: { ambient: 0.6, diffuse: 0.5, shininess: 16 },
         updateTriggers: { colorRange: theme },
       }),

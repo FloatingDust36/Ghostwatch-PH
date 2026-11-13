@@ -6,7 +6,7 @@ import {
   type Projects,
   type Sites,
 } from '../data'
-import { redFlagKinds } from '../map/layers'
+import { redFlagKinds } from '../format/redFlags'
 import { municipalityName, provinceName, regionName } from '../map/places'
 
 /** The table's columns that can be sorted. */

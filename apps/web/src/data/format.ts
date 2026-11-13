@@ -65,7 +65,7 @@ export const manifestSchema = z.object({
     category_groups: z.array(z.string()),
     regions: z.array(z.string()),
     red_flags: z.array(z.enum(RED_FLAG_CODES)),
-    bands: z.array(z.string()).length(3),
+    bands: z.array(z.string()).length(2),
     water: z.array(z.enum(WATER)),
     statuses: z.array(z.string()),
   }),
@@ -94,7 +94,7 @@ export interface Projects {
   award: Float32Array
   /** Bit k set: red flag lookups.red_flags[k] raised (each kind once, however often). */
   redFlags: Uint32Array
-  /** Index into lookups.bands, from the number of kinds of red flag: 0, 1–2, 3 or more. */
+  /** Index into lookups.bands: 0 with no red flag, 1 with any (ADR 0041). */
   band: Uint8Array
   categoryGroup: Uint8Array
   /** Index into lookups.statuses ("Completed", "On-Going", …). */

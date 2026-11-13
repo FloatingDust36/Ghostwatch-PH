@@ -124,10 +124,6 @@
 }
 
 .swatch[data-band='1'] {
-  background: var(--b1);
-}
-
-.swatch[data-band='2'] {
   background: var(--b2);
 }
 

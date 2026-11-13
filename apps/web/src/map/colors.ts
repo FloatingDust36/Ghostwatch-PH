@@ -1,7 +1,10 @@
 export type RGBA = [number, number, number, number]
 
 export interface MapColors {
-  bands: [RGBA, RGBA, RGBA]
+  /** A project's band (ADR 0041): nothing unusual, worth a closer look. */
+  bands: [RGBA, RGBA]
+  /** A grouped area compared with the country: usual, higher, much higher (ADR 0040). */
+  areas: [RGBA, RGBA, RGBA]
   highlight: RGBA
   /** The place in focus: its border, and the veil over everything outside it (a CSS color). */
   focusBorder: RGBA
@@ -32,7 +35,8 @@ export function readMapColors(
   const css = getComputedStyle(root)
   const token = (name: string, alpha?: number) => hexToRgba(css.getPropertyValue(name), alpha)
   return {
-    bands: [token('--b0'), token('--b1'), token('--b2')],
+    bands: [token('--b0'), token('--b2')],
+    areas: [token('--b0'), token('--b1'), token('--b2')],
     highlight: token('--accent'),
     focusBorder: token('--accent', 230),
     focusVeil: css.getPropertyValue('--veil').trim(),

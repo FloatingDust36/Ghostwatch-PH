@@ -14,7 +14,7 @@ import styles from './GhostPanel.module.css'
 const SUGGESTIONS = [
   'What are the projects in Cebu?',
   'Which projects in Leyte are worth a closer look?',
-  'Ano ang ibig sabihin ng “A few red flags”?',
+  'Ano ang ibig sabihin ng “Worth a closer look”?',
   'How do I report a project?',
 ]
 const WAKING_AFTER = 6000 // ms without an answer: the API may be waking up (Render's free plan)

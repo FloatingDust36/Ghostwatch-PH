@@ -145,10 +145,10 @@ function FullRecord({ project }: { project: Project }) {
     ['Category in the record', project.category || NOT_RECORDED],
     // On record elsewhere: what DPWH's own transparency site holds about it.
     ['Site photos on DPWH’s site', project.has_images ? String(project.total_images) : 'None'],
-    [
-      'Citizen reports on DPWH’s site',
-      project.report_count == null ? NOT_RECORDED : String(project.report_count),
-    ],
+    // Only DPWH's live API returns this count, so it shows once a record fetched from there has it.
+    ...(project.report_count == null
+      ? []
+      : [['Citizen reports on DPWH’s site', String(project.report_count)] as [string, string]]),
   ]
   return (
     <dl className={styles.record}>
