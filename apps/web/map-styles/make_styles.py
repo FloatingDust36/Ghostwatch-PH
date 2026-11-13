@@ -3,8 +3,8 @@
 Writes to ../public/map-styles/:
     bright-quiet.json           light mode: Bright with the clutter removed
     bright-dark.json            dark mode: the same, recolored to the app's dark palette
-    bright-quiet-streets.json   light mode for the report form: with roads and OpenStreetMap's
-    bright-dark-streets.json    place and street names, for pinning the exact spot (and dark)
+    bright-quiet-streets.json   light mode for the report form: with roads and their names, for
+    bright-dark-streets.json    pinning the exact spot (and dark)
 All show only the Philippines: other countries are painted over in the sea color.
 
 Run from apps/web: pnpm map-styles
@@ -53,9 +53,8 @@ REMOVE = {
     # Ferry routes: not infrastructure, and where they overlap they make the sea noisy.
     "ferry",
 }
-# OpenStreetMap's place names: the map names the places of each level itself, from PSA's names in
-# NAMRIA's borders (ADR 0040, apps/web/src/map/placeLabels.ts). The report form keeps them, with the
-# roads, to pin the exact spot.
+# OpenStreetMap's place names: both maps name the places of each level themselves, from PSA's names
+# in NAMRIA's borders (ADR 0040, apps/web/src/map/placeLabels.ts).
 OSM_PLACE_NAMES = {
     "label_village",
     "label_town",
@@ -125,9 +124,9 @@ def map_colors(value, fn):
 
 
 def quiet(style, streets=False):
-    """Bright without the clutter; with streets, it keeps roads and OpenStreetMap's place names."""
+    """Bright without the clutter; with streets, it keeps roads and their names."""
     style = copy.deepcopy(style)
-    remove = REMOVE if streets else REMOVE | OSM_PLACE_NAMES
+    remove = REMOVE | OSM_PLACE_NAMES
     style["layers"] = [
         layer
         for layer in style["layers"]

@@ -8,24 +8,21 @@ import { Notice } from '../components/Notice'
 import { StatusPanel } from '../components/StatusPanel'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { TopBar } from '../components/TopBar'
-import { DATA_URL, DataFormatError, loadPublicData, retryPublicData, type AreaKind } from '../data'
+import { DATA_URL, DataFormatError, loadPublicData, retryPublicData } from '../data'
 import { CenterPin } from '../map/CenterPin'
-import { LABEL_SIZE, mappedSites } from '../map/layers'
-import { declutter, placeLabels } from '../map/placeLabels'
-import { BarangayIndex, describePlace } from '../map/places'
+import { mappedSites } from '../map/layers'
+import { BarangayIndex } from '../map/places'
 import { usePlaceLookup } from '../map/usePlaceLookup'
 import { currentPosition } from '../map/location'
 import { readMapColors } from '../map/colors'
 import { ProjectMap } from '../map/ProjectMap'
 import { AreaFocus } from '../map/AreaFocus'
-import { focusArea, focusPlaceName, leftFocus, type PlaceFocus } from '../map/focus'
-import { bordersInView, useExactBarangayLines, useLevelBorders } from '../map/levelBorders'
+import { leftFocus } from '../map/focus'
 import { levelAt } from '../map/levels'
 import type { MunicipalityMatch } from '../map/municipalities'
 import {
   COLUMNS_FROM_ZOOM,
   flightDuration,
-  flyToArea,
   isNationalView,
   MAP_ID,
   mapZoom,
@@ -41,13 +38,8 @@ import type { Theme } from '../theme/theme'
 import { useTheme } from '../theme/useTheme'
 import styles from './MapScreen.module.css'
 import { SearchBox } from '../search/SearchBox'
-import {
-  areaInView,
-  areaToFocus,
-  comparison,
-  mostFlaggedFirst,
-  summarize,
-} from '../state/areaSummary'
+import { useMapPlaces } from './useMapPlaces'
+import { comparison, mostFlaggedFirst, summarize } from '../state/areaSummary'
 import {
   filtersFromSearch,
   isFiltering,
@@ -70,15 +62,7 @@ import { FilterButton, FilterPanel } from './FilterPanel'
 import { GhostButton, GhostPanel } from './GhostPanel'
 import { ProjectCard } from './ProjectCard'
 import { UnpinnedBadge, UnpinnedList } from './Unpinned'
-import {
-  offMapPlace,
-  pinnedSites,
-  FIT_UP_TO,
-  centerOf,
-  placeShape,
-  projectPlace,
-  useOpenProject,
-} from './useOpenProject'
+import { offMapPlace, pinnedSites, projectPlace, useOpenProject } from './useOpenProject'
 import { publishedCount } from '../api/feed'
 import { ProjectTable, ViewSwitch, type View as ScreenView } from './ProjectTable'
 import { ReportsView } from './ReportsView'
@@ -190,25 +174,24 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const activeCount =
     filters.groups.length + filters.regions.length + filters.bands.length + filters.redFlags.length
 
-  // The place picked (any level): its border drawn, the rest faded, until the map leaves it.
-  const [focus, setFocus] = useState<PlaceFocus | null>(null)
   const mapColors = useMemo(() => readMapColors(theme), [theme])
+  // A project's card being open pauses the pin's focus (the project is in focus then).
+  const [cardOpen, setCardOpen] = useState(false)
+  const { focus, setFocus, focusPlace, place, area, borders, labels } = useMapPlaces({
+    data,
+    lookup,
+    map,
+    view,
+    moving,
+    paused: cardOpen,
+    // Clear of the top bar (two rows on phones) and of the map controls down the right.
+    edges: () => [barBottom() + 4, 72, 0, 0],
+  })
 
   const closeWelcome = useCallback(() => {
     markWelcomeDone()
     setWelcome(false)
   }, [])
-  /** Fit a place to the screen and focus it once the map lands there. */
-  const focusPlace = (kind: AreaKind, index: number) => {
-    setFocus(null) // the old focus lets go; the new one starts once the map lands
-    void placeShape(data, kind, index).then((shape) => {
-      if (map && shape) {
-        flyToArea(map, shape.bbox, undefined, FIT_UP_TO[kind], () =>
-          setFocus({ kind, index, ...shape, home: centerOf(map) }),
-        )
-      }
-    })
-  }
   const pickMunicipality = (municipality: MunicipalityMatch) => {
     closeWelcome()
     focusPlace('municipality', municipality.index)
@@ -251,38 +234,15 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       bareLink.current = false
       void navigate({ search: (prev) => ({ ...prev, ...searchFromView(next) }), replace: true })
     },
-    [navigate],
+    [navigate, setFocus],
   )
   const onMoveStart = useCallback(() => setMoving(true), [])
   const clearNotice = useCallback(() => setNotice(null), [])
 
-  // While a picked place is in focus, the pin and the summary describe it, whatever the zoom. (A
-  // focus set by the pin is the place they describe anyway.)
-  const picked = focus && !focus.auto ? focus : null
-  const place = useMemo(() => {
-    if (picked && lookup) return focusPlaceName(data.places, lookup.barangays, picked)
-    return view && lookup ? describePlace(lookup, view.longitude, view.latitude, view.zoom) : null
-  }, [view, lookup, picked, data])
   const zoom = view?.zoom ?? initialView?.zoom ?? 0
-  const loadedBorders = useLevelBorders(data, view ? levelAt(view.zoom) : null)
-  // At the barangay level, the exact lines once every city around has loaded (ADR 0040).
-  const exact = useExactBarangayLines(
-    data,
-    view && levelAt(view.zoom) === 'barangay' ? [view.longitude, view.latitude] : null,
-  )
-  const borders = useMemo(() => {
-    if (!view) return []
-    const level = levelAt(view.zoom)
-    if (level === 'barangay' && exact.complete) return exact.chunks
-    return bordersInView(loadedBorders, level, [view.longitude, view.latitude])
-  }, [loadedBorders, view, exact])
 
   const summary = useMemo(() => {
-    if (!view) return null
-    const area =
-      picked && lookup
-        ? focusArea(data.places, lookup.barangays, picked)
-        : areaInView(data.places, lookup, view.longitude, view.latitude, view.zoom)
+    if (!view || !area) return null
     const counts = summarize(data.projects, data.sites, area, matched)
     return {
       area,
@@ -290,44 +250,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       compared: area.kind === 'country' ? null : comparison(counts, mapped.average),
       unpinned: counts.unpinned,
     }
-  }, [view, lookup, picked, data, matched, mapped])
-  // The names of the places of the level the map is on, all but the one the pin names (ADR 0040).
-  const labels = useMemo(() => {
-    if (!view) return []
-    const area = summary?.area
-    const here = area && area.kind !== 'country' ? { kind: area.kind, index: area.index } : null
-    const level = levelAt(view.zoom)
-    const candidates = placeLabels(
-      data.places,
-      lookup?.barangays ?? null,
-      level,
-      [view.longitude, view.latitude],
-      here,
-    )
-    if (!map) return []
-    const canvas = map.getMap().getCanvas()
-    // How many pixels a small step east spans: at the center, and where each name lands. Their
-    // ratio is how much a name drawn there shrinks with the tilt.
-    const STEP = 0.01
-    const span = (lng: number, lat: number) => {
-      const a = map.project([lng, lat])
-      const b = map.project([lng + STEP, lat])
-      return Math.hypot(b.x - a.x, b.y - a.y)
-    }
-    const atCenter = span(view.longitude, view.latitude)
-    return declutter(
-      candidates,
-      ([lng, lat]) => {
-        const at = map.project([lng, lat])
-        if (!Number.isFinite(at.x) || !Number.isFinite(at.y) || atCenter === 0) return null
-        return { x: at.x, y: at.y, scale: span(lng, lat) / atCenter }
-      },
-      LABEL_SIZE[level],
-      [canvas.clientWidth, canvas.clientHeight],
-      // Clear of the top bar (two rows on phones) and of the map controls down the right.
-      [barBottom() + 4, 72, 0, 0],
-    )
-  }, [view, data, lookup, summary, map])
+  }, [view, area, data, matched, mapped])
   // Where the "not pinned" badge stands: the center of the place the summary is about (none for
   // the whole country).
   const badgeCenter = ((): [number, number] | null => {
@@ -349,6 +272,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     onNotice: setNotice,
     onFocus: setFocus,
   })
+  useEffect(() => setCardOpen(open !== null), [open])
   // How many published citizen reports the open project has (shown on its card).
   const [reportCount, setReportCount] = useState<{ id: string; count: number } | null>(null)
   const openId = open?.project?.contract_id
@@ -364,36 +288,6 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       cancelled = true
     }
   }, [openId])
-  // With no place picked, the place the pin lands on is put in focus, and the focus follows the
-  // pin. Not over the sea, nor while a card is open: then the open project is what is in focus.
-  useEffect(() => {
-    if (!view || moving || (focus && !focus.auto)) return
-    const target = open
-      ? null
-      : areaToFocus(data.places, lookup, view.longitude, view.latitude, view.zoom)
-    if (!target) {
-      if (focus) setFocus(null)
-      return
-    }
-    if (focus && focus.kind === target.kind && focus.index === target.index) return
-    let stale = false
-    void placeShape(data, target.kind, target.index).then((shape) => {
-      if (stale || !shape) return
-      const next: PlaceFocus = {
-        kind: target.kind,
-        index: target.index,
-        ...shape,
-        home: [view.longitude, view.latitude],
-        auto: true,
-      }
-      // A place picked meanwhile keeps its focus.
-      setFocus((current) => (current && !current.auto ? current : next))
-    })
-    return () => {
-      stale = true
-    }
-  }, [view, moving, focus, open, data, lookup])
-
   const openBand = open ? data.projects.band[open.index] : null
   const openSites = useMemo((): SiteItem[] => {
     if (!open?.project) return []

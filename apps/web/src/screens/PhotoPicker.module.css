@@ -1,0 +1,123 @@
+/* A report's photos (design.md tokens): square tiles, the add tile dashed like a drop area. */
+.picker {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label {
+  margin: 0;
+  font-weight: var(--weight-label);
+}
+
+.optional {
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thumb,
+.add {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+}
+
+.remove svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.remove:hover {
+  background: rgb(0 0 0 / 0.8);
+}
+
+.add {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: var(--space-2);
+  border: 2px dashed var(--edge);
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+
+.add:hover,
+.add[data-dragging='true'],
+.add:focus-within {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.add strong {
+  font-weight: var(--weight-strong);
+}
+
+.add small {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.icon {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 4px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+/* Still focusable and announced; the tile around it is what is seen. */
+.input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}

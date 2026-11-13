@@ -18,7 +18,7 @@ const LADDER: { level: Level; name: string }[] = [
  * The zoom bar: zoom in, a slider showing (and setting) the zoom in whole steps, zoom out. Beside
  * it, every level the map describes (levels.ts), the one it is on highlighted with the zoom.
  */
-export function ZoomControl() {
+export function ZoomControl({ compact = false }: { compact?: boolean } = {}) {
   const { current: ref } = useMap()
   const map = ref?.getMap()
   // GhostWatch's zoom (view.ts): 0 is the whole country on any screen.
@@ -104,18 +104,20 @@ export function ZoomControl() {
         </button>
       </div>
       {/* The slider already tells screen readers the level; this would announce every frame. */}
-      <ol className={styles.levels} aria-hidden data-testid="zoom-levels">
-        {LADDER.map((l) => (
-          <li
-            key={l.level}
-            className={styles.level}
-            data-current={l.level === level || undefined}
-            title={`From zoom ${LEVEL_FROM_ZOOM[l.level]}`}
-          >
-            {l.name}
-          </li>
-        ))}
-      </ol>
+      {!compact && (
+        <ol className={styles.levels} aria-hidden data-testid="zoom-levels">
+          {LADDER.map((l) => (
+            <li
+              key={l.level}
+              className={styles.level}
+              data-current={l.level === level || undefined}
+              title={`From zoom ${LEVEL_FROM_ZOOM[l.level]}`}
+            >
+              {l.name}
+            </li>
+          ))}
+        </ol>
+      )}
     </>,
     container,
   )

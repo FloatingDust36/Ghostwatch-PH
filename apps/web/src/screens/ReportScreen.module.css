@@ -44,12 +44,31 @@
   font-weight: var(--weight-strong);
 }
 
+/* The project the report is about, with a way to let it go. */
 .project {
-  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
   padding: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--raised);
   font-size: var(--text-sm);
+}
+
+.project p {
+  flex: 1;
+  margin: 0;
+}
+
+.notThis {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: var(--weight-label);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .find {
@@ -58,8 +77,11 @@
   gap: var(--space-2);
 }
 
-.find .input {
-  flex: 1 1 200px;
+/* The main map's search, at the size of the form's fields. */
+.search {
+  position: relative;
+  flex: 1 1 260px;
+  z-index: 5; /* its results open over the map below */
 }
 
 .input,
@@ -76,36 +98,9 @@
   min-height: 140px;
 }
 
-.matches {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: var(--border) solid var(--edge);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.matches button {
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  background: var(--surface);
-  text-align: left;
-  color: var(--muted);
-}
-
-.matches button strong {
-  color: var(--text);
-  margin-right: var(--space-2);
-}
-
-.matches button:hover {
-  background: var(--raised);
-}
-
 .map {
   position: relative;
-  height: 340px;
+  height: 480px;
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: var(--border) solid var(--edge);
@@ -124,17 +119,6 @@
 
 .count {
   text-align: right;
-}
-
-.notice {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--raised);
-  font-size: var(--text-sm);
-}
-
-.notice p {
-  margin: 0;
 }
 
 .problem {

@@ -1,6 +1,16 @@
 import { Link, useSearch } from '@tanstack/react-router'
-import { Suspense, use, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
-import Map, { Layer, Source, type MapRef } from 'react-map-gl/maplibre'
+import {
+  Suspense,
+  use,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
+import { MapProvider, useMap } from 'react-map-gl/maplibre'
 import {
   KIND_LABELS,
   ReportError,
@@ -11,21 +21,26 @@ import {
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
 import { StatusPanel } from '../components/StatusPanel'
-import { loadPublicData, type Outline, type PublicData } from '../data'
+import { loadPublicData, type PublicData } from '../data'
+import { AreaFocus } from '../map/AreaFocus'
 import { CenterPin } from '../map/CenterPin'
+import { readMapColors } from '../map/colors'
+import { leftFocus } from '../map/focus'
+import { mappedSites } from '../map/layers'
+import { levelAt } from '../map/levels'
 import { currentPosition } from '../map/location'
-import { readMapColors, type RGBA } from '../map/colors'
-import { focusFeatures } from '../map/focusShape'
-import { maplibre, STREET_STYLES } from '../map/maplibre'
-import { searchMunicipalities } from '../map/municipalities'
+import { STREET_STYLES } from '../map/maplibre'
 import { areaByCode } from '../map/placeCodes'
-import { describePlace } from '../map/places'
+import { ProjectMap } from '../map/ProjectMap'
 import { usePlaceLookup } from '../map/usePlaceLookup'
-import { nationalCenter } from '../map/view'
+import { flightDuration, MAP_ID, mapZoom, PLACE_TILT, type View } from '../map/view'
+import { SearchBox } from '../search/SearchBox'
 import { rememberReport } from '../state/myReports'
 import type { Theme } from '../theme/theme'
 import { useTheme } from '../theme/useTheme'
 import styles from './ReportScreen.module.css'
+import { PhotoPicker } from './PhotoPicker'
+import { useMapPlaces } from './useMapPlaces'
 
 const MAX_PHOTOS = 3
 const MIN_TEXT = 20
@@ -51,86 +66,68 @@ export function ReportScreen() {
           send shows who you are.
         </p>
         <Suspense fallback={<StatusPanel title="Loading the map…" busy />}>
-          <ReportForm theme={theme} />
+          <MapProvider>
+            <ReportForm theme={theme} />
+          </MapProvider>
         </Suspense>
       </main>
     </div>
   )
 }
 
-interface Point {
-  lng: number
-  lat: number
+/** The project a report is about, when one is chosen. */
+interface Chosen {
+  index: number
+  id: string
+  description: string
 }
 
-/** The project the report is about, when the form was opened from its card. */
-function useLinkedProject(data: PublicData, contractId: string | undefined) {
-  const [linked, setLinked] = useState<{ id: string; description: string; at: Point | null }>()
-  useEffect(() => {
-    if (!contractId) return
-    let cancelled = false
-    void (async () => {
-      const index = await data.indexOf(contractId.toUpperCase())
-      if (index === undefined || cancelled) return
-      const project = await data.project(index)
-      const site = project.sites.find((s) => s.latitude !== null && s.longitude !== null)
-      if (cancelled) return
-      setLinked({
-        id: project.contract_id,
-        description: project.description,
-        at: site ? { lng: site.longitude!, lat: site.latitude! } : null,
-      })
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [data, contractId])
-  return linked
+/** Where the form's map starts: a place card's spot, or the whole country. (A project's card
+ * starts on its site once the project has loaded.) */
+function startView(near: { lat: number; lng: number } | null): View | undefined {
+  return near ? { longitude: near.lng, latitude: near.lat, zoom: 9, ...PLACE_TILT } : undefined
 }
 
-/** The place a report from the place card is about: its name and border (none for the country). */
-function useArea(data: PublicData, code: string | undefined) {
-  const [area, setArea] = useState<{ name: string; outline: Outline } | null>(null)
-  useEffect(() => {
-    if (!code) return
-    let live = true
-    void (async () => {
-      const found = await areaByCode(data, code)
-      if (!found || found.kind === 'country') return
-      const outline = await data.outline(found.kind, found.index)
-      if (live && outline) setArea({ name: found.name, outline })
-    })().catch(() => {
-      // The outline is a guide: without it the map still starts on the spot.
-    })
-    return () => {
-      live = false
-    }
-  }, [data, code])
-  return area
+/** A project's first site on the map (a site row), or null if none is pinned. */
+function firstPinnedSite(data: PublicData, index: number): number | null {
+  for (let row = data.sites.start[index]; row < data.sites.start[index + 1]; row++) {
+    if (!Number.isNaN(data.sites.lng[row])) return row
+  }
+  return null
 }
 
-const css = ([r, g, b, a]: RGBA) => `rgba(${r},${g},${b},${a / 255})`
-
-/** The place's border, and the veil outside it, as the map draws a place in focus. */
-function PlaceOutline({ outline, theme }: { outline: Outline; theme: Theme }) {
-  const features = useMemo(() => focusFeatures(outline), [outline])
-  const colors = useMemo(() => readMapColors(theme), [theme])
-  return (
-    <Source id="report-place" type="geojson" data={features}>
-      <Layer
-        id="report-place-veil"
-        type="fill"
-        filter={['==', ['get', 'part'], 'veil']}
-        paint={{ 'fill-color': colors.focusVeil, 'fill-opacity': colors.focusVeilOpacity }}
-      />
-      <Layer
-        id="report-place-border"
-        type="line"
-        filter={['==', ['get', 'part'], 'border']}
-        paint={{ 'line-color': css(colors.focusBorder), 'line-width': 2.5 }}
-      />
-    </Source>
-  )
+/** Opened from a project's card: that project, and the view of its site (none if unpinned). */
+interface LinkedStart {
+  chosen: Chosen
+  view: View | undefined
+}
+const linkedStarts = new Map<string, Promise<LinkedStart | null>>()
+function linkedStart(data: PublicData, contractId: string): Promise<LinkedStart | null> {
+  const id = contractId.toUpperCase()
+  if (!linkedStarts.has(id)) {
+    linkedStarts.set(
+      id,
+      (async () => {
+        const index = await data.indexOf(id)
+        if (index === undefined) return null
+        const project = await data.project(index)
+        const row = firstPinnedSite(data, index)
+        return {
+          chosen: { index, id: project.contract_id, description: project.description },
+          view:
+            row === null
+              ? undefined
+              : {
+                  longitude: data.sites.lng[row],
+                  latitude: data.sites.lat[row],
+                  zoom: 10,
+                  ...PLACE_TILT,
+                },
+        }
+      })().catch(() => null),
+    )
+  }
+  return linkedStarts.get(id)!
 }
 
 function ReportForm({ theme }: { theme: Theme }) {
@@ -141,24 +138,35 @@ function ReportForm({ theme }: { theme: Theme }) {
     place: placeCode,
   } = useSearch({ from: '/report' })
   const data = use(loadPublicData())
+  // Read before the map draws, so the map starts on the project's site.
+  const linked = contractId ? use(linkedStart(data, contractId)) : null
   const lookup = usePlaceLookup(data)
-  const linked = useLinkedProject(data, contractId)
-  const map = useRef<MapRef>(null)
+  const mapped = useMemo(() => mappedSites(data.sites, data.projects), [data])
+  const { [MAP_ID]: map } = useMap()
+  const mapColors = useMemo(() => readMapColors(theme), [theme])
   const ids = useId()
 
-  // Opened from the place card: start where the map was, in the place the card was about,
-  // outlined and named on the pin; moving the map puts the pin on the exact spot.
-  const near = !contractId && nearLat !== undefined && nearLng !== undefined
-  const area = useArea(data, near ? placeCode : undefined)
-  const [point, setPoint] = useState<Point>(() => {
-    if (near) return { lng: nearLng, lat: nearLat }
-    const { longitude, latitude } = nationalCenter()
-    return { lng: longitude, lat: latitude }
-  })
-  const [pinned, setPlaced] = useState(false) // the pin has been put somewhere on purpose
+  // Opened from a place card: start where the map was, in the place the card was about.
+  const near =
+    !contractId && nearLat !== undefined && nearLng !== undefined
+      ? { lat: nearLat, lng: nearLng }
+      : null
+  const [initialView] = useState(() => linked?.view ?? startView(near))
+  const [view, setView] = useState<View | null>(null)
   const [moving, setMoving] = useState(false)
-  const [query, setQuery] = useState('')
+  // The pin has been put somewhere on purpose (a project's site counts).
+  const [pinned, setPinned] = useState(() => Boolean(linked?.view))
+  const [chosen, setChosen] = useState<Chosen | null>(() => linked?.chosen ?? null)
+  const places = useMapPlaces({
+    data,
+    lookup,
+    map,
+    view,
+    moving,
+    edges: () => [8, 64, 0, 0], // clear of the map controls down the right
+  })
   const [locating, setLocating] = useState(false)
+  const [locateSignal, setLocateSignal] = useState(0)
   const [body, setBody] = useState('')
   const [kind, setKind] = useState<ReportKind | ''>('')
   const [photos, setPhotos] = useState<File[]>([])
@@ -166,42 +174,52 @@ function ReportForm({ theme }: { theme: Theme }) {
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState<SentReport | null>(null)
 
-  // Opened from a project's card: start at its site (the move then sets the point).
-  useEffect(() => {
-    if (linked?.at) map.current?.jumpTo({ center: [linked.at.lng, linked.at.lat], zoom: 15 })
-  }, [linked])
-  const placed = pinned || Boolean(linked?.at) || Boolean(area)
-
-  // The place, all of it in view where it fits, around the spot the map was on.
-  useEffect(() => {
-    const target = map.current
-    // Only when the place arrives, and not once the reporter has moved the map themselves.
-    if (!area || !target || pinned || nearLat === undefined || nearLng === undefined) return
-    // A box around the spot reaching every side of the place, so all of it fits around the pin.
-    const [west, south, east, north] = area.outline.bbox
-    const across = Math.max(nearLng - west, east - nearLng)
-    const up = Math.max(nearLat - south, north - nearLat)
-    const fit = target.cameraForBounds(
-      [nearLng - across, nearLat - up, nearLng + across, nearLat + up],
-      { padding: { top: 24, right: 24, bottom: 56, left: 24 } }, // clear of the credit line
-    )
-    if (fit?.zoom !== undefined) {
-      target.jumpTo({ center: [nearLng, nearLat], zoom: Math.min(Math.max(fit.zoom, 9), 16) })
-    }
-  }, [area, nearLat, nearLng, pinned])
-
-  const goTo = (at: Point, zoom: number) => {
-    map.current?.flyTo({ center: [at.lng, at.lat], zoom, duration: 1200 })
-    setPlaced(true)
+  /** The project the report is about: shown on the form, its column highlighted, and the pin
+   * taken to its site (one of them, for a project with several). */
+  const choose = async (index: number, how: 'fly' | 'stay') => {
+    const project = await data.project(index)
+    setChosen({ index, id: project.contract_id, description: project.description })
+    const row = firstPinnedSite(data, index)
+    if (row === null || !map || how === 'stay') return
+    const center: [number, number] = [data.sites.lng[row], data.sites.lat[row]]
+    map.flyTo({ center, zoom: mapZoom(map, 10), ...PLACE_TILT, duration: flightDuration() })
+    setPinned(true)
   }
-  const place = lookup && placed ? describePlace(lookup, point.lng, point.lat, 10) : null
+  // Opened from a place card: that place fitted and outlined, as a search for it would.
+  const placed = useRef(false)
+  useEffect(() => {
+    if (!placeCode || !map || placed.current) return
+    placed.current = true
+    void areaByCode(data, placeCode).then((area) => {
+      if (area && area.kind !== 'country') {
+        places.focusPlace(area.kind, area.index)
+        setPinned(true)
+      }
+    })
+    // places.focusPlace reads the current map; running once, when the map is there, is the point.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [placeCode, map, data])
+
+  const { setFocus } = places
+  const onViewChange = useCallback(
+    (next: View) => {
+      setView(next)
+      setMoving(false)
+      setFocus((current) => (current !== null && leftFocus(current, next) ? null : current))
+    },
+    [setFocus],
+  )
+  const onMoveStart = useCallback(() => setMoving(true), [])
+
+  const place = pinned ? places.place : null
   const placeName = place ? [place.primary, place.secondary].filter(Boolean).join(', ') : null
-  const matches = query.trim() ? searchMunicipalities(data.places, query, 5) : []
   const text = body.trim()
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!placed) return setProblem('Move the map so the pin is on the spot, or search for a place.')
+    if (!pinned || !view) {
+      return setProblem('Move the map so the pin is on the spot, or search for a place.')
+    }
     if (text.length < MIN_TEXT)
       return setProblem(`Describe what you saw in at least ${MIN_TEXT} characters.`)
     setProblem(null)
@@ -209,10 +227,10 @@ function ReportForm({ theme }: { theme: Theme }) {
     try {
       const result = await sendReport({
         body: text,
-        latitude: point.lat,
-        longitude: point.lng,
+        latitude: view.latitude,
+        longitude: view.longitude,
         placeName,
-        contractId: linked?.id ?? null,
+        contractId: chosen?.id ?? null,
         kind: kind || null,
         photos,
       })
@@ -227,24 +245,23 @@ function ReportForm({ theme }: { theme: Theme }) {
 
   if (sent) return <Sent code={sent.code} match={sent.match} />
 
+  const chosenSite = chosen ? firstPinnedSite(data, chosen.index) : null
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
       <section className={styles.where} aria-labelledby={`${ids}-where`}>
         <h2 id={`${ids}-where`}>Where is it?</h2>
-        {linked && (
-          <p className={styles.project} data-testid="report-project">
-            About project <strong>{linked.id}</strong>: {linked.description}
-          </p>
-        )}
         <div className={styles.find}>
-          <input
-            type="search"
-            className={styles.input}
-            placeholder="Search a city or municipality"
-            aria-label="Search a city or municipality"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+          <div className={styles.search}>
+            <SearchBox
+              data={data}
+              lookup={lookup}
+              onPickPlace={(kind, index) => {
+                places.focusPlace(kind, index)
+                setPinned(true)
+              }}
+              onPickProject={(index) => void choose(index, 'fly')}
+            />
+          </div>
           <button
             type="button"
             className={page.secondary}
@@ -252,7 +269,9 @@ function ReportForm({ theme }: { theme: Theme }) {
             onClick={async () => {
               setLocating(true)
               try {
-                goTo(await currentPosition(), 16)
+                await currentPosition() // rejects with a message to show
+                setLocateSignal((n) => n + 1) // the map's own "my location" takes you there
+                setPinned(true)
               } catch (error) {
                 setProblem(
                   error instanceof Error ? error.message : 'Your location couldn’t be found.',
@@ -265,49 +284,54 @@ function ReportForm({ theme }: { theme: Theme }) {
             {locating ? 'Finding you…' : 'Use my location'}
           </button>
         </div>
-        {matches.length > 0 && (
-          <ul className={styles.matches} aria-label="Places">
-            {matches.map((m) => (
-              <li key={m.index}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const [lng, lat] = data.places.municipalities[m.index].center
-                    goTo({ lng, lat }, 13)
-                    setQuery('')
-                  }}
-                >
-                  <strong>{m.name}</strong> {m.province}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
         <div className={styles.map}>
-          <Map
-            ref={map}
-            mapLib={maplibre}
-            mapStyle={STREET_STYLES[theme]}
-            initialViewState={{ longitude: point.lng, latitude: point.lat, zoom: near ? 13 : 4.5 }}
-            onMoveStart={() => setMoving(true)}
-            onMoveEnd={(event) => {
-              const center = event.target.getCenter()
-              setPoint({ lng: center.lng, lat: center.lat })
-              setMoving(false)
-              // A drag or zoom by hand also puts the pin on purpose.
-              if (event.originalEvent) setPlaced(true)
+          <ProjectMap
+            mapped={mapped}
+            theme={theme}
+            initialView={initialView}
+            onMoveStart={onMoveStart}
+            onViewChange={onViewChange}
+            onNotice={setProblem}
+            locateSignal={locateSignal}
+            selected={chosenSite}
+            onPickSite={(site) => {
+              void choose(data.sites.project[site], 'stay')
+              // The pin goes to the column tapped: that is where the project is.
+              map?.easeTo({ center: [data.sites.lng[site], data.sites.lat[site]] })
+              setPinned(true)
             }}
-            dragRotate={false}
-            attributionControl={{ compact: true }}
+            onPickNothing={() => {}}
+            focus={places.focus}
+            borders={places.borders}
+            labels={places.labels}
+            labelLevel={view ? levelAt(view.zoom) : 'country'}
+            styles={STREET_STYLES}
+            onDrag={() => setPinned(true)}
+            compact
           >
-            {area && <PlaceOutline outline={area.outline} theme={theme} />}
-            <CenterPin lifted={moving} place={placed ? place : null} />
-          </Map>
+            <AreaFocus focus={places.focus} colors={mapColors} />
+          </ProjectMap>
+          <CenterPin lifted={moving} place={place} />
         </div>
+        {chosen ? (
+          <div className={styles.project} data-testid="report-project">
+            <p>
+              About project <strong>{chosen.id}</strong>: {chosen.description}
+            </p>
+            <button type="button" className={styles.notThis} onClick={() => setChosen(null)}>
+              Not this project
+            </button>
+          </div>
+        ) : (
+          <p className={styles.hint}>
+            Which project? Tap its column on the map, or search its contract ID or words from its
+            description. Not sure? Leave it: a reviewer will find it.
+          </p>
+        )}
         <p className={styles.hint}>
-          {area && !pinned
-            ? `In ${area.name}. Move the map until the pin is on the spot.`
-            : placed
+          {pinned && place?.onLand
+            ? `In ${place.primary}. Move the map until the pin is on the spot.`
+            : pinned
               ? 'Move the map until the pin is on the spot.'
               : 'Search for a place or use your location, then move the map until the pin is on the spot.'}
         </p>
@@ -350,35 +374,7 @@ function ReportForm({ theme }: { theme: Theme }) {
           ))}
         </select>
 
-        <label className={styles.label} htmlFor={`${ids}-photos`}>
-          Photos (optional, up to {MAX_PHOTOS})
-        </label>
-        <input
-          id={`${ids}-photos`}
-          type="file"
-          accept="image/jpeg,image/png"
-          multiple
-          onChange={(event) => {
-            const chosen = Array.from(event.target.files ?? [])
-            setPhotos(chosen.slice(0, MAX_PHOTOS))
-            setProblem(
-              chosen.length > MAX_PHOTOS
-                ? `Only the first ${MAX_PHOTOS} photos will be sent.`
-                : null,
-            )
-          }}
-        />
-        <p className={styles.hint}>
-          Where a photo was taken is removed from it before it is stored.
-        </p>
-
-        <div className={styles.notice}>
-          <p>
-            <strong>Before you send:</strong> reviewers read every report. If they publish it, they
-            first remove names of private persons, faces, house and plate numbers. Who sent it is
-            never shown. Please describe what you saw, and don’t accuse anyone by name.
-          </p>
-        </div>
+        <PhotoPicker photos={photos} onChange={setPhotos} max={MAX_PHOTOS} onProblem={setProblem} />
 
         {problem && (
           <p className={styles.problem} role="alert">
@@ -388,6 +384,7 @@ function ReportForm({ theme }: { theme: Theme }) {
         <button type="submit" className={page.primary} disabled={sending}>
           {sending ? 'Sending…' : 'Send report'}
         </button>
+        <p className={styles.hint}>Reviewers check every report before any of it is published.</p>
       </section>
     </form>
   )

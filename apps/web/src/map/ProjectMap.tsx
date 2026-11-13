@@ -133,6 +133,9 @@ export function ProjectMap({
   borders,
   labels,
   labelLevel,
+  styles = STYLES,
+  onDrag,
+  compact = false,
   children,
 }: {
   mapped: MappedSites
@@ -158,6 +161,12 @@ export function ProjectMap({
   /** The names of the places of the level the map is on (placeLabels.ts). */
   labels?: PlaceLabel[]
   labelLevel?: Level
+  /** The basemap's two looks (the report form's keep roads and street names). */
+  styles?: Record<Theme, string>
+  /** A person dragged the map (not a flight or a settling zoom). */
+  onDrag?: () => void
+  /** A small map (the report form's): the zoom bar without its list of levels. */
+  compact?: boolean
   /** Things placed on the map itself (markers). */
   children?: ReactNode
 }) {
@@ -283,7 +292,7 @@ export function ProjectMap({
         setCountry(countryZoom(container.clientWidth, container.clientHeight))
         report(event.target)
       }}
-      mapStyle={STYLES[theme]}
+      mapStyle={styles[theme]}
 
       onRender={(event) => {
         if (reported.current) return
@@ -293,7 +302,10 @@ export function ProjectMap({
         if (!event.target.isMoving()) report(event.target)
       }}
       onMoveStart={moveStart}
-      onDragStart={onMoveStart}
+      onDragStart={() => {
+        onMoveStart()
+        onDrag?.()
+      }}
       onMove={track}
       onMoveEnd={(event) => report(event.target)}
       // Zoom around the center, so zooming never moves the spot the pin marks.
@@ -308,7 +320,7 @@ export function ProjectMap({
       attributionControl={{ compact: true }}
       style={{ position: 'absolute', inset: 0 }}
     >
-      <ZoomControl />
+      <ZoomControl compact={compact} />
       <NavigationControl position="top-right" showZoom={false} visualizePitch />
       <MyLocation onNotice={onNotice} startSignal={locateSignal} onArrive={onArrive} />
       <DeckOverlay
