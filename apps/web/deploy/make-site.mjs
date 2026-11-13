@@ -85,8 +85,10 @@ if (!manifest.descriptions && existsSync(join(data, 'descriptions.txt'))) {
   console.log(`  descriptions split into ${manifest.descriptions.length} parts`)
 }
 
-// 3. Cache rules: the app's hashed files and the models never change; the data changes on a new
-// upload, so browsers check it again after an hour.
+// 3. Cache rules: the app's hashed files and the models never change. The data keeps one address
+// and is replaced by a new snapshot, so browsers check it again on every visit (an unchanged file
+// answers "not modified", nothing downloaded again): a browser never pairs a new app with old data
+// it kept.
 writeFileSync(
   join(DIST, '_headers'),
   [
@@ -95,7 +97,7 @@ writeFileSync(
     '/ocr/*',
     '  Cache-Control: public, max-age=604800',
     '/data/*',
-    '  Cache-Control: public, max-age=3600',
+    '  Cache-Control: public, no-cache',
     '',
   ].join('\n'),
 )
