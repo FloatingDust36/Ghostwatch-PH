@@ -37,7 +37,8 @@ test('photos are added as thumbnails and removed one by one', async ({ page }) =
   await page.goto('/report')
   await page.getByLabel('Add photos').setInputFiles([PHOTO, PHOTO])
   await expect(page.getByRole('img', { name: /^Photo [12]:/ })).toHaveCount(2)
-  await expect(page.getByText('1 more')).toBeVisible()
+  await expect(page.getByText('Add more')).toBeVisible()
+  await expect(page.getByText('Photos (optional · JPEG or PNG)')).toBeVisible()
   await page.getByRole('button', { name: 'Remove photo 1' }).click()
   await expect(page.getByRole('img', { name: /^Photo \d:/ })).toHaveCount(1)
   await expect(

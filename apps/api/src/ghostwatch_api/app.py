@@ -6,7 +6,7 @@ uv run --package ghostwatch-api uvicorn ghostwatch_api.app:create_app --factory 
 
 import os
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,7 +27,6 @@ ORIGINALS = "report-originals"
 # Reports are about Philippine public works: a pin far outside the country is a mistake. The same
 # box as the web app's "my location" area (apps/web/src/map/view.ts MAX_BOUNDS).
 WEST, SOUTH, EAST, NORTH = 109.0, -1.0, 135.0, 26.0
-Kind = Literal["not_built", "unfinished", "poor_quality", "abandoned", "other"]
 TOO_MANY = "This network has sent many reports recently. Please try again later."
 
 
@@ -72,7 +71,6 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
         longitude: Annotated[float, Form()],
         place_name: Annotated[str | None, Form()] = None,
         contract_id: Annotated[str | None, Form(pattern=r"^[A-Za-z0-9-]{1,40}$")] = None,
-        kind: Annotated[Kind | None, Form()] = None,
         photo: Annotated[list[UploadFile] | None, File()] = None,
     ) -> dict:
         text = body.strip()
@@ -80,15 +78,17 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
             raise HTTPException(422, "Describe what you saw in 20 to 4,000 characters.")
         if not (WEST <= longitude <= EAST and SOUTH <= latitude <= NORTH):
             raise HTTPException(422, "The place must be in the Philippines.")
-        uploads = photo or []
-        if len(uploads) > photos.MAX_PHOTOS:
-            raise HTTPException(422, "Send at most 3 photos.")
+        sent = [upload.file.read() for upload in photo or []]
+        if sum(len(data) for data in sent) > photos.MAX_TOTAL_BYTES:
+            raise HTTPException(
+                422, "These photos are too large together: send fewer or smaller ones."
+            )
 
         source = codes.source_hash(pepper, request.client.host if request.client else "unknown")
         if not db.rpc("report_allowed", {"p_source_hash": source}):
             raise HTTPException(429, TOO_MANY)
         try:
-            cleaned = [photos.clean(upload.file.read()) for upload in uploads]
+            cleaned = [photos.clean(data) for data in sent]
         except photos.PhotoError as error:
             raise HTTPException(422, str(error)) from error
 
@@ -110,7 +110,6 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
                     "p_longitude": longitude,
                     "p_place_name": (place_name or "").strip()[:200] or None,
                     "p_contract_id": contract_id.upper() if contract_id else None,
-                    "p_kind": kind,
                     "p_source_hash": source,
                     "p_photos": [
                         {"position": n, "storage_path": path, "content_type": p.content_type}

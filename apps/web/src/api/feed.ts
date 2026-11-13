@@ -1,4 +1,3 @@
-import type { ReportKind } from './reports'
 import { supabase } from './supabase'
 
 /**
@@ -12,7 +11,6 @@ export interface PublishedReport {
   longitude: number
   place_name: string | null
   contract_id: string | null
-  kind: ReportKind | null
   photo_paths: string[]
   published_at: string
 }

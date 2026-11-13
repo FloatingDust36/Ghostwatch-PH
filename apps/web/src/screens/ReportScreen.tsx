@@ -11,13 +11,7 @@ import {
   type FormEvent,
 } from 'react'
 import { MapProvider, useMap } from 'react-map-gl/maplibre'
-import {
-  KIND_LABELS,
-  ReportError,
-  sendReport,
-  type ReportKind,
-  type Sent as SentReport,
-} from '../api/reports'
+import { ReportError, sendReport, type Sent as SentReport } from '../api/reports'
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
 import { StatusPanel } from '../components/StatusPanel'
@@ -42,13 +36,12 @@ import styles from './ReportScreen.module.css'
 import { PhotoPicker } from './PhotoPicker'
 import { useMapPlaces } from './useMapPlaces'
 
-const MAX_PHOTOS = 3
 const MIN_TEXT = 20
 const MAX_TEXT = 4000
 
 /**
- * Send a report, anonymously: what you saw, where, and optionally which project, what kind of
- * problem, and up to 3 photos. Spec: docs/specs/A12-B8-reports.md (1, 2).
+ * Send a report, anonymously: what you saw, where, and optionally which project and photos.
+ * Spec: docs/specs/A12-B8-reports.md (1, 2).
  */
 export function ReportScreen() {
   const { theme, toggle } = useTheme()
@@ -175,7 +168,6 @@ function ReportForm({ theme }: { theme: Theme }) {
   const [locating, setLocating] = useState(false)
   const [locateSignal, setLocateSignal] = useState(0)
   const [body, setBody] = useState('')
-  const [kind, setKind] = useState<ReportKind | ''>('')
   const [photos, setPhotos] = useState<File[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
@@ -238,7 +230,6 @@ function ReportForm({ theme }: { theme: Theme }) {
         longitude: view.longitude,
         placeName,
         contractId: chosen?.id ?? null,
-        kind: kind || null,
         photos,
       })
       rememberReport(result.code)
@@ -250,7 +241,7 @@ function ReportForm({ theme }: { theme: Theme }) {
     }
   }
 
-  if (sent) return <Sent code={sent.code} match={sent.match} />
+  if (sent) return <Sent code={sent.code} match={sent.match} named={chosen !== null} />
 
   const chosenSite = chosen ? firstPinnedSite(data, chosen.index) : null
   return (
@@ -378,24 +369,7 @@ function ReportForm({ theme }: { theme: Theme }) {
             : `${text.length.toLocaleString('en-PH')} of ${MAX_TEXT.toLocaleString('en-PH')}`}
         </p>
 
-        <label className={styles.label} htmlFor={`${ids}-kind`}>
-          What kind of problem? (optional)
-        </label>
-        <select
-          id={`${ids}-kind`}
-          className={styles.input}
-          value={kind}
-          onChange={(event) => setKind(event.target.value as ReportKind | '')}
-        >
-          <option value="">Choose one</option>
-          {Object.entries(KIND_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-
-        <PhotoPicker photos={photos} onChange={setPhotos} max={MAX_PHOTOS} onProblem={setProblem} />
+        <PhotoPicker photos={photos} onChange={setPhotos} onProblem={setProblem} />
 
         {problem && (
           <p className={styles.problem} role="alert">
@@ -410,26 +384,23 @@ function ReportForm({ theme }: { theme: Theme }) {
   )
 }
 
-/** The report went through: its code, shown once, and where to follow it. */
-function Sent({ code, match }: SentReport) {
+/** The report went through: its code, shown once; the project it is about, as the reporter named
+ * it or as the rules suggest (ADR 0027); and what happens next. */
+function Sent({ code, match, named }: SentReport & { named: boolean }) {
   const [copied, setCopied] = useState(false)
   return (
     <section className={styles.sent} aria-labelledby="sent-title">
       <h2 id="sent-title">Your report was sent</h2>
-      <p>This is its tracking code. Save it: it’s the only way to follow your report.</p>
-      <p className={styles.code} data-testid="tracking-code">
-        {code}
-      </p>
-      <p data-testid="report-match">
-        {match ? (
-          <>
-            It looks like it’s about project <strong>{match.contract_id}</strong>:{' '}
-            {match.description}. A reviewer will check.
-          </>
-        ) : (
-          'A reviewer will read it and find the project it’s about.'
-        )}
-      </p>
+      <div className={styles.field}>
+        <span className={styles.fieldLabel}>Tracking code</span>
+        <p className={styles.code} data-testid="tracking-code">
+          {code}
+        </p>
+        <p className={styles.hint}>
+          Save it: it’s the only way to follow your report. This browser also keeps it under “My
+          reports” on the track page.
+        </p>
+      </div>
       <div className={styles.find}>
         <button
           type="button"
@@ -444,9 +415,33 @@ function Sent({ code, match }: SentReport) {
           Track it
         </Link>
       </div>
-      <p className={styles.hint}>
-        This browser also keeps it under “My reports” on the track page.
-      </p>
+      <div className={styles.field} data-testid="report-match">
+        <span className={styles.fieldLabel}>
+          Project {match && !named && <span className={styles.optional}>(suggested)</span>}
+        </span>
+        {match ? (
+          <>
+            <p className={styles.chosen}>
+              <strong>{match.contract_id}</strong>
+              <span title={match.description}>{match.description}</span>
+            </p>
+            {!named && (
+              <p className={styles.hint}>
+                The nearest project that fits what you wrote. A reviewer confirms it.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className={styles.unchosen}>A reviewer will find the project it’s about.</p>
+        )}
+      </div>
+      <div className={styles.field}>
+        <span className={styles.fieldLabel}>What happens next</span>
+        <p className={styles.hint}>
+          A reviewer reads it and removes anything that could identify someone. Once published, it
+          shows on the project’s card and under Reports, for everyone to see.
+        </p>
+      </div>
     </section>
   )
 }

@@ -15,7 +15,6 @@ REPORT = {
     "longitude": "124.99802",
     "place_name": "Brgy. New Alimodian, Matalam, Cotabato",
     "contract_id": "24MC0100",
-    "kind": "not_built",
 }
 
 

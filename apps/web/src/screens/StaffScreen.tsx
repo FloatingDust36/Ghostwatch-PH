@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
-import { KIND_LABELS, STATUS_LABELS } from '../api/reports'
+import { STATUS_LABELS } from '../api/reports'
 import {
   REJECT_REASONS,
   StaffError,
@@ -233,7 +233,6 @@ function Queue({ api, onOpen }: { api: StaffApi; onOpen: (id: number) => void })
       place: item.place_name,
       project: item.contract_id,
       text: item.excerpt,
-      kind: item.kind && KIND_LABELS[item.kind],
     }),
     query,
     sort,
@@ -254,7 +253,6 @@ function Queue({ api, onOpen }: { api: StaffApi; onOpen: (id: number) => void })
             <button type="button" className={styles.item} onClick={() => onOpen(item.id)}>
               <span className={styles.meta}>
                 #{item.id} · {shortDate(item.sent_at.slice(0, 10))} · {STATUS_LABELS[item.status]}
-                {item.kind && ` · ${KIND_LABELS[item.kind]}`}
                 {item.photos > 0 && ` · ${item.photos} photo${item.photos > 1 ? 's' : ''}`}
               </span>
               <strong>{item.place_name ?? 'Place not named'}</strong>
@@ -328,7 +326,6 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
           <h2>As sent</h2>
           <p className={form.hint}>
             #{report.id} · {shortDate(report.sent_at.slice(0, 10))}
-            {report.kind && ` · ${KIND_LABELS[report.kind]}`}
             {report.contract_id && ` · Project ${report.contract_id}`}
           </p>
           <p className={styles.original}>{report.body}</p>

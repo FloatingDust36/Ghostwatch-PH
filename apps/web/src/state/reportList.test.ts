@@ -9,7 +9,6 @@ const REPORTS: (Listed & { id: number })[] = [
     place: 'Brgy. New Alimodian, Matalam, Cotabato',
     project: '24MC0100',
     text: 'The rainwater collector is not at the barangay hall.',
-    kind: 'Not built',
   },
   {
     id: 2,
@@ -17,7 +16,6 @@ const REPORTS: (Listed & { id: number })[] = [
     place: 'Las Piñas City, Metro Manila',
     project: null,
     text: 'Drainage works stopped halfway; the road is dug up.',
-    kind: 'Unfinished',
   },
   {
     id: 3,
@@ -25,7 +23,6 @@ const REPORTS: (Listed & { id: number })[] = [
     place: null,
     project: '22FC0015',
     text: 'The barracks look finished but the roof already leaks.',
-    kind: 'Poor quality',
   },
 ]
 const ids = (query: string, sort: Parameters<typeof searchAndSort>[3]) =>
@@ -43,7 +40,7 @@ describe('searchAndSort', () => {
     expect(ids('las pinas', 'newest')).toEqual([2])
     expect(ids('24mc0100', 'newest')).toEqual([1])
     expect(ids('barangay hall', 'newest')).toEqual([1])
-    expect(ids('poor', 'newest')).toEqual([3])
+    expect(ids('leaks', 'newest')).toEqual([3])
     expect(ids('roof drainage', 'newest')).toEqual([])
   })
 })

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { photoUrl, publishedReports, type PublishedReport } from '../api/feed'
-import { KIND_LABELS } from '../api/reports'
 import page from '../components/Page.module.css'
 import { ReportListControls } from '../components/ReportListControls'
 import type { PublicData } from '../data'
@@ -65,7 +64,6 @@ export function ReportsView({
       place: r.place_name,
       project: r.contract_id,
       text: r.body,
-      kind: r.kind && KIND_LABELS[r.kind],
     }),
     query,
     sort,
@@ -136,10 +134,7 @@ export function ReportsView({
 function Report({ report, onOpen }: { report: PublishedReport; onOpen: () => void }) {
   return (
     <li className={styles.report}>
-      <p className={styles.meta}>
-        {shortDate(report.published_at.slice(0, 10))}
-        {report.kind && ` · ${KIND_LABELS[report.kind]}`}
-      </p>
+      <p className={styles.meta}>{shortDate(report.published_at.slice(0, 10))}</p>
       <p className={styles.place}>{report.place_name ?? 'Place not named'}</p>
       <p className={styles.body}>{report.body}</p>
       {report.photo_paths.length > 0 && (

@@ -214,6 +214,11 @@
   margin: 0;
 }
 
+/* Sent: the project's whole description, as there is room and nothing to hover on a phone. */
+.sent .chosen span {
+  white-space: normal;
+}
+
 .code {
   font-size: var(--text-2xl);
   font-weight: var(--weight-strong);

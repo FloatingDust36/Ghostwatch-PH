@@ -12,7 +12,6 @@ const REPORT = {
   longitude: 124.99802,
   placeName: 'Brgy. New Alimodian, Matalam, Cotabato',
   contractId: '24MC0100',
-  kind: 'not_built' as const,
   photos: [new File([new Uint8Array([0xff, 0xd8])], 'site.jpg', { type: 'image/jpeg' })],
 }
 

@@ -1,7 +1,7 @@
 import type { PublishedEntry } from '../data'
 import type { DocumentFinding, DocumentFlag } from './documents'
 import { API_URL } from './reports'
-import type { ReportKind, ReportStatus } from './reports'
+import type { ReportStatus } from './reports'
 
 /** The staff API (apps/api/src/ghostwatch_api/staff.py), called with the signed-in token. */
 export type Role = 'reviewer' | 'administrator'
@@ -17,7 +17,6 @@ export interface QueueItem {
   status: ReportStatus
   place_name: string | null
   contract_id: string | null
-  kind: ReportKind | null
   excerpt: string
   photos: number
 }
@@ -31,7 +30,6 @@ export interface OpenedReport {
   longitude: number
   place_name: string | null
   contract_id: string | null
-  kind: ReportKind | null
   /** The suggested project (ADR 0027), or null when no candidate was clearly ahead. */
   matched_contract_id: string | null
   match_confidence: number | null

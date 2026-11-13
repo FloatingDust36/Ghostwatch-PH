@@ -6,7 +6,7 @@ Project IDs are real ones from the ledger; the report texts are what a citizen m
 import io
 
 import httpx
-from ghostwatch_api import codes
+from ghostwatch_api import codes, photos
 from ghostwatch_api.app import ORIGINALS
 from ghostwatch_api.settings import settings
 from PIL import Image
@@ -18,7 +18,6 @@ REPORT = {
     "longitude": "124.99802",
     "place_name": "Brgy. New Alimodian, Matalam, Cotabato",
     "contract_id": "24mc0100",
-    "kind": "not_built",
 }
 
 
@@ -55,7 +54,7 @@ def test_a_report_is_saved_with_its_photo_cleaned_and_a_code_to_track_it(client,
 
     [report] = rows("reports", f"code_hash=eq.{codes.code_hash(settings().code_pepper, code)}")
     assert report["contract_id"] == "24MC0100"
-    assert report["kind"] == "not_built"
+    assert "kind" not in report
     assert report["code_hash"] != code and code not in str(report)  # only the hash is stored
     [photo] = rows("report_photos", f"report_id=eq.{report['id']}")
     with Image.open(io.BytesIO(db.download(ORIGINALS, photo["storage_path"]))) as stored:
@@ -80,13 +79,36 @@ def test_a_sixth_report_from_one_network_within_an_hour_is_refused(client, rows)
     assert len(rows("reports")) == before + 5
 
 
+def test_photos_have_no_count_limit_and_are_shrunk(client, db, rows):
+    big = Image.new("RGB", (4000, 3000), (90, 140, 200))
+    out = io.BytesIO()
+    big.save(out, "PNG")
+    response = send(client, photos=[phone_photo()] * 5 + [out.getvalue()])
+    assert response.status_code == 201
+    [report] = rows(
+        "reports",
+        f"code_hash=eq.{codes.code_hash(settings().code_pepper, response.json()['code'])}",
+    )
+    stored = rows("report_photos", f"report_id=eq.{report['id']}&order=position")
+    assert len(stored) == 6
+    with Image.open(io.BytesIO(db.download(ORIGINALS, stored[-1]["storage_path"]))) as photo:
+        assert photo.format == "JPEG" and max(photo.size) == photos.LONG_SIDE
+
+
+def test_photos_too_large_together_are_refused(client, rows, monkeypatch):
+    monkeypatch.setattr(photos, "MAX_TOTAL_BYTES", len(phone_photo()) * 2)
+    before = len(rows("reports"))
+    refused = send(client, photos=[phone_photo()] * 3)
+    assert refused.status_code == 422
+    assert "too large together" in refused.json()["detail"]
+    assert len(rows("reports")) == before
+
+
 def test_what_cant_be_sent(client, rows):
     before = len(rows("reports"))
     assert send(client, body="Too short.").status_code == 422
     assert send(client, latitude="35.68", longitude="139.76").status_code == 422  # Tokyo
-    assert send(client, kind="fraud").status_code == 422
     assert send(client, contract_id="24MC0100; drop table").status_code == 422
-    assert send(client, photos=[phone_photo()] * 4).status_code == 422
     not_image = send(client, photos=[b"%PDF-1.7 not a photo"])
     assert not_image.status_code == 422
     assert not_image.json()["detail"] == "A photo couldn't be read as an image."

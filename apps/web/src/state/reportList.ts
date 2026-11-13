@@ -16,11 +16,10 @@ export interface Listed {
   place: string | null
   project: string | null
   text: string
-  kind: string | null // its label ("Not built")
 }
 
 /**
- * The reports matching every word typed (in their text, place, project ID, or kind; any case or
+ * The reports matching every word typed (in their text, place, or project ID; any case or
  * accent), in the chosen order. Ties, and reports with no place or project, keep date order, the
  * newest first.
  */
@@ -35,7 +34,7 @@ export function searchAndSort<T>(
   const kept = words.length
     ? rows.filter(({ listed }) => {
         const haystack = normalize(
-          [listed.text, listed.place, listed.project, listed.kind].filter(Boolean).join(' '),
+          [listed.text, listed.place, listed.project].filter(Boolean).join(' '),
         )
         return words.every((word) => haystack.includes(word))
       })

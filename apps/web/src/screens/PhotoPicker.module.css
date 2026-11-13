@@ -1,4 +1,5 @@
-/* A report's photos (design.md tokens): square tiles, the add tile dashed like a drop area. */
+/* A report's photos (design.md tokens): one row of square tiles that scrolls sideways as photos
+   are added, the add tile dashed like a drop area and the whole row's width while it is alone. */
 .picker {
   display: grid;
   gap: var(--space-2);
@@ -14,13 +15,25 @@
   color: var(--muted);
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.strip {
+  display: flex;
   gap: var(--space-2);
   margin: 0;
-  padding: 0;
+  padding: 0 0 var(--space-1);
   list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+
+.thumb,
+.addItem {
+  flex: 0 0 96px;
+  scroll-snap-align: start;
+}
+
+.strip[data-empty='true'] .addItem {
+  flex: 1 1 auto;
 }
 
 .thumb,
@@ -67,9 +80,10 @@
 }
 
 .add {
-  display: grid;
-  place-content: center;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 2px;
   padding: var(--space-2);
   border: 2px dashed var(--edge);
@@ -87,6 +101,29 @@
 .add:focus-within {
   border-color: var(--accent);
   background: var(--raised);
+}
+
+.addText {
+  display: grid;
+  justify-items: center;
+}
+
+/* Alone: the icon beside the words, like a drop area. */
+.strip[data-empty='true'] .add {
+  flex-direction: row;
+  gap: var(--space-3);
+}
+
+.strip[data-empty='true'] .addText {
+  justify-items: start;
+}
+
+.strip[data-empty='true'] .icon {
+  margin-bottom: 0;
+}
+
+.add[aria-busy='true'] {
+  cursor: progress;
 }
 
 .add strong {
@@ -114,10 +151,4 @@
   inset: 0;
   opacity: 0;
   cursor: pointer;
-}
-
-.hint {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
 }

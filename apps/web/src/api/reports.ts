@@ -4,16 +4,7 @@
  */
 export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
-export type ReportKind = 'not_built' | 'unfinished' | 'poor_quality' | 'abandoned' | 'other'
 export type ReportStatus = 'received' | 'under_review' | 'published' | 'not_published' | 'closed'
-
-export const KIND_LABELS: Record<ReportKind, string> = {
-  not_built: 'Not built',
-  unfinished: 'Unfinished',
-  poor_quality: 'Poor quality',
-  abandoned: 'Abandoned',
-  other: 'Something else',
-}
 
 export const STATUS_LABELS: Record<ReportStatus, string> = {
   received: 'Received',
@@ -29,7 +20,6 @@ export interface NewReport {
   longitude: number
   placeName: string | null
   contractId: string | null
-  kind: ReportKind | null
   photos: File[]
 }
 
@@ -43,7 +33,6 @@ export interface TrackedReport {
     body: string
     place_name: string | null
     contract_id: string | null
-    kind: ReportKind | null
     photo_paths: string[]
     published_at: string
   } | null
@@ -76,7 +65,6 @@ export async function sendReport(report: NewReport, fetcher = fetch): Promise<Se
   form.set('longitude', String(report.longitude))
   if (report.placeName) form.set('place_name', report.placeName)
   if (report.contractId) form.set('contract_id', report.contractId)
-  if (report.kind) form.set('kind', report.kind)
   for (const photo of report.photos) form.append('photo', photo)
   let response: Response
   try {

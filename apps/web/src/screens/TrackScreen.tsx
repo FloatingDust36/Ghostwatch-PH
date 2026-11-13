@@ -1,12 +1,6 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import {
-  KIND_LABELS,
-  ReportError,
-  STATUS_LABELS,
-  trackReport,
-  type TrackedReport,
-} from '../api/reports'
+import { ReportError, STATUS_LABELS, trackReport, type TrackedReport } from '../api/reports'
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
 import { shortDate } from '../format/timeline'
@@ -23,6 +17,9 @@ const MEANING = {
   not_published: 'Your report wasn’t published.',
   closed: 'Your report is closed.',
 } as const
+
+/** Statuses still waiting for a reviewer. */
+const OPEN: string[] = ['received', 'under_review']
 
 /**
  * Follow a report by its tracking code: its status, its history, and the published version.
@@ -138,8 +135,10 @@ function Result({
       <p>{MEANING[report.status]}</p>
       <p data-testid="track-match">
         {report.matched_contract_id
-          ? `It looks like it’s about project ${report.matched_contract_id}.`
-          : 'A reviewer will find the project it’s about.'}
+          ? `Project ${report.matched_contract_id}${OPEN.includes(report.status) ? ', to be confirmed by a reviewer' : ''}.`
+          : OPEN.includes(report.status)
+            ? 'A reviewer will find the project it’s about.'
+            : 'No project was named.'}
       </p>
       {report.status === 'not_published' && last?.reason && (
         <p>
@@ -162,7 +161,6 @@ function Result({
             {[
               report.published.place_name,
               report.published.contract_id && `Project ${report.published.contract_id}`,
-              report.published.kind && KIND_LABELS[report.published.kind],
             ]
               .filter(Boolean)
               .join(' · ')}
