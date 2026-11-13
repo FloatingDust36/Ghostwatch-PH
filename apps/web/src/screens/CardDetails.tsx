@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useId, useState, type ReactNode } from 'react'
-import type { Project } from '../data'
+import { loadPublicData, type Project } from '../data'
 import { contractorName, NOT_RECORDED, pesoExact } from '../format/record'
 import { documentName, explainRedFlags } from '../format/redFlags'
 import { gapHeight, gapText, shortDate, timeline } from '../format/timeline'
@@ -234,15 +234,61 @@ function Documents({ project }: { project: Project }) {
   )
 }
 
+/** Loads a project's record exactly as its source holds it (null: not kept). */
+export type SourceRecordLoader = (contractId: string) => Promise<Record<string, unknown> | null>
+
+const loadSourceRecord: SourceRecordLoader = async (contractId) =>
+  (await loadPublicData()).sourceRecord(contractId)
+
+/** Where a record came from, named exactly: the copy it was read from, or DPWH's API itself. */
+function sourceName(source: string): string {
+  if (source.startsWith('huggingface.co/datasets/bettergovph/dpwh-transparency-data')) {
+    return 'BetterGov’s copy of DPWH’s transparency data (Hugging Face)'
+  }
+  if (source.startsWith('api.transparency.dpwh.gov.ph')) {
+    return 'DPWH’s transparency API (api.transparency.dpwh.gov.ph)'
+  }
+  return source
+}
+
+type Received =
+  | { state: 'idle' | 'loading' | 'missing' | 'failed' }
+  | { state: 'ready'; record: Record<string, unknown> }
+
 /**
- * Where this comes from: DPWH, and when the record was retrieved; and the record as the card has
- * it saved (no other copy), to read or download.
+ * Sources: where the record came from, when it was retrieved, and the record exactly as it was
+ * received (untouched: the source's own names and values), to read or download.
  */
-function Provenance({ project }: { project: Project }) {
-  const [whole, setWhole] = useState(false)
+function Sources({
+  project,
+  sourceRecord,
+}: {
+  project: Project
+  sourceRecord: SourceRecordLoader
+}) {
+  const [shown, setShown] = useState(false)
+  const [received, setReceived] = useState<Received>({ state: 'idle' })
   const id = useId()
-  const json = JSON.stringify(project, null, 2)
-  const download = () => {
+  // A project published from the admin screen keeps DPWH's API answer with the fetch (ADR 0038);
+  // the published files' copy would be an older record.
+  const kept = !project.source.startsWith('api.transparency.dpwh.gov.ph')
+
+  const load = async (): Promise<Record<string, unknown> | null> => {
+    if (received.state === 'ready') return received.record
+    setReceived({ state: 'loading' })
+    try {
+      const record = await sourceRecord(project.contract_id)
+      setReceived(record ? { state: 'ready', record } : { state: 'missing' })
+      return record
+    } catch {
+      setReceived({ state: 'failed' })
+      return null
+    }
+  }
+  const download = async () => {
+    const record = await load()
+    if (!record) return
+    const json = JSON.stringify(record, null, 2)
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
@@ -250,35 +296,54 @@ function Provenance({ project }: { project: Project }) {
     link.click()
     URL.revokeObjectURL(url)
   }
+
   return (
     <div className={styles.provenance}>
       <dl className={styles.record}>
         <div>
           <dt>Source</dt>
-          <dd>DPWH’s transparency records</dd>
+          <dd>{sourceName(project.source)}</dd>
         </div>
         <div>
           <dt>Retrieved</dt>
           <dd>{shortDate(project.retrieved_at.slice(0, 10))}</dd>
         </div>
       </dl>
-      <div className={styles.provenanceActions}>
-        <button
-          type="button"
-          className={`${page.secondary} ${styles.compact}`}
-          aria-expanded={whole}
-          aria-controls={id}
-          onClick={() => setWhole((w) => !w)}
-        >
-          {whole ? 'Hide the whole record' : 'See the whole record'}
-        </button>
-        <button type="button" className={`${page.secondary} ${styles.compact}`} onClick={download}>
-          Download it (JSON)
-        </button>
-      </div>
-      {whole && (
-        <pre id={id} className={styles.raw} tabIndex={0} aria-label="The whole record">
-          {json}
+      {kept && (
+        <div className={styles.provenanceActions}>
+          <button
+            type="button"
+            className={`${page.secondary} ${styles.compact}`}
+            aria-expanded={shown}
+            aria-controls={id}
+            onClick={() => {
+              if (!shown) void load()
+              setShown((s) => !s)
+            }}
+          >
+            {shown ? 'Hide the record as received' : 'See the record as received'}
+          </button>
+          <button
+            type="button"
+            className={`${page.secondary} ${styles.compact}`}
+            onClick={() => void download()}
+          >
+            Download it (JSON)
+          </button>
+        </div>
+      )}
+      {received.state === 'failed' && (
+        <p className={styles.empty} role="alert">
+          The record couldn’t load. Try again in a moment.
+        </p>
+      )}
+      {received.state === 'missing' && (
+        <p className={styles.empty}>The record as received isn’t available for this project.</p>
+      )}
+      {shown && received.state === 'loading' && <p className={styles.empty}>Loading the record…</p>}
+      {shown && received.state === 'ready' && (
+        <pre id={id} className={styles.raw} tabIndex={0} aria-label="The record as received">
+          {JSON.stringify(received.record, null, 2)}
         </pre>
       )}
     </div>
@@ -292,6 +357,7 @@ export function CardDetails({
   currentSite = null,
   onShowSite = () => {},
   draftFindings,
+  sourceRecord = loadSourceRecord,
 }: {
   project: Project
   /** The project's sites; listed when there is more than one. */
@@ -300,6 +366,8 @@ export function CardDetails({
   onShowSite?: (row: number) => void
   /** A draft's document findings (the admin screen), instead of the published ones. */
   draftFindings?: DocumentFinding[]
+  /** Where the record as received comes from (the published files; tests give their own). */
+  sourceRecord?: SourceRecordLoader
 }) {
   const redFlags = explainRedFlags(project).length
   const documents = DOCUMENTS.filter((doc) => project[`${doc}_url`]).length
@@ -340,8 +408,8 @@ export function CardDetails({
           <DocumentCheck findings={findings} />
         </Disclosure>
       )}
-      <Disclosure label="Where this comes from">
-        <Provenance project={project} />
+      <Disclosure label="Sources">
+        <Sources project={project} sourceRecord={sourceRecord} />
       </Disclosure>
     </div>
   )

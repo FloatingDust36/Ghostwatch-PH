@@ -5,10 +5,12 @@ Projects are in contract ID order; sites are the components, in their project's 
 """
 
 import json
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import duckdb
 import numpy as np
+from ghostwatch_core.ledger.raw import sha256_of
 from ghostwatch_core.ledger.record import (
     BIDDER_FIELDS,
     PROJECT_FIELDS,
@@ -69,8 +71,36 @@ def dpwh_source(ledger: Path) -> dict:
     }
 
 
-def build(ledger: Path, places: Path, generated_at: str) -> fmt.Snapshot:
-    """The public snapshot for one ledger snapshot folder (data/snapshots/vN/)."""
+def source_records(raw: Path, ledger: Path, ids: list[str]) -> Callable[[], Iterator[str]]:
+    """Each project's record exactly as the raw file holds it, as JSON, in the projects' order.
+
+    The raw file must be the very one the ledger was built from (its SHA-256), with one record for
+    each project, by contract ID.
+    """
+    manifest = json.loads((ledger / "manifest.json").read_text(encoding="utf-8"))
+    if sha256_of(raw) != manifest["raw_sha256"]:
+        raise ValueError(f"{raw} is not the raw file ledger snapshot {ledger.name} was built from")
+
+    def rows() -> Iterator[str]:
+        cursor = duckdb.connect().execute(
+            "select contractId, to_json(t) from read_parquet(?) t order by contractId", [str(raw)]
+        )
+        k = 0
+        while batch := cursor.fetchmany(5000):
+            for contract_id, text in batch:
+                if k >= len(ids) or contract_id != ids[k]:
+                    raise ValueError(f"raw record {contract_id} is not project {k}'s")
+                k += 1
+                yield text
+        if k != len(ids):
+            raise ValueError(f"{k} raw records for {len(ids)} projects")
+
+    return rows
+
+
+def build(ledger: Path, places: Path, generated_at: str, raw: Path | None = None) -> fmt.Snapshot:
+    """The public snapshot for one ledger snapshot folder (data/snapshots/vN/). With `raw`, the
+    file the ledger was built from, each project's record as that file holds it too."""
     con = duckdb.connect()
     for table in ("projects", "components", "bidders"):
         con.execute(
@@ -141,5 +171,8 @@ def build(ledger: Path, places: Path, generated_at: str) -> fmt.Snapshot:
             "water": np.array([water(c) for c in components], np.uint8),
         },
         records=records,
+        source_records=(
+            source_records(raw, ledger, [p["contract_id"] for p in projects]) if raw else None
+        ),
         **geography.map_places(geo),
     )

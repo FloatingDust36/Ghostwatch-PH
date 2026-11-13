@@ -9,7 +9,7 @@ import json
 import time
 
 from ghostwatch_pipeline.ledger.inspect import latest_snapshot
-from ghostwatch_pipeline.paths import PLACES, PUBLIC, SNAPSHOTS
+from ghostwatch_pipeline.paths import HF_SNAPSHOT, PLACES, PUBLIC, SNAPSHOTS
 from ghostwatch_pipeline.publish import export
 from ghostwatch_pipeline.publish import format as fmt
 
@@ -27,7 +27,9 @@ def main() -> None:
 
     started = time.time()
     generated_at = dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat()
-    manifest = fmt.write(export.build(ledger, PLACES, generated_at), out)
+    # Each project's record as the source holds it, from the raw file the ledger was built from.
+    raw = HF_SNAPSHOT if HF_SNAPSHOT.exists() else None
+    manifest = fmt.write(export.build(ledger, PLACES, generated_at, raw), out)
     print(json.dumps(manifest["counts"], indent=2))
     print(f"wrote {out} in {time.time() - started:.0f}s")
 

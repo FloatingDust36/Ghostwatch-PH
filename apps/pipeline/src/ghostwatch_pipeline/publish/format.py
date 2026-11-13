@@ -4,8 +4,10 @@ The web app reads these files (apps/web/src/data/). Change both sides together a
 FORMAT_VERSION.
 """
 
+import gzip
 import json
 import shutil
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +26,9 @@ BORDER_FILES = {
     "barangay": "barangays.json",
 }
 CHUNK_SIZE = 500
+# Each project's record exactly as the source holds it (a card's Sources), CHUNK_SIZE a file
+# like details/, gzip-compressed: read only when someone opens it.
+SOURCE_RECORDS = "source-records"
 # Project descriptions per file, so each stays well under the site host's 25 MiB (ADR 0032).
 DESCRIPTION_PART_LINES = 100_000
 
@@ -84,6 +89,9 @@ class Snapshot:
     province_outlines: list[dict | None] | None = None
     # The lines between the units of each level (BORDER_FILES keys), as [lng, lat] lists.
     borders: dict[str, list] | None = None
+    # Each project's record exactly as the source holds it (JSON text), in index order. Called
+    # once, while writing, so the records are never all held at once.
+    source_records: Callable[[], Iterable[str]] | None = None
 
 
 def outline(shape) -> dict:
@@ -210,6 +218,8 @@ def write(snapshot: Snapshot, out: Path) -> dict:
                 f"borders for {sorted(snapshot.borders)}, expected {list(BORDER_FILES)}"
             )
         manifest["borders"] = {level: f"borders/{name}" for level, name in BORDER_FILES.items()}
+    if snapshot.source_records is not None:
+        manifest["source_records"] = SOURCE_RECORDS
 
     if out.exists():
         raise FileExistsError(f"{out} already exists; a published snapshot is never replaced")
@@ -258,8 +268,33 @@ def write(snapshot: Snapshot, out: Path) -> dict:
     for chunk in range(0, count, CHUNK_SIZE):
         records = snapshot.records[chunk : chunk + CHUNK_SIZE]
         write_text(f"details/{chunk // CHUNK_SIZE:04d}.json", _dumps(records))
+    if snapshot.source_records is not None:
+        _write_source_records(snapshot.source_records(), out / SOURCE_RECORDS, count)
     out.rename(final)
     return manifest
+
+
+def _write_source_records(texts: Iterable[str], folder: Path, count: int) -> None:
+    """The source's records, CHUNK_SIZE a file (a JSON array), gzip-compressed."""
+    folder.mkdir()
+    written = 0
+    part: list[str] = []
+
+    def flush() -> None:
+        name = folder / f"{written // CHUNK_SIZE:04d}.json.gz"
+        name.write_bytes(gzip.compress(f"[{','.join(part)}]".encode(), 9, mtime=0))
+
+    for text in texts:
+        part.append(text)
+        if len(part) == CHUNK_SIZE:
+            flush()
+            written += len(part)
+            part = []
+    if part:
+        flush()
+        written += len(part)
+    if written != count:
+        raise ValueError(f"{written} source records for {count} projects")
 
 
 def read_table(folder: Path, table: str) -> dict[str, np.ndarray]:

@@ -330,7 +330,7 @@
   color: var(--muted);
 }
 
-/* Where this comes from: the source in a sentence, then the whole record to read or download. */
+/* Sources: where the record came from and when, then the record as received to read or download. */
 .provenance {
   display: grid;
   gap: var(--space-3);

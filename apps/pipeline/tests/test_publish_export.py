@@ -1,12 +1,13 @@
 """The published map files (data/public/vN/) against the ledger snapshot they came from
 (spec A13-real-data, criteria 1–4). Run `python -m ghostwatch_pipeline.publish` first."""
 
+import gzip
 import json
 
 import duckdb
 import numpy as np
 import pytest
-from ghostwatch_pipeline.paths import PUBLIC, SNAPSHOTS
+from ghostwatch_pipeline.paths import HF_SNAPSHOT, PUBLIC, SNAPSHOTS
 from ghostwatch_pipeline.publish import format as fmt
 
 numbered = [p for p in SNAPSHOTS.glob("v*") if p.is_dir() and p.name[1:].isdigit()]
@@ -197,3 +198,27 @@ def test_known_projects(sites, ids, places):  # 4
         assert (n, "components[].province", "CAPIZ", "Cotabato") in flagged
     # 19C00039: Pampanga.
     assert {province(k) for k in site_rows("19C00039")} == {"Pampanga"}
+
+
+def test_every_source_record_is_the_raw_record_untouched(manifest, ids):
+    """Each project's record as the raw file holds it (a card's Sources): every file in project
+    order, and a record compared with the raw file itself."""
+    folder, size = OUT / manifest["source_records"], manifest["chunk_size"]
+    parts = sorted(folder.glob("*.json.gz"))
+    assert len(parts) == -(-len(ids) // size)
+
+    def part(k: int) -> list:
+        return json.loads(gzip.decompress((folder / f"{k:04d}.json.gz").read_bytes()))
+
+    assert [r["contractId"] for r in part(0)] == ids[:size]
+    assert part(len(parts) - 1)[-1]["contractId"] == ids[-1]
+
+    k = ids.index("24A00682")
+    record = part(k // size)[k % size]
+    raw = duckdb.connect().execute(
+        "select to_json(t) from read_parquet(?) t where contractId = '24A00682'",
+        [str(HF_SNAPSHOT)],
+    )
+    assert record == json.loads(raw.fetchone()[0])
+    assert record["budget"] == 0.0  # as the source records it; GhostWatch reads it as not recorded
+    assert record["advertisementDate"] == "2025-05-27 00:00:00.0000000"

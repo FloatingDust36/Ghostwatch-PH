@@ -72,6 +72,9 @@ export const manifestSchema = z.object({
   projects: table,
   sites: table,
   barangay_outlines: z.string().optional(),
+  /** Folder of each project's record exactly as the source holds it, chunk_size a file,
+   * gzip-compressed (NNNN.json.gz): a card's Sources. */
+  source_records: z.string().optional(),
   /** Folder of full-detail city/municipality outlines, one file each, fetched for the one in focus. */
   municipality_outlines: z.string().optional(),
   province_outlines: z.string().optional(),

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { DocumentFinding } from '../api/documents'
 import { shortDate } from '../format/timeline'
-import { hasRealData, realProject } from '../test/realData'
+import { hasRealData, realData, realProject } from '../test/realData'
 import { CardDetails } from './CardDetails'
 
 // The document check reads Supabase; here it gets fixed findings (or none) instead.
@@ -31,16 +31,25 @@ describe.skipIf(!hasRealData)('CardDetails, on real projects', () => {
     ).toBeInTheDocument()
   })
 
-  it('says where the record comes from, and shows the saved record (17DE0045)', async () => {
-    const project = await setup('17DE0045')
-    open(/Where this comes from/)
-    expect(screen.getByText('Source').nextSibling).toHaveTextContent('DPWH’s transparency records')
+  it('names its source and shows the record exactly as received (24A00682)', async () => {
+    const data = await realData()
+    const { project } = await realProject('24A00682')
+    render(<CardDetails project={project} sourceRecord={(id) => data.sourceRecord(id)} />)
+    open(/Sources/)
+    expect(screen.getByText('Source').nextSibling).toHaveTextContent(
+      'BetterGov’s copy of DPWH’s transparency data (Hugging Face)',
+    )
     expect(screen.getByText('Retrieved').nextSibling).toHaveTextContent(
       shortDate(project.retrieved_at.slice(0, 10)),
     )
-    expect(screen.queryByRole('link', { name: /DPWH/ })).not.toBeInTheDocument() // no link
-    open(/See the whole record/)
-    expect(JSON.parse(screen.getByLabelText('The whole record').textContent!)).toEqual(project)
+    expect(screen.queryByRole('link', { name: /DPWH|BetterGov/ })).not.toBeInTheDocument()
+    open(/See the record as received/)
+    const shown = await screen.findByLabelText('The record as received', {}, { timeout: 10_000 })
+    const record = JSON.parse(shown.textContent!)
+    // The source's own names and values, untouched; none of GhostWatch's own fields.
+    expect(record).toMatchObject({ contractId: '24A00682', budget: 0, status_1: 'CP' })
+    expect(record.advertisementDate).toBe('2025-05-27 00:00:00.0000000')
+    expect(record).not.toHaveProperty('red_flags')
     expect(screen.getByRole('button', { name: 'Download it (JSON)' })).toBeInTheDocument()
   })
 

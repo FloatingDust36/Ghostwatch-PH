@@ -32,6 +32,11 @@ export interface PublicData {
   /** The index of a contract ID, or undefined if no project has it. */
   indexOf(contractId: string): Promise<number | undefined>
   ids(): Promise<readonly string[]>
+  /**
+   * A project's record exactly as the source holds it (these files' copy, by contract ID), or
+   * null if these files have none for it. Loaded only when asked.
+   */
+  sourceRecord(contractId: string): Promise<Record<string, unknown> | null>
   descriptions(): Promise<readonly string[]>
   barangays(): Promise<readonly Barangay[]>
   /** Barangay borders in barangays() order, or null if this snapshot has none. */
@@ -48,6 +53,12 @@ export interface PublicData {
 }
 
 export class DataFormatError extends Error {}
+
+/** JSON from gzip-compressed bytes (the browser's own decompression). */
+async function gunzipJson<T>(bytes: ArrayBuffer): Promise<T> {
+  const stream = new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip'))
+  return JSON.parse(await new Response(stream).text()) as T
+}
 
 export function httpSource(baseUrl: string): DataSource {
   const base = baseUrl.replace(/\/$/, '')
@@ -210,6 +221,16 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
     if (!folder || !Number.isInteger(index) || index < 0) return Promise.resolve(null)
     return optionalFile<T>(`${folder}/${String(index).padStart(4, '0')}.json`)
   }
+  // The source's records, one compressed file of chunk_size each, kept once read.
+  const parts = new Map<string, Promise<Record<string, unknown>[]>>()
+  const sourceParts = (file: string) => {
+    if (!parts.has(file)) {
+      const read = source.bytes(file).then(gunzipJson<Record<string, unknown>[]>)
+      read.catch(() => parts.delete(file)) // a failed read is tried again next time
+      parts.set(file, read)
+    }
+    return parts.get(file)!
+  }
   const ids = once(async () => lines(await source.text('ids.txt')))
   const idIndex = once(async () => new Map((await ids()).map((id, i) => [id, i])))
 
@@ -232,6 +253,15 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
       return records[index % manifest.chunk_size]
     },
     indexOf: async (contractId) => (await idIndex()).get(contractId),
+    async sourceRecord(contractId) {
+      const folder = manifest.source_records
+      const index = (await idIndex()).get(contractId)
+      if (!folder || index === undefined) return null
+      const part = sourceParts(
+        `${folder}/${String(Math.floor(index / manifest.chunk_size)).padStart(4, '0')}.json.gz`,
+      )
+      return (await part)[index % manifest.chunk_size] ?? null
+    },
     ids,
     // In parts listed by the manifest; one descriptions.txt in folders published before ADR 0032.
     descriptions: once(async () => {
