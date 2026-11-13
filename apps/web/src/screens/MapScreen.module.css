@@ -81,12 +81,14 @@
 
 /* The bottom-right corner: Ghost's button above the legend (A18). On phones, where the legend is
    hidden, the button sits above the area summary. */
+/* Ghost's button beside the visual key (not above it), so on a short screen it never climbs into
+   the map controls above. */
 .corner {
   position: absolute;
   right: var(--gutter);
   bottom: 28px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: flex-end;
   gap: var(--space-3);
   pointer-events: none;
@@ -97,9 +99,11 @@
   pointer-events: auto;
 }
 
+/* Phones: the key is hidden, so Ghost's button stands alone, above the place card. */
 @media (max-width: 720px) {
   .corner {
     right: 8px;
-    bottom: 220px; /* above the place card */
+    bottom: 220px;
+    flex-direction: column;
   }
 }

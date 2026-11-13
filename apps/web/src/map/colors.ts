@@ -9,6 +9,9 @@ export interface MapColors {
   focusVeilOpacity: number
   /** The lines between places at the level the map is on. */
   borderLine: RGBA
+  /** The places' names, and the halo that keeps them readable over columns. */
+  labelText: RGBA
+  labelHalo: RGBA
 }
 
 export function hexToRgba(hex: string, alpha = 255): RGBA {
@@ -35,5 +38,7 @@ export function readMapColors(
     focusVeil: css.getPropertyValue('--veil').trim(),
     focusVeilOpacity: Number(css.getPropertyValue('--veil-opacity')) || 0.8,
     borderLine: token('--text', 115), // 45%
+    labelText: token('--text'),
+    labelHalo: token('--surface', 235),
   }
 }

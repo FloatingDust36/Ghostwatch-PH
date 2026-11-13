@@ -21,7 +21,9 @@ test('the national map loads the real data', async ({ page }) => {
   await page.goto('/map')
   await waitForMap(page)
   await expect(page.getByText('Mock data')).toHaveCount(0)
-  await expect(page.getByLabel('Map legend')).toContainText('Nearby projects are grouped')
+  await expect(page.getByLabel('Map legend')).toContainText(
+    'Places compared with the whole country',
+  )
   await expect(page.getByLabel('Map legend')).toContainText(
     '33,674 projects have no coordinates and aren’t pinned on the map.',
   )

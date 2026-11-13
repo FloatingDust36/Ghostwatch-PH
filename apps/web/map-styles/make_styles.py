@@ -50,6 +50,16 @@ REMOVE = {
     "boundary_disputed",
     # Ferry routes: not infrastructure, and where they overlap they make the sea noisy.
     "ferry",
+    # OpenStreetMap's place names: the app names the places of each level itself, from PSA's
+    # names in NAMRIA's borders (ADR 0040, apps/web/src/map/placeLabels.ts).
+    "label_village",
+    "label_town",
+    "label_state",
+    "label_city",
+    "label_city_capital",
+    "label_country_1",
+    "label_country_2",
+    "label_country_3",
 }
 # Colored land-use patches, toned down to soft hints.
 MUTE = {"landuse-commercial", "landuse-industrial", "landuse-hospital", "landuse-school"}
@@ -64,12 +74,6 @@ def is_road(layer_id: str) -> bool:
         return False
     return layer_id.startswith(("highway", "bridge-", "tunnel-", "road_"))
 
-
-# Place names follow the app's zoom levels (apps/web/src/map/levels.ts): city and municipality
-# names from the province level, barangay names from the barangay level. Those depend on the
-# screen's size (ADR 0017), so the app sets the exact zooms at runtime; these are defaults for a
-# typical desktop. Big cities keep showing from far out, for finding your way.
-MINZOOM = {"label_town": 8, "label_village": 13}
 
 # Dark palette (docs/design.md)
 DARK_BG = "#121b2b"
@@ -127,8 +131,6 @@ def quiet(style):
                 paint["fill-color"],
                 lambda hue, lum, sat, alpha: (hue, lum, sat * MUTE_SATURATION, alpha),
             )
-        if layer["id"] in MINZOOM:
-            layer["minzoom"] = MINZOOM[layer["id"]]
     return style
 
 
@@ -189,7 +191,6 @@ LOOKS = {
         (r"^(water|water-intermittent)$", {"fill-color": "#bcd4ee"}),
         (r"^waterway", {"line-color": "#a9c6e8"}),
         (r"^building", {"fill-color": "#e8e4dc"}),
-        (r"^label_", {"text-color": "#2f3846", "text-halo-color": "#f2f0eb"}),
     ],
     "dark": [
         (r"^background$", {"background-color": "#0e1b36"}),
@@ -201,7 +202,6 @@ LOOKS = {
         (r"^(water|water-intermittent)$", {"fill-color": "#050c1d"}),
         (r"^waterway", {"line-color": "#0c1a38"}),
         (r"^building", {"fill-color": "#162a52"}),
-        (r"^label_", {"text-color": "#9fb3d8", "text-halo-color": "#0e1b36"}),
     ],
 }
 

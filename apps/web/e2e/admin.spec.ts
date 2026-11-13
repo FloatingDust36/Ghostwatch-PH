@@ -78,9 +78,7 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
   try {
     await signIn(page, account.email, account.password)
     await page.getByRole('tab', { name: 'Projects' }).click()
-    await expect(page.getByText('This page runs the queued projects')).toBeVisible({
-      timeout: 20_000,
-    })
+    await expect(page.getByLabel('Saved files')).toBeAttached({ timeout: 20_000 })
 
     // Importing: DPWH's real response for 24MC0100, under a contract ID the data doesn't have.
     const fresh = `TE2E${randomBytes(2).toString('hex').toUpperCase()}`

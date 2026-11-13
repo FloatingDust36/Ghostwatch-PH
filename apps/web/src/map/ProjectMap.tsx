@@ -12,12 +12,13 @@ import type { Theme } from '../theme/theme'
 import { readMapColors } from './colors'
 import type { PlaceFocus } from './focus'
 import type { BorderChunk } from './levelBorders'
+import type { PlaceLabel } from './placeLabels'
 import { levelAt } from './levels'
 import { projectLayers, type MappedSites } from './layers'
 import { maplibre, STYLES } from './maplibre'
 import { MyLocation } from './MyLocation'
 import { ZoomControl } from './ZoomControl'
-import { LEVEL_FROM_ZOOM, type Level } from './levels'
+import type { Level } from './levels'
 import {
   appZoom,
   COLUMNS_FROM_ZOOM,
@@ -54,12 +55,6 @@ function DeckOverlay(props: MapboxOverlayProps) {
   }, [overlay])
   return null
 }
-
-/** The basemap's place names, and the level each starts at (design.md "Zoom levels"). */
-const LABEL_LEVELS: [string, Level][] = [
-  ['label_town', 'province'],
-  ['label_village', 'barangay'],
-]
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
 
@@ -101,6 +96,8 @@ export function ProjectMap({
   onPickNothing,
   focus = null,
   borders,
+  labels,
+  labelLevel,
   children,
 }: {
   mapped: MappedSites
@@ -123,6 +120,9 @@ export function ProjectMap({
   focus?: PlaceFocus | null
   /** The outlines of the zoom's level to draw now (levelBorders.ts). */
   borders?: BorderChunk[]
+  /** The names of the places of the level the map is on (placeLabels.ts). */
+  labels?: PlaceLabel[]
+  labelLevel?: Level
   /** Things placed on the map itself (markers). */
   children?: ReactNode
 }) {
@@ -157,8 +157,10 @@ export function ProjectMap({
         focusOutline: focus?.outline,
         borders,
         center,
+        labels,
+        labelLevel,
       }),
-    [mapped, zoom, colors, theme, selected, focus, borders, center],
+    [mapped, zoom, colors, theme, selected, focus, borders, center, labels, labelLevel],
   )
 
   const pick = (info: PickingInfo) => {
@@ -218,26 +220,6 @@ export function ProjectMap({
   // The opening view, told to the app on the map's first frame: its "load" event waits for every
   // basemap tile, which can take many seconds, and the pin, summary, and link shouldn't.
   const reported = useRef(false)
-
-  // The basemap's place names follow the levels, which depend on the screen's size. A theme swap
-  // restyles the map, so they are set again after every style change (only when they differ, as
-  // setting them is itself a style change).
-  useEffect(() => {
-    const map = mapRef?.getMap()
-    if (!map) return
-    const apply = () => {
-      for (const [id, level] of LABEL_LEVELS) {
-        const layer = map.getLayer(id)
-        const from = country + LEVEL_FROM_ZOOM[level]
-        if (layer && layer.minzoom !== from) map.setLayerZoomRange(id, from, 24)
-      }
-    }
-    apply()
-    map.on('styledata', apply)
-    return () => {
-      map.off('styledata', apply)
-    }
-  }, [mapRef, country])
 
   // The pin lifts only when the spot it marks is being changed: a drag, or a flight (which has no
   // originalEvent). Zooming and rotating keep the center where it is, so the pin stays put.

@@ -45,7 +45,9 @@ test('skipping shows the whole country', async ({ page }) => {
   await waitForMap(page)
   await page.getByRole('button', { name: 'Skip and show the whole country' }).click()
   await expect(welcome(page)).toBeHidden()
-  await expect(page.getByLabel('Map legend')).toContainText('Nearby projects are grouped')
+  await expect(page.getByLabel('Map legend')).toContainText(
+    'Places compared with the whole country',
+  )
 })
 
 test('a shared link goes straight to its view', async ({ page }) => {

@@ -10,7 +10,8 @@ import { ThemeToggle } from '../components/ThemeToggle'
 import { TopBar } from '../components/TopBar'
 import { DATA_URL, DataFormatError, loadPublicData, retryPublicData, type AreaKind } from '../data'
 import { CenterPin } from '../map/CenterPin'
-import { mappedSites } from '../map/layers'
+import { LABEL_SIZE, mappedSites } from '../map/layers'
+import { declutter, placeLabels } from '../map/placeLabels'
 import { BarangayIndex, describePlace } from '../map/places'
 import { usePlaceLookup } from '../map/usePlaceLookup'
 import { currentPosition } from '../map/location'
@@ -279,6 +280,41 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       unpinned: counts.unpinned,
     }
   }, [view, lookup, picked, data, matched, mapped])
+  // The names of the places of the level the map is on, all but the one the pin names (ADR 0040).
+  const labels = useMemo(() => {
+    if (!view) return []
+    const area = summary?.area
+    const here = area && area.kind !== 'country' ? { kind: area.kind, index: area.index } : null
+    const level = levelAt(view.zoom)
+    const candidates = placeLabels(
+      data.places,
+      lookup?.barangays ?? null,
+      level,
+      [view.longitude, view.latitude],
+      here,
+    )
+    if (!map) return []
+    const canvas = map.getMap().getCanvas()
+    // How many pixels a small step east spans: at the center, and where each name lands. Their
+    // ratio is how much a name drawn there shrinks with the tilt.
+    const STEP = 0.01
+    const span = (lng: number, lat: number) => {
+      const a = map.project([lng, lat])
+      const b = map.project([lng + STEP, lat])
+      return Math.hypot(b.x - a.x, b.y - a.y)
+    }
+    const atCenter = span(view.longitude, view.latitude)
+    return declutter(
+      candidates,
+      ([lng, lat]) => {
+        const at = map.project([lng, lat])
+        if (!Number.isFinite(at.x) || !Number.isFinite(at.y) || atCenter === 0) return null
+        return { x: at.x, y: at.y, scale: span(lng, lat) / atCenter }
+      },
+      LABEL_SIZE[level],
+      [canvas.clientWidth, canvas.clientHeight],
+    )
+  }, [view, data, lookup, summary, map])
   // Where the "not pinned" badge stands: the center of the place the summary is about (none for
   // the whole country).
   const badgeCenter = ((): [number, number] | null => {
@@ -485,6 +521,8 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         onPickNothing={close}
         focus={focus}
         borders={borders}
+        labels={labels}
+        labelLevel={view ? levelAt(view.zoom) : 'country'}
       >
         {summary && badgeCenter && summary.unpinned.length > 0 && (
           <UnpinnedBadge

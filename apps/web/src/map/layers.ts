@@ -1,9 +1,11 @@
 import { HexagonLayer } from '@deck.gl/aggregation-layers'
-import { ColumnLayer, PathLayer } from '@deck.gl/layers'
+import { ColumnLayer, PathLayer, TextLayer } from '@deck.gl/layers'
 import { type Lines, type Outline, type Projects, type Sites } from '../data'
 import type { MapColors } from './colors'
 import { inFocus, keepsColor, type Focus } from './focus'
 import type { BorderChunk } from './levelBorders'
+import type { Level } from './levels'
+import type { PlaceLabel } from './placeLabels'
 import { COLUMNS_FROM_ZOOM, hexRadiusMeters, PHILIPPINES } from './view'
 
 /** The sites on the map, as rows of the sites table; each column is one site. */
@@ -119,6 +121,10 @@ interface LayerOptions {
   borders?: BorderChunk[]
   /** The map's center: zoomed in, only the sites around it are grouped into hex-bins. */
   center?: [number, number]
+  /** The names of the places of the level the map is on (placeLabels.ts). */
+  labels?: PlaceLabel[]
+  /** That level: bigger places get bigger names. */
+  labelLevel?: Level
 }
 
 /**
@@ -215,7 +221,48 @@ const splitByFocus = lastResult((index: Uint32Array, sites: Sites, focus: Focus)
 
 /** Everything deck.gl draws: the projects, then the borders over them. */
 export function projectLayers(options: LayerOptions) {
-  return [...siteLayers(options), ...borderLayers(options), ...WARM_UP]
+  return [...siteLayers(options), ...borderLayers(options), ...labelLayers(options), ...WARM_UP]
+}
+
+/** Name sizes by level, in pixels: regions largest, barangays smallest. */
+export const LABEL_SIZE: Record<Level, number> = {
+  country: 16,
+  region: 16,
+  province: 15,
+  municipality: 14,
+  barangay: 13,
+}
+
+/**
+ * The places' names (ADR 0040), above everything else, in the site's own font with a halo of the
+ * map's surface, so they read over columns and hex-bins alike. The labels given are already the
+ * ones that fit (placeLabels.ts declutter), each drawn at the same readable size.
+ */
+function labelLayers({ labels = [], labelLevel = 'country', colors }: LayerOptions) {
+  if (labels.length === 0) return []
+  return [
+    new TextLayer<PlaceLabel>({
+      id: 'place-labels',
+      data: labels,
+      getText: (label) => label.name,
+      getPosition: (label) => label.position,
+      // Far toward a tilted horizon a name is drawn larger, by as much as the tilt shrinks it.
+      getSize: (label) => LABEL_SIZE[labelLevel] / (label.scale ?? 1),
+      sizeUnits: 'pixels',
+      fontFamily: '"Nunito Variable", Nunito, system-ui, sans-serif',
+      fontWeight: 800,
+      characterSet: 'auto',
+      fontSettings: { sdf: true, fontSize: 64, buffer: 8, radius: 16 },
+      outlineWidth: 5,
+      outlineColor: colors.labelHalo,
+      getColor: colors.labelText,
+      getTextAnchor: 'middle',
+      getAlignmentBaseline: 'center',
+      billboard: true,
+      parameters: { depthCompare: 'always', depthWriteEnabled: false },
+      updateTriggers: { getColor: colors.labelText },
+    }),
+  ]
 }
 
 /**
