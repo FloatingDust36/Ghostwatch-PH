@@ -17,13 +17,13 @@
   --sun-ink: #5c4200;
   --sun-shine: #ffffff;
   /* The veil over the map outside the place in focus: washes out in light, darkens in dark. */
-  --veil: #ffffff;
-  --veil-opacity: 0.8;
+  --veil: #f2f0eb;
+  --veil-opacity: 0.4;
 
   /* Risk bands: Nothing unusual, A few red flags, Worth a closer look */
-  --b0: #e6dcc6;
-  --b1: #f2a51a;
-  --b2: #c8321f;
+  --b0: #d6cfbf;
+  --b1: #f29d0c;
+  --b2: #cf2e18;
 
   /* Type */
   --font: 'Nunito Variable', system-ui, sans-serif;
@@ -88,10 +88,10 @@
   --on-accent: #0b1424;
   --sun: #ffc93c;
   --sun-ink: #2a1f00;
-  --veil: #03060c;
-  --veil-opacity: 0.8;
+  --veil: #030812;
+  --veil-opacity: 0.5;
 
-  --b0: #3d4a60;
-  --b1: #f0b23a;
-  --b2: #ff6f59;
+  --b0: #2b3f6b;
+  --b1: #ffc93c;
+  --b2: #ff5a45;
 }

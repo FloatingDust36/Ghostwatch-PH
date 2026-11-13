@@ -177,6 +177,45 @@ def darken(style):
     return style
 
 
+# The two looks (ADR 0040): paint set last, by layer id. Light, "data forward": a quiet warm-grey
+# land and clearly sea-blue water, so the columns are the brightest things on screen. Dark, "night
+# watch": navy land and a near-black sea, so flagged columns glow.
+LOOKS = {
+    "light": [
+        (r"^background$", {"background-color": "#f2f0eb"}),
+        (r"^landuse-", {"fill-opacity": 0.25}),
+        (r"^(park|landcover-grass|landcover-grass-park)$", {"fill-color": "#e2e8d6"}),
+        (r"^landcover-wood$", {"fill-color": "#dde5cf", "fill-opacity": 0.6}),
+        (r"^(water|water-intermittent)$", {"fill-color": "#bcd4ee"}),
+        (r"^waterway", {"line-color": "#a9c6e8"}),
+        (r"^building", {"fill-color": "#e8e4dc"}),
+        (r"^label_", {"text-color": "#2f3846", "text-halo-color": "#f2f0eb"}),
+    ],
+    "dark": [
+        (r"^background$", {"background-color": "#0e1b36"}),
+        (r"^landuse-", {"fill-opacity": 0.08}),
+        (
+            r"^(park|landcover-grass|landcover-grass-park|landcover-wood)$",
+            {"fill-color": "#12234a", "fill-opacity": 0.6},
+        ),
+        (r"^(water|water-intermittent)$", {"fill-color": "#050c1d"}),
+        (r"^waterway", {"line-color": "#0c1a38"}),
+        (r"^building", {"fill-color": "#162a52"}),
+        (r"^label_", {"text-color": "#9fb3d8", "text-halo-color": "#0e1b36"}),
+    ],
+}
+
+
+def look(style, name):
+    """Paint the style in one of the two looks (LOOKS)."""
+    style = copy.deepcopy(style)
+    for layer in style["layers"]:
+        for pattern, paint in LOOKS[name]:
+            if re.search(pattern, layer["id"]):
+                layer["paint"] = {**layer.get("paint", {}), **paint}
+    return style
+
+
 def only_philippines(style):
     """Paint everything outside the Philippines in the style's own sea color, above all layers."""
     style = copy.deepcopy(style)
@@ -202,6 +241,7 @@ def main():
     light["name"] = "GhostWatch Bright Quiet (derived from OpenFreeMap Bright)"
     dark = darken(light)
     dark["name"] = "GhostWatch Bright Dark (derived from OpenFreeMap Bright)"
+    light, dark = look(light, "light"), look(dark, "dark")
     light, dark = only_philippines(light), only_philippines(dark)
     OUT.mkdir(parents=True, exist_ok=True)
     for name, style in (("bright-quiet.json", light), ("bright-dark.json", dark)):
