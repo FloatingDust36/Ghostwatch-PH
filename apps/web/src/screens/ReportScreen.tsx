@@ -67,7 +67,7 @@ export function ReportScreen() {
         </p>
         <Suspense fallback={<StatusPanel title="Loading the map…" busy />}>
           <MapProvider>
-            <ReportForm theme={theme} />
+            <FreshForm theme={theme} />
           </MapProvider>
         </Suspense>
       </main>
@@ -128,6 +128,13 @@ function linkedStart(data: PublicData, contractId: string): Promise<LinkedStart 
     )
   }
   return linkedStarts.get(id)!
+}
+
+/** The form, started over whenever its address changes (a project or a place in the link), so
+ * it never keeps what an earlier address chose. */
+function FreshForm({ theme }: { theme: Theme }) {
+  const { project, lat, lng, place } = useSearch({ from: '/report' })
+  return <ReportForm key={[project, lat, lng, place].join('|')} theme={theme} />
 }
 
 function ReportForm({ theme }: { theme: Theme }) {
@@ -312,29 +319,43 @@ function ReportForm({ theme }: { theme: Theme }) {
             <AreaFocus focus={places.focus} colors={mapColors} />
           </ProjectMap>
           <CenterPin lifted={moving} place={place} />
-        </div>
-        {chosen ? (
-          <div className={styles.project} data-testid="report-project">
-            <p>
-              About project <strong>{chosen.id}</strong>: {chosen.description}
-            </p>
-            <button type="button" className={styles.notThis} onClick={() => setChosen(null)}>
-              Not this project
-            </button>
-          </div>
-        ) : (
-          <p className={styles.hint}>
-            Which project? Tap its column on the map, or search its contract ID or words from its
-            description. Not sure? Leave it: a reviewer will find it.
+          <p className={styles.tip} aria-live="polite">
+            {pinned && place?.onLand
+              ? `In ${place.primary}. Move the map until the pin is on the spot.`
+              : pinned
+                ? 'Move the map until the pin is on the spot.'
+                : 'Search a place or use your location, then move the map until the pin is on the spot.'}
           </p>
-        )}
-        <p className={styles.hint}>
-          {pinned && place?.onLand
-            ? `In ${place.primary}. Move the map until the pin is on the spot.`
-            : pinned
-              ? 'Move the map until the pin is on the spot.'
-              : 'Search for a place or use your location, then move the map until the pin is on the spot.'}
-        </p>
+        </div>
+        <div className={styles.field}>
+          <span className={styles.fieldLabel} id={`${ids}-project`}>
+            Project <span className={styles.optional}>(optional)</span>
+          </span>
+          {chosen ? (
+            <div
+              className={styles.chosen}
+              data-testid="report-project"
+              aria-labelledby={`${ids}-project`}
+            >
+              <strong>{chosen.id}</strong>
+              <span title={chosen.description}>{chosen.description}</span>
+              <button
+                type="button"
+                className={styles.clear}
+                aria-label="Not this project"
+                onClick={() => setChosen(null)}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden>
+                  <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+              </button>
+            </div>
+          ) : (
+            <p className={styles.unchosen}>
+              Tap its column on the map, or search for it. Not sure? Leave it empty.
+            </p>
+          )}
+        </div>
       </section>
 
       <section className={styles.what} aria-labelledby={`${ids}-what`}>
@@ -345,7 +366,7 @@ function ReportForm({ theme }: { theme: Theme }) {
         <textarea
           id={`${ids}-body`}
           className={styles.textarea}
-          rows={7}
+          rows={5}
           maxLength={MAX_TEXT}
           value={body}
           onChange={(event) => setBody(event.target.value)}

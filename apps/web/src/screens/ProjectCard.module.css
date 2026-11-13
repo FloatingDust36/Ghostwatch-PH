@@ -133,7 +133,7 @@
   overflow-wrap: anywhere;
 }
 
-/* "Report what you see at this project": opens the report form with the project filled in. */
+/* "Report": opens the report form with the project filled in. */
 .report {
   composes: tile press from '../styles/tile.module.css';
   display: block;

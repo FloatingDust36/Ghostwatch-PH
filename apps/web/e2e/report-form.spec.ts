@@ -18,10 +18,12 @@ test('a project is chosen by searching its contract ID, and can be let go', asyn
     .fill('17DE0045')
   await page.getByRole('option', { name: /17DE0045/ }).click()
   const chosen = page.getByTestId('report-project')
-  await expect(chosen).toContainText('About project 17DE0045')
+  await expect(chosen).toContainText('17DE0045')
   await page.getByRole('button', { name: 'Not this project' }).click()
   await expect(chosen).toBeHidden()
-  await expect(page.getByText(/Which project\? Tap its column on the map/)).toBeVisible()
+  await expect(
+    page.getByText('Tap its column on the map, or search for it. Not sure? Leave it empty.'),
+  ).toBeVisible()
 })
 
 test('a project card’s link starts on that project, its column chosen', async ({ page }) => {

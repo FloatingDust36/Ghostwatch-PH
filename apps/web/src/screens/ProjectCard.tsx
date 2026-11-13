@@ -151,8 +151,9 @@ export function ProjectCard({
           <a
             className={styles.report}
             href={`/report?project=${encodeURIComponent(project.contract_id)}`}
+            aria-label="Report what you see at this project"
           >
-            Report what you see at this project
+            Report
           </a>
           {publishedReports !== null && publishedReports > 0 && (
             <button type="button" className={styles.reports} onClick={onShowReports}>
