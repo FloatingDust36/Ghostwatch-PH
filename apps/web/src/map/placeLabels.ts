@@ -108,6 +108,9 @@ export function declutter(
   project: Project,
   size: number,
   [width, height]: [number, number],
+  /** Room kept free at the screen's edges for what floats over the map: [top, right, bottom,
+   * left] in pixels (the top bar, the map controls). */
+  [top, right, bottom, left]: [number, number, number, number] = [0, 0, 0, 0],
 ): PlaceLabel[] {
   const kept: PlaceLabel[] = []
   const boxes: [number, number, number, number][] = []
@@ -124,7 +127,9 @@ export function declutter(
       at.x + halfWidth,
       at.y + halfHeight,
     ]
-    if (box[0] < 0 || box[1] < 0 || box[2] > width || box[3] > height) continue
+    if (box[0] < left || box[1] < top || box[2] > width - right || box[3] > height - bottom) {
+      continue
+    }
     if (boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) {
       continue
     }

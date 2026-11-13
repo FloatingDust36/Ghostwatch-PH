@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { AreaKind, Lines, PublicData } from '../data'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { AreaKind, Lines, MunicipalityOutline, Places, PublicData } from '../data'
 import type { Level } from './levels'
 
 /** A piece of one level's lines, drawn as one layer: the whole level, or one square of it. */
@@ -102,4 +102,75 @@ export function useLevelBorders(
     }
   }, [data, now, prefetch])
   return lines
+}
+
+/** At the barangay level, the exact lines are drawn for the cities and municipalities this far
+ * around the map's center (degrees): about what a tilted barangay view shows. */
+const DETAIL_REACH = 0.12
+
+/** The cities and municipalities whose box comes within DETAIL_REACH of a point. */
+export function municipalitiesNear(places: Places, [lng, lat]: [number, number]): number[] {
+  const near: number[] = []
+  places.municipalities.forEach((m, i) => {
+    const [west, south, east, north] = m.bbox
+    if (
+      west <= lng + DETAIL_REACH &&
+      east >= lng - DETAIL_REACH &&
+      south <= lat + DETAIL_REACH &&
+      north >= lat - DETAIL_REACH
+    ) {
+      near.push(i)
+    }
+  })
+  return near
+}
+
+/** Every barangay's exact border in a city's or municipality's full-detail file, as lines. */
+export function barangayLines(town: MunicipalityOutline): Lines {
+  return (town.barangays ?? []).flatMap((barangay) => barangay.polygons.flat())
+}
+
+/**
+ * The exact barangay lines around the map's center (ADR 0040), from the same full-detail files the
+ * focus outline is drawn from, so the two always coincide. One chunk per city or municipality,
+ * kept once loaded. `complete` turns true once every one around the center has arrived; until then
+ * the map keeps the simplified lines, so there is never a gap or a doubled line.
+ */
+export function useExactBarangayLines(
+  data: PublicData,
+  /** The map's center while it is at the barangay level; null at any other level. */
+  center: [number, number] | null,
+): { chunks: BorderChunk[]; complete: boolean } {
+  const [loaded, setLoaded] = useState<ReadonlyMap<number, Lines>>(new Map())
+  // A coarse center, so a small move doesn't recompute which places are near.
+  const key = center ? `${center[0].toFixed(2)},${center[1].toFixed(2)}` : null
+  const near = useMemo(
+    () =>
+      key ? municipalitiesNear(data.places, key.split(',').map(Number) as [number, number]) : [],
+    [data, key],
+  )
+  // Each file is asked for once; a failed one may be asked for again later.
+  const requested = useRef(new Set<number>())
+  useEffect(() => {
+    for (const index of near) {
+      if (requested.current.has(index)) continue
+      requested.current.add(index)
+      data
+        .outline('municipality', index)
+        .then((outline) => {
+          const lines = outline ? barangayLines(outline as MunicipalityOutline) : []
+          setLoaded((current) => new Map(current).set(index, lines))
+        })
+        .catch(() => requested.current.delete(index))
+    }
+  }, [data, near])
+  return useMemo(
+    () => ({
+      chunks: near
+        .filter((index) => loaded.get(index)?.length)
+        .map((index) => ({ id: `borders-barangay-exact-${index}`, lines: loaded.get(index)! })),
+      complete: near.length > 0 && near.every((index) => loaded.has(index)),
+    }),
+    [near, loaded],
+  )
 }

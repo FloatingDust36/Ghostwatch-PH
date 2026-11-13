@@ -76,6 +76,17 @@ describe('declutter', () => {
     expect(kept.map((l) => l.name)).toEqual(['Middle'])
   })
 
+  it('keeps names clear of what floats over the map', () => {
+    const kept = declutter(
+      [label('Under the bar', 400, 1)],
+      project,
+      14,
+      [800, 400],
+      [120, 0, 0, 0],
+    )
+    expect(kept).toEqual([])
+  })
+
   it('leaves out names that a tilted horizon would shrink too small to read', () => {
     const kept = declutter(
       [label('Near', 200, 1), label('Horizon', 500, 1)],

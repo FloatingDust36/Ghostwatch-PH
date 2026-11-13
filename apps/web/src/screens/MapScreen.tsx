@@ -19,7 +19,7 @@ import { readMapColors } from '../map/colors'
 import { ProjectMap } from '../map/ProjectMap'
 import { AreaFocus } from '../map/AreaFocus'
 import { focusArea, focusPlaceName, leftFocus, type PlaceFocus } from '../map/focus'
-import { bordersInView, useLevelBorders } from '../map/levelBorders'
+import { bordersInView, useExactBarangayLines, useLevelBorders } from '../map/levelBorders'
 import { levelAt } from '../map/levels'
 import type { MunicipalityMatch } from '../map/municipalities'
 import {
@@ -260,11 +260,17 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   }, [view, lookup, picked, data])
   const zoom = view?.zoom ?? initialView?.zoom ?? 0
   const loadedBorders = useLevelBorders(data, view ? levelAt(view.zoom) : null)
-  const borders = useMemo(
-    () =>
-      view ? bordersInView(loadedBorders, levelAt(view.zoom), [view.longitude, view.latitude]) : [],
-    [loadedBorders, view],
+  // At the barangay level, the exact lines once every city around has loaded (ADR 0040).
+  const exact = useExactBarangayLines(
+    data,
+    view && levelAt(view.zoom) === 'barangay' ? [view.longitude, view.latitude] : null,
   )
+  const borders = useMemo(() => {
+    if (!view) return []
+    const level = levelAt(view.zoom)
+    if (level === 'barangay' && exact.complete) return exact.chunks
+    return bordersInView(loadedBorders, level, [view.longitude, view.latitude])
+  }, [loadedBorders, view, exact])
 
   const summary = useMemo(() => {
     if (!view) return null
@@ -313,6 +319,8 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       },
       LABEL_SIZE[level],
       [canvas.clientWidth, canvas.clientHeight],
+      // Clear of the top bar and of the map controls down the right.
+      [80, 72, 0, 0],
     )
   }, [view, data, lookup, summary, map])
   // Where the "not pinned" badge stands: the center of the place the summary is about (none for
