@@ -1,7 +1,7 @@
+/* The visual key (ADR 0040): placed by the map screen's bottom-right corner, under Ghost's button. */
 .legend {
   composes: tile from '../styles/tile.module.css';
-  /* Placed by the map screen's bottom-right corner, under Ghost's button. */
-  width: 260px;
+  width: 270px;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
   font-size: var(--text-sm);
@@ -14,44 +14,72 @@
   font-weight: var(--weight-label);
 }
 
-.lead {
-  margin: 0 0 var(--space-2);
-  color: var(--muted);
-  line-height: 1.4;
-}
-
-.list {
-  list-style: none;
+.title {
   margin: 0;
-  padding: 0;
+  font-weight: 900;
+}
+
+/* Three columns of rising height, as the map draws them. */
+.bars {
   display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.bars li {
+  display: grid;
+  justify-items: center;
   gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+  line-height: 1.2;
+  text-align: center;
+  color: var(--muted);
 }
 
-.list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.bar {
+  display: block;
+  width: 18px;
+  border-radius: 4px 4px 1px 1px;
 }
 
-.swatch {
-  width: 12px;
+.bar[data-band='0'] {
   height: 12px;
-  border-radius: 4px;
-  flex: none;
-}
-
-.swatch[data-band='0'] {
   background: var(--b0);
   box-shadow: inset 0 0 0 1px var(--edge);
 }
 
-.swatch[data-band='1'] {
+.bar[data-band='1'] {
+  height: 24px;
   background: var(--b1);
 }
 
-.swatch[data-band='2'] {
+.bar[data-band='2'] {
+  height: 38px;
   background: var(--b2);
+}
+
+.lead {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.how {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: var(--weight-label);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 .note {

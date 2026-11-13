@@ -86,14 +86,18 @@ function useLinkedProject(data: PublicData, contractId: string | undefined) {
 }
 
 function ReportForm({ theme }: { theme: Theme }) {
-  const { project: contractId } = useSearch({ from: '/report' })
+  const { project: contractId, lat: nearLat, lng: nearLng } = useSearch({ from: '/report' })
   const data = use(loadPublicData())
   const lookup = usePlaceLookup(data)
   const linked = useLinkedProject(data, contractId)
   const map = useRef<MapRef>(null)
   const ids = useId()
 
+  // Opened from the place card: start where the map was, close enough to pick the exact spot.
+  // The pin still has to be put where you saw it (moving the map marks it placed).
+  const near = !contractId && nearLat !== undefined && nearLng !== undefined
   const [point, setPoint] = useState<Point>(() => {
+    if (near) return { lng: nearLng, lat: nearLat }
     const { longitude, latitude } = nationalCenter()
     return { lng: longitude, lat: latitude }
   })
@@ -212,7 +216,7 @@ function ReportForm({ theme }: { theme: Theme }) {
             ref={map}
             mapLib={maplibre}
             mapStyle={STYLES[theme]}
-            initialViewState={{ longitude: point.lng, latitude: point.lat, zoom: 4.5 }}
+            initialViewState={{ longitude: point.lng, latitude: point.lat, zoom: near ? 13 : 4.5 }}
             onMoveStart={() => setMoving(true)}
             onMoveEnd={(event) => {
               const center = event.target.getCenter()

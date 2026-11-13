@@ -1,9 +1,18 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { PublicData } from '../data'
+import type { Projects, PublicData } from '../data'
+import { mappedSites } from '../map/layers'
 import { describePlace } from '../map/places'
 import { hasRealData, realData, realLookup } from '../test/realData'
 import { matches, NO_FILTERS } from './filters'
-import { areaInView, areaToFocus, summarize, summaryText, type Area } from './areaSummary'
+import {
+  areaInView,
+  areaToFocus,
+  comparison,
+  mostFlaggedFirst,
+  summarize,
+  type Area,
+  type Summary,
+} from './areaSummary'
 
 // Counts computed separately, in Python, from the same published files (data/public/v2).
 let data: PublicData
@@ -104,19 +113,55 @@ describe.skipIf(!hasRealData)('summarize, on real areas', () => {
   })
 })
 
-describe.skipIf(!hasRealData)('summaryText, on a real summary', () => {
-  it('reads as one line', () => {
+describe.skipIf(!hasRealData)('comparing a place with the country, on real data', () => {
+  it('says a city’s red flags per project as a multiple of the national average', () => {
+    const average = mappedSites(data.sites, data.projects).average
     const s = summarize(data.projects, data.sites, malolos, null)
-    expect(summaryText(malolos, s, false)).toBe(
-      'Malolos City · 396 projects · 0 worth a closer look · ₱12.2B in contracts',
+    expect(s.all).toHaveLength(s.projects)
+    const c = comparison(s, average)!
+    expect(c.ratio).toBeGreaterThan(0)
+    expect([
+      'lower than usual',
+      'about usual',
+      'higher than usual',
+      'much higher than usual',
+    ]).toContain(c.words)
+    // The whole country, counted as the map draws it, is the average itself.
+    const country = summarize(
+      data.projects,
+      data.sites,
+      { kind: 'country', name: 'Philippines' },
+      null,
     )
+    expect(comparison(country, average)!.ratio).toBeCloseTo(1, 5)
+  })
+})
+
+describe('comparison and ordering', () => {
+  const summary = (projects: number, kinds: number): Summary => ({
+    projects,
+    pinnedProjects: projects,
+    pinnedKinds: kinds,
+    flagged: 0,
+    contracts: 0,
+    unpinned: [],
+    all: [],
   })
 
-  it('says "matching" while filtering, and handles none and one', () => {
-    const s = summarize(data.projects, data.sites, malolos, null)
-    expect(summaryText(malolos, { ...s, projects: 0 }, true)).toBe(
-      'Malolos City · no matching projects',
-    )
-    expect(summaryText(malolos, { ...s, projects: 1 }, true)).toContain('1 matching project ·')
+  it('pulls a small place toward the national average, and words the multiple like the hex-bins', () => {
+    expect(comparison(summary(0, 0), 0.2)).toBeNull()
+    expect(comparison(summary(2, 6), 0.2)!.words).toBe('about usual') // two projects: stays calm
+    expect(comparison(summary(1000, 500), 0.2)!.words).toBe('much higher than usual') // 2× and more
+    expect(comparison(summary(1000, 330), 0.2)!.words).toBe('higher than usual')
+    expect(comparison(summary(1000, 100), 0.2)!.words).toBe('lower than usual')
+  })
+
+  it('lists the most red flags first, then the biggest contracts', () => {
+    const projects = {
+      count: 3,
+      redFlags: Uint32Array.from([0b1, 0b111, 0b1]),
+      award: Float32Array.from([5, 1, 9]),
+    } as unknown as Projects
+    expect(mostFlaggedFirst([0, 1, 2], projects)).toEqual([1, 2, 0])
   })
 })

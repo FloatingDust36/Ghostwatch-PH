@@ -40,7 +40,13 @@ import type { Theme } from '../theme/theme'
 import { useTheme } from '../theme/useTheme'
 import styles from './MapScreen.module.css'
 import { SearchBox } from '../search/SearchBox'
-import { areaInView, areaToFocus, summarize, summaryText } from '../state/areaSummary'
+import {
+  areaInView,
+  areaToFocus,
+  comparison,
+  mostFlaggedFirst,
+  summarize,
+} from '../state/areaSummary'
 import {
   filtersFromSearch,
   isFiltering,
@@ -56,7 +62,7 @@ import type { LoopDeps } from '../ghost/loop'
 import { describeFilters, type ToolContext } from '../ghost/tools'
 import { DescriptionSearch } from '../search/descriptionSearch'
 import { AboutButton, AboutPanel } from './AboutPanel'
-import { AreaSummary } from './AreaSummary'
+import { PlaceCard } from './PlaceCard'
 import type { SiteItem } from './CardDetails'
 import { FilterChips } from './FilterChips'
 import { FilterButton, FilterPanel } from './FilterPanel'
@@ -163,9 +169,11 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     [matched, data, allMapped],
   )
   const matching = matched?.count ?? data.projects.count
-  const [unpinnedList, setUnpinnedList] = useState<{ place: string; projects: number[] } | null>(
-    null,
-  )
+  const [unpinnedList, setUnpinnedList] = useState<{
+    place: string
+    projects: number[]
+    kind?: 'unpinned' | 'all'
+  } | null>(null)
   const setFilters = (next: Filters) => {
     setFiltersState(next)
     void navigate({
@@ -264,8 +272,13 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         ? focusArea(data.places, lookup.barangays, picked)
         : areaInView(data.places, lookup, view.longitude, view.latitude, view.zoom)
     const counts = summarize(data.projects, data.sites, area, matched)
-    return { area, text: summaryText(area, counts, active), unpinned: counts.unpinned }
-  }, [view, lookup, picked, data, matched, active])
+    return {
+      area,
+      counts,
+      compared: area.kind === 'country' ? null : comparison(counts, mapped.average),
+      unpinned: counts.unpinned,
+    }
+  }, [view, lookup, picked, data, matched, mapped])
   // Where the "not pinned" badge stands: the center of the place the summary is about (none for
   // the whole country).
   const badgeCenter = ((): [number, number] | null => {
@@ -533,6 +546,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             data={data}
             place={unpinnedList.place}
             projects={unpinnedList.projects}
+            kind={unpinnedList.kind}
             onPick={openProject}
             onClose={() => setUnpinnedList(null)}
           />
@@ -594,11 +608,27 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         {about && <AboutPanel manifest={data.manifest} onClose={() => setAbout(false)} />}
       </AnimatePresence>
       {summary && !open && onMap && (
-        <AreaSummary
-          text={summary.text}
-          unpinned={summary.unpinned.length}
+        <PlaceCard
+          name={summary.area.name}
+          parent={summary.area.kind === 'country' ? null : (place?.secondary ?? null)}
+          summary={summary.counts}
+          compared={summary.compared}
+          filtering={active}
           onShowUnpinned={() =>
             setUnpinnedList({ place: summary.area.name, projects: summary.unpinned })
+          }
+          onReport={() =>
+            void navigate({
+              to: '/report',
+              search: view ? { lat: view.latitude, lng: view.longitude } : {},
+            })
+          }
+          onSeeProjects={() =>
+            setUnpinnedList({
+              place: summary.area.name,
+              projects: mostFlaggedFirst(summary.counts.all, data.projects),
+              kind: 'all',
+            })
           }
         />
       )}
@@ -619,6 +649,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             showing={
               active ? { shown: mapped.projectCount, total: allMapped.projectCount } : undefined
             }
+            onHowToRead={() => setAbout(true)}
           />
         )}
       </div>

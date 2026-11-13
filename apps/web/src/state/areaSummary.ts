@@ -1,5 +1,5 @@
 import type { Places, Projects, Sites } from '../data'
-import { pesoShort } from '../format/record'
+import { redFlagKinds, SMOOTHING } from '../map/layers'
 import { levelAt } from '../map/levels'
 import {
   barangayAt,
@@ -25,8 +25,14 @@ export interface Summary {
   projects: number
   flagged: number // "Worth a closer look"
   contracts: number // pesos awarded, where recorded
+  /** Projects with a site on the map here, and their kinds of red flag added up: what the
+   * comparison uses, as the hex-bins count only what the map draws. */
+  pinnedProjects: number
+  pinnedKinds: number
   /** Projects counted here with no site on the map in this area (by project index). */
   unpinned: number[]
+  /** Every project counted here (by project index). */
+  all: number[]
 }
 
 const COUNTRY: Area = { kind: 'country', name: 'Philippines' }
@@ -113,7 +119,15 @@ export function summarize(
   area: Area,
   matches: Matches | null,
 ): Summary {
-  const summary: Summary = { projects: 0, flagged: 0, contracts: 0, unpinned: [] }
+  const summary: Summary = {
+    projects: 0,
+    flagged: 0,
+    contracts: 0,
+    pinnedProjects: 0,
+    pinnedKinds: 0,
+    unpinned: [],
+    all: [],
+  }
   for (let i = 0; i < projects.count; i++) {
     if (matches && !matches.projects[i]) continue
     let here = area.kind === 'country'
@@ -126,6 +140,11 @@ export function summarize(
     }
     if (!here) continue
     summary.projects++
+    summary.all.push(i)
+    if (pinned) {
+      summary.pinnedProjects++
+      summary.pinnedKinds += redFlagKinds(projects.redFlags[i])
+    }
     if (projects.band[i] === 2) summary.flagged++
     if (!Number.isNaN(projects.award[i])) summary.contracts += projects.award[i]
     if (!pinned) summary.unpinned.push(i)
@@ -133,16 +152,36 @@ export function summarize(
   return summary
 }
 
-const number = new Intl.NumberFormat('en-PH')
+export interface Comparison {
+  /** Its red flags per project as a multiple of the national average (pulled toward it, as the
+   * hex-bins are, so a place with few projects stays near 1). */
+  ratio: number
+  /** In the hex-bins' words (layers.ts: 1.5× is higher, 2× much higher). */
+  words: 'lower than usual' | 'about usual' | 'higher than usual' | 'much higher than usual'
+}
 
-/** "Malolos City · 1,240 projects · 38 worth a closer look · ₱6.2B in contracts". */
-export function summaryText(area: Area, s: Summary, filtering: boolean): string {
-  if (s.projects === 0) return `${area.name} · no ${filtering ? 'matching ' : ''}projects`
-  const projects = `${number.format(s.projects)} ${filtering ? 'matching ' : ''}${s.projects === 1 ? 'project' : 'projects'}`
-  return [
-    area.name,
-    projects,
-    `${number.format(s.flagged)} worth a closer look`,
-    `${pesoShort(s.contracts)} in contracts`,
-  ].join(' · ')
+/**
+ * How a place's red flags per project compare with the country's, exactly as a hex-bin over it
+ * would show: its projects on the map, against the average of the projects the map draws
+ * (MappedSites.average, under the same filters).
+ */
+export function comparison(s: Summary, average: number): Comparison | null {
+  if (s.pinnedProjects === 0 || average <= 0) return null
+  const ratio = (s.pinnedKinds + SMOOTHING * average) / (s.pinnedProjects + SMOOTHING) / average
+  const words =
+    ratio >= 2
+      ? 'much higher than usual'
+      : ratio >= 1.5
+        ? 'higher than usual'
+        : ratio < 0.75
+          ? 'lower than usual'
+          : 'about usual'
+  return { ratio, words }
+}
+
+/** The place's projects, most kinds of red flag first, then the biggest contracts. */
+export function mostFlaggedFirst(projectIndexes: readonly number[], projects: Projects): number[] {
+  const kinds = (i: number) => redFlagKinds(projects.redFlags[i])
+  const award = (i: number) => (Number.isNaN(projects.award[i]) ? 0 : projects.award[i])
+  return [...projectIndexes].sort((a, b) => kinds(b) - kinds(a) || award(b) - award(a))
 }

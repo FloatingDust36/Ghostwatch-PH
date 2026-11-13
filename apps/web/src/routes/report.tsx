@@ -2,8 +2,13 @@ import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { ReportScreen } from '../screens/ReportScreen'
 
+/** A coordinate in the search, kept only when it is a number within range. */
+const coordinate = (min: number, max: number) =>
+  z.coerce.number().min(min).max(max).optional().catch(undefined)
+
 export const Route = createFileRoute('/report')({
-  // ?project=24MC0100 when opened from a project's card; anything else is dropped.
+  // ?project=24MC0100 when opened from a project's card; ?lat=…&lng=… from the place card's
+  // "Report what you see here" (the form's map starts there); anything else is dropped.
   validateSearch: z.object({
     project: z
       .preprocess(
@@ -12,6 +17,8 @@ export const Route = createFileRoute('/report')({
       )
       .optional()
       .catch(undefined),
+    lat: coordinate(-90, 90),
+    lng: coordinate(-180, 180),
   }),
   component: ReportScreen,
 })

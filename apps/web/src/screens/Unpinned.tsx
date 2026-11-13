@@ -61,6 +61,7 @@ export function UnpinnedList({
   projects,
   onPick,
   onClose,
+  kind = 'unpinned',
 }: {
   data: PublicData
   /** Where they are: "Malolos City", "Central Luzon (Region III)". */
@@ -68,6 +69,9 @@ export function UnpinnedList({
   projects: number[]
   onPick: (index: number) => void
   onClose: () => void
+  /** The projects not pinned there (the badge), or all of them, most red flags first (the place
+   * card's "See these projects"). */
+  kind?: 'unpinned' | 'all'
 }) {
   const id = useId()
   const [text, setText] = useState<{ ids: readonly string[]; descriptions: readonly string[] }>()
@@ -103,7 +107,7 @@ export function UnpinnedList({
     >
       <header className={styles.head}>
         <h2 id={`${id}-title`}>
-          {number.format(projects.length)} not pinned in {place}
+          {number.format(projects.length)} {kind === 'all' ? 'projects' : 'not pinned'} in {place}
         </h2>
         <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
           <svg viewBox="0 0 14 14" aria-hidden>
@@ -112,7 +116,9 @@ export function UnpinnedList({
         </button>
       </header>
       <p className={styles.lead}>
-        Their records name this place but give no exact spot, so they have no column.
+        {kind === 'all'
+          ? 'Most red flags first. Open one to see its record and red flags.'
+          : 'Their records name this place but give no exact spot, so they have no column.'}
       </p>
       <ul className={styles.items} aria-busy={!text}>
         {shown.map((index) => {
@@ -132,7 +138,10 @@ export function UnpinnedList({
       </ul>
       {projects.length > shown.length && (
         <p className={styles.more}>
-          And {number.format(projects.length - shown.length)} more. Zoom in closer to see them all.
+          And {number.format(projects.length - shown.length)} more.{' '}
+          {kind === 'all'
+            ? 'Zoom in to a smaller place, or browse them all in the table.'
+            : 'Zoom in closer to see them all.'}
         </p>
       )}
     </motion.section>

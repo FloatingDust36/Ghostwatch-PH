@@ -1,0 +1,191 @@
+/* The place card: bottom left, above the map's credits (ADR 0040). */
+.card {
+  composes: tile from '../styles/tile.module.css';
+  position: absolute;
+  left: var(--gutter);
+  bottom: 44px;
+  z-index: 4;
+  width: 384px;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-xl);
+}
+
+.parent {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.name {
+  margin: 2px 0 0;
+  font-size: 26px;
+  font-weight: 1000;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+
+.count {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: var(--space-2) 0 0;
+  font-weight: var(--weight-strong);
+}
+
+.count strong {
+  font-size: 28px;
+  font-weight: 1000;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gloss {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  color: var(--muted);
+}
+
+.facts {
+  display: grid;
+  gap: 2px;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.facts strong {
+  font-weight: 900;
+  color: var(--text);
+}
+
+/* The comparison in the hex-bins' own colors: higher in mango, much higher in red. */
+.ratio[data-level='1'] {
+  color: color-mix(in srgb, var(--b1) 70%, var(--text));
+}
+
+.ratio[data-level='2'],
+.closer[data-some='true'] {
+  color: var(--b2);
+}
+
+.words {
+  font-size: var(--text-xs);
+}
+
+.empty {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: var(--weight-label);
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.primary,
+.secondary {
+  min-height: 42px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.primary {
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--ledge-accent);
+}
+
+.secondary {
+  border: var(--border) solid var(--edge);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--ledge);
+}
+
+.primary:active,
+.secondary:active {
+  translate: 0 var(--press-depth);
+  box-shadow: none;
+}
+
+/* Phones: across the bottom, smaller, the facts on fewer lines. */
+@media (max-width: 720px) {
+  .card {
+    left: 8px;
+    right: 8px;
+    bottom: 36px;
+    width: auto;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .name {
+    font-size: 20px;
+  }
+
+  .count strong {
+    font-size: 22px;
+  }
+
+  .parent {
+    display: none;
+  }
+
+  .count {
+    margin-top: var(--space-1);
+  }
+
+  /* The facts on one wrapping line; the comparison's words are in its color already. */
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    font-size: var(--text-xs);
+  }
+
+  .words {
+    display: none;
+  }
+
+  .actions {
+    margin-top: var(--space-3);
+  }
+
+  .primary,
+  .secondary {
+    flex: 1;
+    min-height: 38px;
+    padding: 0 var(--space-2);
+  }
+}
+
+/* Each action on one line, wherever there's room. */
+@media (min-width: 721px) {
+  .primary,
+  .secondary {
+    white-space: nowrap;
+  }
+}
