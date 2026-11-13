@@ -7,8 +7,9 @@ const coordinate = (min: number, max: number) =>
   z.coerce.number().min(min).max(max).optional().catch(undefined)
 
 export const Route = createFileRoute('/report')({
-  // ?project=24MC0100 when opened from a project's card; ?lat=…&lng=… from the place card's
-  // "Report what you see here" (the form's map starts there); anything else is dropped.
+  // ?project=24MC0100 when opened from a project's card; ?lat=…&lng=…&place=<PSA code> from the
+  // place card's "Report what you see here" (the form's map starts there, the place outlined);
+  // anything else is dropped.
   validateSearch: z.object({
     project: z
       .preprocess(
@@ -19,6 +20,11 @@ export const Route = createFileRoute('/report')({
       .catch(undefined),
     lat: coordinate(-90, 90),
     lng: coordinate(-180, 180),
+    place: z
+      .string()
+      .regex(/^\d{2,10}$/)
+      .optional()
+      .catch(undefined),
   }),
   component: ReportScreen,
 })

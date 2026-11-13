@@ -1,9 +1,11 @@
 """Build GhostWatch's basemap styles from a pinned copy of OpenFreeMap's Bright style.
 
 Writes to ../public/map-styles/:
-    bright-quiet.json   light mode: Bright with the clutter removed
-    bright-dark.json    dark mode: the same, recolored to the app's dark palette
-Both show only the Philippines: other countries are painted over in the sea color.
+    bright-quiet.json           light mode: Bright with the clutter removed
+    bright-dark.json            dark mode: the same, recolored to the app's dark palette
+    bright-quiet-streets.json   light mode for the report form: with roads and OpenStreetMap's
+    bright-dark-streets.json    place and street names, for pinning the exact spot (and dark)
+All show only the Philippines: other countries are painted over in the sea color.
 
 Run from apps/web: pnpm map-styles
 """
@@ -50,8 +52,11 @@ REMOVE = {
     "boundary_disputed",
     # Ferry routes: not infrastructure, and where they overlap they make the sea noisy.
     "ferry",
-    # OpenStreetMap's place names: the app names the places of each level itself, from PSA's
-    # names in NAMRIA's borders (ADR 0040, apps/web/src/map/placeLabels.ts).
+}
+# OpenStreetMap's place names: the map names the places of each level itself, from PSA's names in
+# NAMRIA's borders (ADR 0040, apps/web/src/map/placeLabels.ts). The report form keeps them, with the
+# roads, to pin the exact spot.
+OSM_PLACE_NAMES = {
     "label_village",
     "label_town",
     "label_state",
@@ -119,10 +124,14 @@ def map_colors(value, fn):
     return value
 
 
-def quiet(style):
+def quiet(style, streets=False):
+    """Bright without the clutter; with streets, it keeps roads and OpenStreetMap's place names."""
     style = copy.deepcopy(style)
+    remove = REMOVE if streets else REMOVE | OSM_PLACE_NAMES
     style["layers"] = [
-        layer for layer in style["layers"] if layer["id"] not in REMOVE and not is_road(layer["id"])
+        layer
+        for layer in style["layers"]
+        if layer["id"] not in remove and (streets or not is_road(layer["id"]))
     ]
     for layer in style["layers"]:
         if layer["id"] in MUTE:
@@ -235,16 +244,27 @@ def only_philippines(style):
     return style
 
 
+def both_looks(upstream, streets, suffix):
+    """The light and the dark style, named by file."""
+    light = quiet(upstream, streets)
+    light["name"] = f"GhostWatch Bright Quiet{suffix} (derived from OpenFreeMap Bright)"
+    dark = darken(light)
+    dark["name"] = f"GhostWatch Bright Dark{suffix} (derived from OpenFreeMap Bright)"
+    light, dark = look(light, "light"), look(dark, "dark")
+    return only_philippines(light), only_philippines(dark)
+
+
 def main():
     upstream = json.loads(UPSTREAM.read_text(encoding="utf-8"))
-    light = quiet(upstream)
-    light["name"] = "GhostWatch Bright Quiet (derived from OpenFreeMap Bright)"
-    dark = darken(light)
-    dark["name"] = "GhostWatch Bright Dark (derived from OpenFreeMap Bright)"
-    light, dark = look(light, "light"), look(dark, "dark")
-    light, dark = only_philippines(light), only_philippines(dark)
+    light, dark = both_looks(upstream, streets=False, suffix="")
+    light_streets, dark_streets = both_looks(upstream, streets=True, suffix=" Streets")
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, style in (("bright-quiet.json", light), ("bright-dark.json", dark)):
+    for name, style in (
+        ("bright-quiet.json", light),
+        ("bright-dark.json", dark),
+        ("bright-quiet-streets.json", light_streets),
+        ("bright-dark-streets.json", dark_streets),
+    ):
         (OUT / name).write_text(json.dumps(style, ensure_ascii=False), encoding="utf-8")
         print(f"{name}: {len(style['layers'])} layers (upstream: {len(upstream['layers'])})")
 

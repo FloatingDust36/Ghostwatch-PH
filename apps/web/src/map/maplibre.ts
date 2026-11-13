@@ -16,3 +16,10 @@ export const STYLES: Record<Theme, string> = {
   light: '/map-styles/bright-quiet.json',
   dark: '/map-styles/bright-dark.json',
 }
+
+/** The same looks with roads and OpenStreetMap's place and street names, for the report form,
+ * where a reporter pins the exact spot (make_styles.py). */
+export const STREET_STYLES: Record<Theme, string> = {
+  light: '/map-styles/bright-quiet-streets.json',
+  dark: '/map-styles/bright-dark-streets.json',
+}

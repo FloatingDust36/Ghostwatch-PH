@@ -76,6 +76,7 @@
   border-radius: var(--radius-md);
   display: grid;
   gap: 1px;
+  font-family: var(--font); /* not MapLibre's own, which every map's container sets */
   line-height: 1.25;
   transform-origin: 0% 100%;
   animation: pop 450ms var(--spring) both;

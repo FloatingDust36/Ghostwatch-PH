@@ -1,6 +1,6 @@
 import { Link, useSearch } from '@tanstack/react-router'
-import { Suspense, use, useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import Map, { type MapRef } from 'react-map-gl/maplibre'
+import { Suspense, use, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
+import Map, { Layer, Source, type MapRef } from 'react-map-gl/maplibre'
 import {
   KIND_LABELS,
   ReportError,
@@ -11,11 +11,14 @@ import {
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
 import { StatusPanel } from '../components/StatusPanel'
-import { loadPublicData, type PublicData } from '../data'
+import { loadPublicData, type Outline, type PublicData } from '../data'
 import { CenterPin } from '../map/CenterPin'
 import { currentPosition } from '../map/location'
-import { maplibre, STYLES } from '../map/maplibre'
+import { readMapColors, type RGBA } from '../map/colors'
+import { focusFeatures } from '../map/focusShape'
+import { maplibre, STREET_STYLES } from '../map/maplibre'
 import { searchMunicipalities } from '../map/municipalities'
+import { areaByCode } from '../map/placeCodes'
 import { describePlace } from '../map/places'
 import { usePlaceLookup } from '../map/usePlaceLookup'
 import { nationalCenter } from '../map/view'
@@ -85,17 +88,68 @@ function useLinkedProject(data: PublicData, contractId: string | undefined) {
   return linked
 }
 
+/** The place a report from the place card is about: its name and border (none for the country). */
+function useArea(data: PublicData, code: string | undefined) {
+  const [area, setArea] = useState<{ name: string; outline: Outline } | null>(null)
+  useEffect(() => {
+    if (!code) return
+    let live = true
+    void (async () => {
+      const found = await areaByCode(data, code)
+      if (!found || found.kind === 'country') return
+      const outline = await data.outline(found.kind, found.index)
+      if (live && outline) setArea({ name: found.name, outline })
+    })().catch(() => {
+      // The outline is a guide: without it the map still starts on the spot.
+    })
+    return () => {
+      live = false
+    }
+  }, [data, code])
+  return area
+}
+
+const css = ([r, g, b, a]: RGBA) => `rgba(${r},${g},${b},${a / 255})`
+
+/** The place's border, and the veil outside it, as the map draws a place in focus. */
+function PlaceOutline({ outline, theme }: { outline: Outline; theme: Theme }) {
+  const features = useMemo(() => focusFeatures(outline), [outline])
+  const colors = useMemo(() => readMapColors(theme), [theme])
+  return (
+    <Source id="report-place" type="geojson" data={features}>
+      <Layer
+        id="report-place-veil"
+        type="fill"
+        filter={['==', ['get', 'part'], 'veil']}
+        paint={{ 'fill-color': colors.focusVeil, 'fill-opacity': colors.focusVeilOpacity }}
+      />
+      <Layer
+        id="report-place-border"
+        type="line"
+        filter={['==', ['get', 'part'], 'border']}
+        paint={{ 'line-color': css(colors.focusBorder), 'line-width': 2.5 }}
+      />
+    </Source>
+  )
+}
+
 function ReportForm({ theme }: { theme: Theme }) {
-  const { project: contractId, lat: nearLat, lng: nearLng } = useSearch({ from: '/report' })
+  const {
+    project: contractId,
+    lat: nearLat,
+    lng: nearLng,
+    place: placeCode,
+  } = useSearch({ from: '/report' })
   const data = use(loadPublicData())
   const lookup = usePlaceLookup(data)
   const linked = useLinkedProject(data, contractId)
   const map = useRef<MapRef>(null)
   const ids = useId()
 
-  // Opened from the place card: start where the map was, close enough to pick the exact spot.
-  // The pin still has to be put where you saw it (moving the map marks it placed).
+  // Opened from the place card: start where the map was, in the place the card was about,
+  // outlined and named on the pin; moving the map puts the pin on the exact spot.
   const near = !contractId && nearLat !== undefined && nearLng !== undefined
+  const area = useArea(data, near ? placeCode : undefined)
   const [point, setPoint] = useState<Point>(() => {
     if (near) return { lng: nearLng, lat: nearLat }
     const { longitude, latitude } = nationalCenter()
@@ -116,7 +170,25 @@ function ReportForm({ theme }: { theme: Theme }) {
   useEffect(() => {
     if (linked?.at) map.current?.jumpTo({ center: [linked.at.lng, linked.at.lat], zoom: 15 })
   }, [linked])
-  const placed = pinned || Boolean(linked?.at)
+  const placed = pinned || Boolean(linked?.at) || Boolean(area)
+
+  // The place, all of it in view where it fits, around the spot the map was on.
+  useEffect(() => {
+    const target = map.current
+    // Only when the place arrives, and not once the reporter has moved the map themselves.
+    if (!area || !target || pinned || nearLat === undefined || nearLng === undefined) return
+    // A box around the spot reaching every side of the place, so all of it fits around the pin.
+    const [west, south, east, north] = area.outline.bbox
+    const across = Math.max(nearLng - west, east - nearLng)
+    const up = Math.max(nearLat - south, north - nearLat)
+    const fit = target.cameraForBounds(
+      [nearLng - across, nearLat - up, nearLng + across, nearLat + up],
+      { padding: { top: 24, right: 24, bottom: 56, left: 24 } }, // clear of the credit line
+    )
+    if (fit?.zoom !== undefined) {
+      target.jumpTo({ center: [nearLng, nearLat], zoom: Math.min(Math.max(fit.zoom, 9), 16) })
+    }
+  }, [area, nearLat, nearLng, pinned])
 
   const goTo = (at: Point, zoom: number) => {
     map.current?.flyTo({ center: [at.lng, at.lat], zoom, duration: 1200 })
@@ -215,7 +287,7 @@ function ReportForm({ theme }: { theme: Theme }) {
           <Map
             ref={map}
             mapLib={maplibre}
-            mapStyle={STYLES[theme]}
+            mapStyle={STREET_STYLES[theme]}
             initialViewState={{ longitude: point.lng, latitude: point.lat, zoom: near ? 13 : 4.5 }}
             onMoveStart={() => setMoving(true)}
             onMoveEnd={(event) => {
@@ -228,13 +300,16 @@ function ReportForm({ theme }: { theme: Theme }) {
             dragRotate={false}
             attributionControl={{ compact: true }}
           >
+            {area && <PlaceOutline outline={area.outline} theme={theme} />}
             <CenterPin lifted={moving} place={placed ? place : null} />
           </Map>
         </div>
         <p className={styles.hint}>
-          {placed
-            ? 'Move the map until the pin is on the spot.'
-            : 'Search for a place or use your location, then move the map until the pin is on the spot.'}
+          {area && !pinned
+            ? `In ${area.name}. Move the map until the pin is on the spot.`
+            : placed
+              ? 'Move the map until the pin is on the spot.'
+              : 'Search for a place or use your location, then move the map until the pin is on the spot.'}
         </p>
       </section>
 

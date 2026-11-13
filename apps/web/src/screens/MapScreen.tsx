@@ -670,7 +670,16 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           onReport={() =>
             void navigate({
               to: '/report',
-              search: view ? { lat: view.latitude, lng: view.longitude } : {},
+              // The whole country: the form starts on the whole country too. A place: there,
+              // with the place outlined.
+              search:
+                view && summary.area.kind !== 'country'
+                  ? {
+                      lat: view.latitude,
+                      lng: view.longitude,
+                      place: placeCode(summary.area).code,
+                    }
+                  : {},
             })
           }
           onSeeProjects={() =>
