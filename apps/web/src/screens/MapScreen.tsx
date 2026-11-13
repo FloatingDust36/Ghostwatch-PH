@@ -95,6 +95,7 @@ export function MapScreen() {
     <main className={styles.screen}>
       <ErrorBoundary
         key={attempt}
+        // The exact problem goes to the browser's console (React reports what a boundary caught).
         fallback={(error) => (
           <StatusPanel
             title="The map data couldn’t load"
@@ -108,7 +109,7 @@ export function MapScreen() {
           >
             <p>
               {error instanceof DataFormatError
-                ? error.message
+                ? 'The map’s files didn’t come through as expected. Try again in a moment.'
                 : 'Check your connection and try again.'}
             </p>
           </StatusPanel>

@@ -26,7 +26,7 @@ let loading: Promise<void> | null = null
 let source = ''
 
 async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url)
+  const response = await fetch(url, { cache: 'no-cache' }) // as publicData.ts httpSource
   if (!response.ok) throw new Error(`${url}: ${response.status}`)
   return response.text()
 }

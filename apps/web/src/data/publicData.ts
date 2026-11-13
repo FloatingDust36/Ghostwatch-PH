@@ -52,7 +52,9 @@ export class DataFormatError extends Error {}
 export function httpSource(baseUrl: string): DataSource {
   const base = baseUrl.replace(/\/$/, '')
   const get = async (path: string) => {
-    const response = await fetch(`${base}/${path}`)
+    // Checked with the server every time (an unchanged file answers "not modified"), whatever a
+    // browser kept: the data keeps one address and changes with each snapshot.
+    const response = await fetch(`${base}/${path}`, { cache: 'no-cache' })
     if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`)
     return response
   }
