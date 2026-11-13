@@ -5,6 +5,7 @@ import { contractorName, NOT_RECORDED, pesoExact } from '../format/record'
 import { documentName, explainRedFlags } from '../format/redFlags'
 import { gapHeight, gapText, shortDate, timeline } from '../format/timeline'
 import styles from './CardDetails.module.css'
+import page from '../components/Page.module.css'
 import type { DocumentFinding } from '../api/documents'
 import { useDocumentFindings } from '../state/documentFindings'
 import { DocumentCheck } from './DocumentCheck'
@@ -233,6 +234,79 @@ function Documents({ project }: { project: Project }) {
   )
 }
 
+/** Where a record came from, in words: the dataset it was read from, or DPWH's site itself. */
+function sourceOf(project: Project): { text: string; url?: string; license?: string } {
+  if (project.source.startsWith('huggingface.co/datasets/bettergovph/dpwh-transparency-data')) {
+    return {
+      text: 'DPWH’s transparency data, as published by BetterGov',
+      url: 'https://huggingface.co/datasets/bettergovph/dpwh-transparency-data',
+      license: 'CC0: free for anyone to use',
+    }
+  }
+  if (project.source.startsWith('api.transparency.dpwh.gov.ph')) {
+    return { text: 'DPWH’s transparency site, read directly and imported by an administrator' }
+  }
+  return { text: project.source }
+}
+
+/**
+ * Where this comes from: the record's source, when it was retrieved, and the ledger snapshot it
+ * is in; and the whole record, every field as GhostWatch publishes it, to read or download.
+ */
+function Provenance({ project }: { project: Project }) {
+  const [whole, setWhole] = useState(false)
+  const id = useId()
+  const source = sourceOf(project)
+  const json = JSON.stringify(project, null, 2)
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${project.contract_id}-ghostwatch-${project.snapshot_id}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+  return (
+    <div className={styles.provenance}>
+      <p>
+        From{' '}
+        {source.url ? (
+          <a href={source.url} target="_blank" rel="noopener noreferrer">
+            {source.text}
+          </a>
+        ) : (
+          source.text
+        )}
+        {source.license && ` (${source.license})`}, retrieved{' '}
+        {shortDate(project.retrieved_at.slice(0, 10))}. In GhostWatch’s ledger snapshot{' '}
+        {project.snapshot_id}.
+      </p>
+      <p className={styles.quietNote}>
+        The red flags are worked out from this record; the documents link to DPWH’s own files.
+      </p>
+      <div className={styles.provenanceActions}>
+        <button
+          type="button"
+          className={`${page.secondary} ${styles.compact}`}
+          aria-expanded={whole}
+          aria-controls={id}
+          onClick={() => setWhole((w) => !w)}
+        >
+          {whole ? 'Hide the whole record' : 'See the whole record'}
+        </button>
+        <button type="button" className={`${page.secondary} ${styles.compact}`} onClick={download}>
+          Download it (JSON)
+        </button>
+      </div>
+      {whole && (
+        <pre id={id} className={styles.raw} tabIndex={0} aria-label="The whole record">
+          {json}
+        </pre>
+      )}
+    </div>
+  )
+}
+
 /** The card's full record, opened a section at a time. */
 export function CardDetails({
   project,
@@ -288,6 +362,9 @@ export function CardDetails({
           <DocumentCheck findings={findings} />
         </Disclosure>
       )}
+      <Disclosure label="Where this comes from">
+        <Provenance project={project} />
+      </Disclosure>
     </div>
   )
 }
