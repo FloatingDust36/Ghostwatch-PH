@@ -62,8 +62,8 @@ export function ReportScreen() {
       <main className={styles.main}>
         <h1 className={styles.title}>Report a project</h1>
         <p className={styles.lead}>
-          Tell us what you see at a public works project. You don’t need an account, and nothing you
-          send shows who you are.
+          Tell us what you see at a public works project. You don’t need an account, nothing you
+          send shows who you are, and a reviewer checks every report before it is published.
         </p>
         <Suspense fallback={<StatusPanel title="Loading the map…" busy />}>
           <MapProvider>
@@ -405,7 +405,6 @@ function ReportForm({ theme }: { theme: Theme }) {
         <button type="submit" className={page.primary} disabled={sending}>
           {sending ? 'Sending…' : 'Send report'}
         </button>
-        <p className={styles.hint}>Reviewers check every report before any of it is published.</p>
       </section>
     </form>
   )

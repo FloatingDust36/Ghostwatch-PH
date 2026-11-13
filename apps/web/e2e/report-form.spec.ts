@@ -41,6 +41,6 @@ test('photos are added as thumbnails and removed one by one', async ({ page }) =
   await page.getByRole('button', { name: 'Remove photo 1' }).click()
   await expect(page.getByRole('img', { name: /^Photo \d:/ })).toHaveCount(1)
   await expect(
-    page.getByText('Reviewers check every report before any of it is published.'),
+    page.getByText(/a reviewer checks every report before it is published/),
   ).toBeVisible()
 })
