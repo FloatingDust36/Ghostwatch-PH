@@ -34,30 +34,34 @@ export function Legend({
           map
         </p>
       )}
-      <p className={styles.title}>
-        {grouped ? 'Places compared with the whole country' : 'Each project’s red flags'}
-      </p>
-      <ul className={styles.bars}>
-        {labels.map((label, band) => (
-          <li key={label}>
-            <i className={styles.bar} data-band={band} aria-hidden />
-            {label}
-          </li>
-        ))}
-      </ul>
-      <p className={styles.lead}>
-        {grouped
-          ? 'Taller means more red flags gathered there.'
-          : 'Each kind of red flag in a project’s record makes its column taller.'}
-        {onHowToRead && (
-          <>
-            {' '}
-            <button type="button" className={styles.how} onClick={onHowToRead}>
-              How to read this
-            </button>
-          </>
-        )}
-      </p>
+      {/* Keyed by what it explains, so it changes with the map's hand-off: fading over, its
+          columns rising as the map's do. */}
+      <div key={String(grouped)} className={styles.change}>
+        <p className={styles.title}>
+          {grouped ? 'Places compared with the whole country' : 'Each project’s red flags'}
+        </p>
+        <ul className={styles.bars}>
+          {labels.map((label, band) => (
+            <li key={label}>
+              <i className={styles.bar} data-band={band} aria-hidden />
+              {label}
+            </li>
+          ))}
+        </ul>
+        <p className={styles.lead}>
+          {grouped
+            ? 'Taller means more red flags gathered there.'
+            : 'Each kind of red flag in a project’s record makes its column taller.'}
+          {onHowToRead && (
+            <>
+              {' '}
+              <button type="button" className={styles.how} onClick={onHowToRead}>
+                How to read this
+              </button>
+            </>
+          )}
+        </p>
+      </div>
       {unmapped > 0 && (
         <p className={styles.note}>
           {number.format(unmapped)} projects have no coordinates and aren’t pinned on the map.

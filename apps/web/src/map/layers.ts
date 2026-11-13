@@ -6,7 +6,7 @@ import { inFocus, keepsColor, type Focus } from './focus'
 import type { BorderChunk } from './levelBorders'
 import type { Level } from './levels'
 import type { PlaceLabel } from './placeLabels'
-import { COLUMNS_FROM_ZOOM, hexRadiusMeters, PHILIPPINES } from './view'
+import { COLUMNS_FROM_ZOOM, columnRadiusMeters, hexRadiusMeters, PHILIPPINES } from './view'
 
 /** The sites on the map, as rows of the sites table; each column is one site. */
 export interface MappedSites {
@@ -125,6 +125,8 @@ interface LayerOptions {
   labels?: PlaceLabel[]
   /** That level: bigger places get bigger names. */
   labelLevel?: Level
+  /** Set while crossing between hex-bins and single columns. */
+  handoff?: Handoff | null
 }
 
 /**
@@ -337,69 +339,115 @@ function borderLayers({ zoom, colors, focusOutline = null, borders = [] }: Layer
   return layers
 }
 
-function siteLayers({
-  mapped,
-  zoom,
-  colors,
-  theme,
-  selected = null,
-  focus = null,
-  center,
-}: LayerOptions) {
-  const { sites, projects, average } = mapped
-  const openProject = selected !== null ? sites.project[selected] : null
-  // Hex-bins zoomed in group only the sites around the center; columns always draw them all.
-  const index =
-    zoom < COLUMNS_FROM_ZOOM && zoom >= HEX_NEAR_FROM_ZOOM && center
-      ? nearCenter(mapped.index, sites, center[0], center[1], hexReach(zoom))
-      : mapped.index
-  const position = (row: number, { target }: { target: number[] }) => {
+/** The hand-off between hex-bins and single columns (ADR 0040): how far along it is (0 to 1), which
+ * way it goes, and whether motion is reduced (then a crossfade, no sinking or rising). */
+export interface Handoff {
+  t: number
+  toColumns: boolean
+  fadeOnly: boolean
+}
+
+/** Eased, so the hand-off starts quickly and settles. */
+const easeOut = (t: number) => 1 - (1 - t) ** 3
+
+/**
+ * The projects: hex-bins below the barangay level, single columns from it. Crossing between them,
+ * the outgoing ones sink and fade while the incoming ones rise from the ground, so the group is
+ * seen opening into its projects (and closing back); with motion reduced, they only crossfade.
+ */
+function siteLayers(options: LayerOptions) {
+  const { zoom, handoff } = options
+  const grouped = zoom < COLUMNS_FROM_ZOOM
+  if (!handoff) return grouped ? hexLayers(options, zoom, 1, 1) : columnLayers(options, zoom, 1, 1)
+  const coming = easeOut(handoff.t)
+  const going = 1 - coming
+  const scale = (share: number) => (handoff.fadeOnly ? 1 : Math.max(share, 0.001))
+  // Each drawn at its own side's sizes: the last hex-bins, the first columns.
+  const hexZoom = Math.min(zoom, COLUMNS_FROM_ZOOM - 1)
+  const columnZoom = Math.max(zoom, COLUMNS_FROM_ZOOM)
+  return handoff.toColumns
+    ? [
+        ...hexLayers(options, hexZoom, scale(going), going),
+        ...columnLayers(options, columnZoom, scale(coming), coming),
+      ]
+    : [
+        ...columnLayers(options, columnZoom, scale(going), going),
+        ...hexLayers(options, hexZoom, scale(coming), coming),
+      ]
+}
+
+const position =
+  (sites: Sites) =>
+  (row: number, { target }: { target: number[] }) => {
     target[0] = sites.lng[row]
     target[1] = sites.lat[row]
     return target as [number, number]
   }
-  if (zoom < COLUMNS_FROM_ZOOM) {
-    const radius = hexRadiusMeters(zoom)
-    // With a place in focus, its sites and the rest are binned apart, the rest faded back. Both
-    // stay compared with the whole country.
-    const groups =
-      focus === null
-        ? [{ id: 'project-hexes', rows: index, opacity: 1 }]
-        : splitByFocus(index, sites, focus)
-    const { getColorValue, getElevationValue } = hexValues(sites, projects, average)
-    return groups.map(
-      ({ id, rows, opacity }) =>
-        new CountryHexagonLayer<number>({
-          id,
-          data: rows,
-          opacity,
-          getPosition: position,
-          radius,
-          coverage: 0.88,
-          extruded: true,
-          pickable: true, // clicking a hex zooms into it
-          gpuAggregation: false, // custom per-hex values below need CPU aggregation
-          getElevationValue,
-          // A fixed scale, not the tallest hex-bin in view: the same value is the same height.
-          elevationDomain: [0, HEX_HEIGHT_VALUES],
-          elevationRange: [0, HEX_HEIGHT_VALUES * HEX_RISE_PER_RADIUS * radius],
-          getColorValue,
-          // Average or below: calm. 1.5× the national rate: amber. 2× or more: red.
-          colorScaleType: 'quantize',
-          colorDomain: [average, average * 2.5],
-          colorRange: colors.bands,
-          material: { ambient: 0.6, diffuse: 0.5, shininess: 16 },
-          updateTriggers: { colorRange: theme },
-        }),
-    )
-  }
 
+function hexLayers(
+  { mapped, colors, theme, focus = null, center }: LayerOptions,
+  zoom: number,
+  elevationScale: number,
+  opacity: number,
+) {
+  const { sites, projects, average } = mapped
+  // Zoomed in, only the sites around the center are grouped.
+  const index =
+    zoom >= HEX_NEAR_FROM_ZOOM && center
+      ? nearCenter(mapped.index, sites, center[0], center[1], hexReach(zoom))
+      : mapped.index
+  const radius = hexRadiusMeters(zoom)
+  // With a place in focus, its sites and the rest are binned apart, the rest faded back. Both
+  // stay compared with the whole country.
+  const groups =
+    focus === null
+      ? [{ id: 'project-hexes', rows: index, opacity: 1 }]
+      : splitByFocus(index, sites, focus)
+  const { getColorValue, getElevationValue } = hexValues(sites, projects, average)
+  return groups.map(
+    (group) =>
+      new CountryHexagonLayer<number>({
+        id: group.id,
+        data: group.rows,
+        opacity: group.opacity * opacity,
+        getPosition: position(sites),
+        radius,
+        coverage: 0.88,
+        extruded: true,
+        elevationScale,
+        pickable: opacity === 1, // clicking a hex zooms into it; not while it hands off
+        gpuAggregation: false, // custom per-hex values below need CPU aggregation
+        getElevationValue,
+        // A fixed scale, not the tallest hex-bin in view: the same value is the same height.
+        elevationDomain: [0, HEX_HEIGHT_VALUES],
+        elevationRange: [0, HEX_HEIGHT_VALUES * HEX_RISE_PER_RADIUS * radius],
+        getColorValue,
+        // Average or below: calm. 1.5× the national rate: amber. 2× or more: red.
+        colorScaleType: 'quantize',
+        colorDomain: [average, average * 2.5],
+        colorRange: colors.bands,
+        material: { ambient: 0.6, diffuse: 0.5, shininess: 16 },
+        updateTriggers: { colorRange: theme },
+      }),
+  )
+}
+
+function columnLayers(
+  { mapped, colors, theme, selected = null, focus = null }: LayerOptions,
+  zoom: number,
+  elevationScale: number,
+  opacity: number,
+) {
+  const { sites, projects } = mapped
+  const openProject = selected !== null ? sites.project[selected] : null
   return [
     new ColumnLayer<number>({
       id: 'project-columns',
-      data: index,
-      getPosition: position,
+      data: mapped.index,
+      opacity,
+      getPosition: position(sites),
       getElevation: (row) => columnHeight(redFlagKinds(projects.redFlags[sites.project[row]])),
+      elevationScale,
       getFillColor: (row) => {
         const color = colors.bands[projects.band[sites.project[row]]]
         if (keepsColor(sites, row, focus, openProject)) return color
@@ -407,9 +455,9 @@ function siteLayers({
       },
       diskResolution: 4,
       angle: 45, // squares, aligned with the screen when the map faces north
-      radius: 40,
+      radius: columnRadiusMeters(zoom),
       extruded: true,
-      pickable: true,
+      pickable: opacity === 1,
       autoHighlight: true,
       highlightColor: colors.highlight,
       // While a card is open its column stays highlighted (hovering others is paused).

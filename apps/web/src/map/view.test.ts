@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   countryZoom,
+  columnRadiusMeters,
   hexRadiusMeters,
   isNationalView,
   nationalCenter,
@@ -46,11 +47,14 @@ describe('searchFromView', () => {
   })
 })
 
-describe('hexRadiusMeters', () => {
-  it('shrinks as you zoom in', () => {
-    const radii = [0, 1, 2, 3, 5, 6.5].map(hexRadiusMeters)
+describe('hexRadiusMeters and columnRadiusMeters', () => {
+  it('shrinks as you zoom in, the last hex-bins close to the first columns', () => {
+    const radii = [0, 1, 2, 3, 5, 6, 7].map(hexRadiusMeters)
     expect([...radii].sort((a, b) => b - a)).toEqual(radii)
-    expect(new Set(radii).size).toBe(6)
+    expect(new Set(radii).size).toBe(7)
+    expect(hexRadiusMeters(7)).toBe(250)
+    expect([8, 9, 10, 15].map(columnRadiusMeters)).toEqual([80, 56, 40, 40])
+    expect(hexRadiusMeters(7) / columnRadiusMeters(8)).toBeLessThan(4)
   })
 })
 

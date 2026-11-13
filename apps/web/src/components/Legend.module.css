@@ -95,3 +95,36 @@
     display: none;
   }
 }
+
+/* The key changes with the map's hand-off between hex-bins and columns (ADR 0040): the same
+   0.6 s, the same easing; a plain fade when the device asks for less motion. */
+.change {
+  animation: key-in 600ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.change .bar {
+  transform-origin: bottom;
+  animation: bar-rise 600ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+@keyframes key-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .change {
+    animation-duration: 250ms;
+  }
+
+  .change .bar {
+    animation: none;
+  }
+}

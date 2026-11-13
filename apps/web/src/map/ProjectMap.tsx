@@ -1,6 +1,6 @@
 import type { PickingInfo } from '@deck.gl/core'
 import { MapboxOverlay, type MapboxOverlayProps } from '@deck.gl/mapbox'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Map, {
   NavigationControl,
   useControl,
@@ -14,13 +14,14 @@ import type { PlaceFocus } from './focus'
 import type { BorderChunk } from './levelBorders'
 import type { PlaceLabel } from './placeLabels'
 import { levelAt } from './levels'
-import { projectLayers, type MappedSites } from './layers'
+import { projectLayers, type Handoff, type MappedSites } from './layers'
 import { maplibre, STYLES } from './maplibre'
 import { MyLocation } from './MyLocation'
 import { ZoomControl } from './ZoomControl'
 import type { Level } from './levels'
 import {
   appZoom,
+  columnRadiusMeters,
   COLUMNS_FROM_ZOOM,
   countryZoom,
   hexRadiusMeters,
@@ -80,7 +81,41 @@ const keepHome = (country: () => number) => (center: maplibre.LngLat, zoom: numb
 
 // Re-render only when the zoom crosses a layer boundary, not on every frame of a gesture.
 const zoomBucket = (zoom: number) =>
-  `${zoom >= COLUMNS_FROM_ZOOM ? 'columns' : `hexes-${hexRadiusMeters(zoom)}`}-${levelAt(zoom)}`
+  `${zoom >= COLUMNS_FROM_ZOOM ? `columns-${columnRadiusMeters(zoom)}` : `hexes-${hexRadiusMeters(zoom)}`}-${levelAt(zoom)}`
+
+/** How long the hand-off between hex-bins and single columns takes (ADR 0040); shorter, and only
+ * a crossfade, when the device asks for less motion. */
+const HANDOFF_MS = 600
+const HANDOFF_REDUCED_MS = 250
+
+/**
+ * The hand-off in progress when the map crosses between hex-bins and single columns: each frame
+ * of it, how far along it is. Null when nothing is handing off (and on the first draw).
+ */
+function useHandoff(grouped: boolean): Handoff | null {
+  const [handoff, setHandoff] = useState<Handoff | null>(null)
+  const was = useRef(grouped)
+  // Before the browser paints the crossing, so the new layer never shows at full size first.
+  useLayoutEffect(() => {
+    if (was.current === grouped) return
+    was.current = grouped
+    const fadeOnly = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    const duration = fadeOnly ? HANDOFF_REDUCED_MS : HANDOFF_MS
+    const toColumns = !grouped
+    let start: number | null = null
+    setHandoff({ t: 0, toColumns, fadeOnly })
+    let frame = 0
+    const step = (now: number) => {
+      start ??= now
+      const t = Math.min((now - start) / duration, 1)
+      setHandoff(t < 1 ? { t, toColumns, fadeOnly } : null)
+      if (t < 1) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [grouped])
+  return handoff
+}
 
 export function ProjectMap({
   mapped,
@@ -145,6 +180,7 @@ export function ProjectMap({
   const { [MAP_ID]: mapRef } = useMap()
   // The theme is already applied to the page here, so the tokens read are the new theme's.
   const colors = useMemo(() => readMapColors(theme), [theme])
+  const handoff = useHandoff(zoom < COLUMNS_FROM_ZOOM)
   const layers = useMemo(
     () =>
       projectLayers({
@@ -159,8 +195,9 @@ export function ProjectMap({
         center,
         labels,
         labelLevel,
+        handoff,
       }),
-    [mapped, zoom, colors, theme, selected, focus, borders, center, labels, labelLevel],
+    [mapped, zoom, colors, theme, selected, focus, borders, center, labels, labelLevel, handoff],
   )
 
   const pick = (info: PickingInfo) => {

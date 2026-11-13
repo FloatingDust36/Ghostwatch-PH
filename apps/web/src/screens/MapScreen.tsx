@@ -84,6 +84,10 @@ import { ProjectTable, ViewSwitch, type View as ScreenView } from './ProjectTabl
 import { ReportsView } from './ReportsView'
 import { Welcome } from './Welcome'
 
+/** Where the map's top bar ends, in pixels (tokens.css --bar-bottom: taller on phones). */
+const barBottom = () =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-bottom')) || 76
+
 export function MapScreen() {
   const { theme, toggle } = useTheme()
   const [attempt, setAttempt] = useState(0)
@@ -319,8 +323,8 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       },
       LABEL_SIZE[level],
       [canvas.clientWidth, canvas.clientHeight],
-      // Clear of the top bar and of the map controls down the right.
-      [80, 72, 0, 0],
+      // Clear of the top bar (two rows on phones) and of the map controls down the right.
+      [barBottom() + 4, 72, 0, 0],
     )
   }, [view, data, lookup, summary, map])
   // Where the "not pinned" badge stands: the center of the place the summary is about (none for

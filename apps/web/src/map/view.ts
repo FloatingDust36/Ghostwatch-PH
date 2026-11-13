@@ -168,12 +168,22 @@ export function searchFromView(
   }
 }
 
-/** Hex-bin size for a zoom level: about the same size on screen at every zoom. */
+/** Hex-bin size for a zoom level: about the same size on screen at every zoom, and still halving
+ * through zoom 7 (250 m), so the last hex-bins are close to the columns that replace them. */
 export function hexRadiusMeters(zoom: number): number {
   if (zoom < 1) return 16000
   if (zoom < 2) return 8000
   if (zoom < 3) return 4000
   if (zoom < 5) return 2000
-  if (zoom < 6.5) return 1000
-  return 500
+  if (zoom < 6) return 1000
+  if (zoom < 7) return 500
+  return 250
+}
+
+/** A single column's radius: wider just after the hex-bins (zoom 8: 80 m, about 8 px or more), so
+ * a project never looks like a hairline, then its true 40 m from zoom 10. */
+export function columnRadiusMeters(zoom: number): number {
+  if (zoom < 9) return 80
+  if (zoom < 10) return 56
+  return 40
 }
