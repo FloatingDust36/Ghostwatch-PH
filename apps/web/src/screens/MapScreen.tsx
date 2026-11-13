@@ -10,7 +10,7 @@ import { ThemeToggle } from '../components/ThemeToggle'
 import { TopBar } from '../components/TopBar'
 import { DATA_URL, DataFormatError, loadPublicData, retryPublicData } from '../data'
 import { CenterPin } from '../map/CenterPin'
-import { mappedSites } from '../map/layers'
+import { mappedSites, type ReportMark } from '../map/layers'
 import { BarangayIndex } from '../map/places'
 import { usePlaceLookup } from '../map/usePlaceLookup'
 import { currentPosition } from '../map/location'
@@ -63,7 +63,7 @@ import { GhostButton, GhostPanel } from './GhostPanel'
 import { ProjectCard } from './ProjectCard'
 import { UnpinnedBadge, UnpinnedList } from './Unpinned'
 import { offMapPlace, pinnedSites, projectPlace, useOpenProject } from './useOpenProject'
-import { publishedCount } from '../api/feed'
+import { publishedCount, reportCounts } from '../api/feed'
 import { ProjectTable, ViewSwitch, type View as ScreenView } from './ProjectTable'
 import { ReportsView } from './ReportsView'
 import { Welcome } from './Welcome'
@@ -159,6 +159,34 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     [matched, data, allMapped],
   )
   const matching = matched?.count ?? data.projects.count
+  // The projects with published citizen reports (by index) and how many each has, marked on the
+  // map. Extra: the map works without them.
+  const [reported, setReported] = useState<Map<number, number> | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    reportCounts()
+      .then(async (counts) => {
+        const byIndex = new Map<number, number>()
+        for (const [id, count] of counts) {
+          const index = await data.indexOf(id)
+          if (index !== undefined) byIndex.set(index, count)
+        }
+        if (!cancelled) setReported(byIndex)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [data])
+  const reportMarks = useMemo((): ReportMark[] => {
+    if (!reported || reported.size === 0) return []
+    const marks: ReportMark[] = []
+    for (const row of mapped.index) {
+      const count = reported.get(data.sites.project[row])
+      if (count) marks.push({ row, count })
+    }
+    return marks
+  }, [reported, mapped, data])
   const [unpinnedList, setUnpinnedList] = useState<{
     place: string
     projects: number[]
@@ -430,6 +458,14 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         borders={borders}
         labels={labels}
         labelLevel={view ? levelAt(view.zoom) : 'country'}
+        reportMarks={reportMarks}
+        onPickReports={(project) => {
+          void data.ids().then((ids) => {
+            close()
+            setReportQuery(ids[project])
+            showView('reports')
+          })
+        }}
       >
         {summary && badgeCenter && summary.unpinned.length > 0 && (
           <UnpinnedBadge
@@ -603,6 +639,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             showing={
               active ? { shown: mapped.projectCount, total: allMapped.projectCount } : undefined
             }
+            reports={reportMarks.length > 0}
             onHowToRead={() => setAbout(true)}
           />
         )}

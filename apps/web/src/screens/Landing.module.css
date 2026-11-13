@@ -210,6 +210,88 @@
   color: var(--muted);
 }
 
+/* What people see: the newest published citizen reports, as cards with their first photo. */
+.seen {
+  padding: 64px 0 72px;
+}
+
+.seenHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.seen h2 {
+  margin: 0;
+  font-size: clamp(26px, 2.6vw, 38px);
+  font-weight: 1000;
+  color: var(--accent);
+}
+
+.seen h2 small {
+  display: block;
+  max-width: 60ch;
+  margin-top: var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-label);
+  color: var(--muted);
+}
+
+.seenList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seenItem {
+  composes: tile from '../styles/tile.module.css';
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+}
+
+.seenItem img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.seenText {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.seenMeta {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.seenMeta a {
+  color: var(--accent);
+  font-weight: var(--weight-label);
+}
+
+/* Up to five lines; the whole report is a click away in the Reports view. */
+.seenBody {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+}
+
 /* The evidence, at night, under a slow searching beam. The band stays dark in both themes. */
 .night {
   position: relative;

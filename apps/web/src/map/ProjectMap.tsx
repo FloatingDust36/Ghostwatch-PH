@@ -14,7 +14,13 @@ import type { PlaceFocus } from './focus'
 import type { BorderChunk } from './levelBorders'
 import type { PlaceLabel } from './placeLabels'
 import { levelAt } from './levels'
-import { projectLayers, type Handoff, type MappedSites } from './layers'
+import {
+  projectLayers,
+  REPORT_MARK_LAYERS,
+  type Handoff,
+  type MappedSites,
+  type ReportMark,
+} from './layers'
 import { maplibre, STYLES } from './maplibre'
 import { MyLocation } from './MyLocation'
 import { ZoomControl } from './ZoomControl'
@@ -136,6 +142,8 @@ export function ProjectMap({
   styles = STYLES,
   onDrag,
   compact = false,
+  reportMarks,
+  onPickReports,
   children,
 }: {
   mapped: MappedSites
@@ -167,6 +175,10 @@ export function ProjectMap({
   onDrag?: () => void
   /** A small map (the report form's): the zoom bar without its list of levels. */
   compact?: boolean
+  /** The sites of projects with published citizen reports, marked with how many. */
+  reportMarks?: ReportMark[]
+  /** A report mark was clicked: its project (an index into the projects). */
+  onPickReports?: (project: number) => void
   /** Things placed on the map itself (markers). */
   children?: ReactNode
 }) {
@@ -205,14 +217,30 @@ export function ProjectMap({
         labels,
         labelLevel,
         handoff,
+        reportMarks,
       }),
-    [mapped, zoom, colors, theme, selected, focus, borders, center, labels, labelLevel, handoff],
+    [
+      mapped,
+      zoom,
+      colors,
+      theme,
+      selected,
+      focus,
+      borders,
+      center,
+      labels,
+      labelLevel,
+      handoff,
+      reportMarks,
+    ],
   )
 
   const pick = (info: PickingInfo) => {
     // The columns' data is a typed array, which deck.gl doesn't return as info.object; its
     // position (info.index) leads back to the site.
-    if (info.layer?.id === 'project-columns' && info.index >= 0) {
+    if (info.layer && REPORT_MARK_LAYERS.includes(info.layer.id) && info.object) {
+      onPickReports?.(mapped.sites.project[(info.object as ReportMark).row])
+    } else if (info.layer?.id === 'project-columns' && info.index >= 0) {
       onPickSite(mapped.index[info.index], { x: info.x, y: info.y })
     } else if (info.layer?.id.startsWith('project-hexes') && info.coordinate) {
       // A grouped area: zoom in until its projects show as single columns.

@@ -18,6 +18,7 @@ export function Legend({
   grouped,
   unmapped,
   showing,
+  reports = false,
   onHowToRead,
 }: {
   bands: readonly string[]
@@ -25,6 +26,8 @@ export function Legend({
   unmapped: number
   /** Set while filters are on: how many mapped projects the map is drawing. */
   showing?: { shown: number; total: number }
+  /** Whether the map marks projects with published citizen reports. */
+  reports?: boolean
   /** Opens "About this map". */
   onHowToRead?: () => void
 }) {
@@ -74,6 +77,14 @@ export function Legend({
           )}
         </p>
       </div>
+      {reports && (
+        <p className={styles.reports}>
+          <i className={styles.disc} aria-hidden>
+            2
+          </i>
+          Published citizen reports on a project. Tap to read them.
+        </p>
+      )}
       {unmapped > 0 && (
         <p className={styles.note}>
           {number.format(unmapped)} projects have no coordinates and aren’t pinned on the map.

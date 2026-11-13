@@ -15,6 +15,9 @@ export interface MapColors {
   /** The places' names, and the halo that keeps them readable over columns. */
   labelText: RGBA
   labelHalo: RGBA
+  /** The mark on a project with published citizen reports: its disc, and its ring and count. */
+  markFill: RGBA
+  markInk: RGBA
 }
 
 export function hexToRgba(hex: string, alpha = 255): RGBA {
@@ -44,5 +47,7 @@ export function readMapColors(
     borderLine: token('--text', 115), // 45%
     labelText: token('--text'),
     labelHalo: token('--surface', 235),
+    markFill: token('--surface'),
+    markInk: token('--accent'),
   }
 }

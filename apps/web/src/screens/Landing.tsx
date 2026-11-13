@@ -1,10 +1,12 @@
 import { Link } from '@tanstack/react-router'
-import { Suspense, use } from 'react'
+import { Suspense, use, useEffect, useState } from 'react'
+import { latestReports, photoUrl, type PublishedReport } from '../api/feed'
 import { CountryOfSites } from '../components/CountryOfSites'
 import { PageBar } from '../components/PageBar'
 import page from '../components/Page.module.css'
 import { loadPublicData, type Project, type PublicData } from '../data'
 import { pesoExact, statusText } from '../format/record'
+import { shortDate } from '../format/timeline'
 import { homeFacts, LIT_RECORD, pesoBillions } from '../state/home'
 import { useTheme } from '../theme/useTheme'
 import styles from './Landing.module.css'
@@ -17,7 +19,8 @@ const CONTEXT_SOURCE =
 
 /**
  * The home page (ADR 0039, design.md "Home page"): loud and civic, Filipino first. The question,
- * beside the country drawn from the records; what the records say; the evidence at night; how it
+ * beside the country drawn from the records; what the records say; what people see (the newest
+ * published citizen reports); the evidence at night; how it
  * works; what a red flag is and isn't; the call to watch over it together; the sources. Every
  * number is counted from the data. Nothing here accuses anyone: a red flag is a reason to look.
  */
@@ -76,6 +79,7 @@ export function Landing() {
 
         <Suspense fallback={<p className={styles.loading}>Counting the projects…</p>}>
           <WhatTheRecordsSay />
+          <LatestReports />
         </Suspense>
 
         <section className={styles.night} aria-labelledby="context">
@@ -240,6 +244,76 @@ function WhatTheRecordsSay() {
             </p>
           </article>
         </div>
+      </div>
+    </section>
+  )
+}
+
+/** How many of the newest published reports the home page shows. */
+const LATEST = 3
+
+/**
+ * What people see: the newest published citizen reports, beside what the records say. Shown only
+ * once there are some; the page reads the same without it.
+ */
+function LatestReports() {
+  const [reports, setReports] = useState<PublishedReport[]>([])
+  useEffect(() => {
+    let cancelled = false
+    latestReports(LATEST)
+      .then((list) => !cancelled && setReports(list))
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  if (reports.length === 0) return null
+  return (
+    <section className={styles.seen} aria-labelledby="seen">
+      <div className={styles.inner}>
+        <div className={styles.seenHead}>
+          <h2 id="seen">
+            <span lang="fil">Ang nakikita ng mga tao</span>
+            <small>
+              What people see on the ground: the newest citizen reports, each checked by a reviewer
+              before it was published
+            </small>
+          </h2>
+          <Link to="/map" search={{ view: 'reports' }} className={page.secondary}>
+            All citizen reports
+          </Link>
+        </div>
+        <ol className={styles.seenList} aria-label="Newest citizen reports">
+          {reports.map((report) => (
+            <li key={report.report_id} className={styles.seenItem}>
+              {report.photo_paths[0] && (
+                <img
+                  src={photoUrl(report.photo_paths[0])}
+                  alt="A photo with this report"
+                  loading="lazy"
+                />
+              )}
+              <div className={styles.seenText}>
+                <p className={styles.seenMeta}>
+                  {report.place_name ?? 'Place not named'} ·{' '}
+                  {shortDate(report.published_at.slice(0, 10))}
+                </p>
+                <p className={styles.seenBody}>{report.body}</p>
+                <p className={styles.seenMeta}>
+                  {report.contract_id && (
+                    <>
+                      <Link to="/map" search={{ project: report.contract_id }}>
+                        Project {report.contract_id}
+                      </Link>{' '}
+                      ·{' '}
+                    </>
+                  )}
+                  One citizen’s account, not a finding
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   )

@@ -30,6 +30,32 @@ export async function publishedReports(project?: string): Promise<PublishedRepor
   return data as PublishedReport[]
 }
 
+/** The newest published reports, for the home page. */
+export async function latestReports(count: number): Promise<PublishedReport[]> {
+  const { data, error } = await supabase()
+    .from('published_reports')
+    .select('*')
+    .order('published_at', { ascending: false })
+    .limit(count)
+  if (error) throw new Error('The reports couldn’t be loaded.')
+  return data as PublishedReport[]
+}
+
+/** The projects with published reports, each with how many (for the map's marks). */
+export async function reportCounts(): Promise<Map<string, number>> {
+  const { data, error } = await supabase()
+    .from('published_reports')
+    .select('contract_id')
+    .not('contract_id', 'is', null)
+    .limit(10_000)
+  if (error) throw error
+  const counts = new Map<string, number>()
+  for (const { contract_id } of data as { contract_id: string }[]) {
+    counts.set(contract_id, (counts.get(contract_id) ?? 0) + 1)
+  }
+  return counts
+}
+
 /** How many published reports a project has (for its card). */
 export async function publishedCount(project: string): Promise<number> {
   const { count, error } = await supabase()
