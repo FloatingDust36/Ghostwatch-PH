@@ -19,7 +19,12 @@ export interface QueueItem {
   contract_id: string | null
   excerpt: string
   photos: number
+  /** When it last changed (decided reports only). */
+  changed_at?: string
 }
+
+/** Which reports the list shows: those waiting for a reviewer, or decided ones looked back at. */
+export type ReportFilter = 'waiting' | 'published' | 'not_published' | 'closed' | 'all'
 
 export interface OpenedReport {
   id: number
@@ -35,6 +40,15 @@ export interface OpenedReport {
   match_confidence: number | null
   match_candidates: Candidate[]
   photos: { position: number; content_type: string; url: string }[]
+  history: { status: ReportStatus; reason: string | null; at: string }[]
+  /** What the public sees, once published. */
+  published: {
+    body: string
+    place_name: string | null
+    contract_id: string | null
+    photo_paths: string[]
+    published_at: string
+  } | null
 }
 
 /** A project near the report's pin, as the matching rules scored it. */
@@ -79,13 +93,15 @@ export interface AuditEntry {
   actor_email: string | null
 }
 
-export type RejectReason = 'names_person' | 'not_public_works' | 'duplicate' | 'not_enough_detail'
+export type RejectReason =
+  'names_person' | 'not_public_works' | 'duplicate' | 'not_enough_detail' | 'own'
 
 export const REJECT_REASONS: Record<RejectReason, string> = {
   names_person: 'It names or shows a private person',
   not_public_works: 'It isn’t about a public works project',
   duplicate: 'It repeats a report already sent',
   not_enough_detail: 'Not enough detail to check',
+  own: 'Another reason (write it)',
 }
 
 /** The admin screen's projects (A17, docs/specs/A17-import-run-publish.md). */
@@ -223,6 +239,9 @@ export function staffApi(token: string, fetcher = fetch) {
   return {
     session: () => call<Me>('POST', '/staff/session'),
     queue: () => call<QueueItem[]>('GET', '/staff/queue'),
+    /** Reports by status, newest first: decided ones, to look back at. */
+    reports: (status: Exclude<ReportFilter, 'waiting'>) =>
+      call<QueueItem[]>('GET', `/staff/reports?status=${status}`),
     open: (id: number) => call<OpenedReport>('GET', `/staff/reports/${id}`),
     publish: (
       id: number,
@@ -233,8 +252,8 @@ export function staffApi(token: string, fetcher = fetch) {
         contract_id: string | null
       },
     ) => call<{ status: string }>('POST', `/staff/reports/${id}/publish`, decision),
-    reject: (id: number, reason: RejectReason) =>
-      call<{ status: string }>('POST', `/staff/reports/${id}/reject`, { reason }),
+    reject: (id: number, reason: RejectReason, text?: string) =>
+      call<{ status: string }>('POST', `/staff/reports/${id}/reject`, { reason, text }),
     members: () => call<Member[]>('GET', '/staff/members'),
     invite: (email: string, role: Role) => call<Invited>('POST', '/staff/members', { email, role }),
     resendInvite: (userId: string) => call<Invited>('POST', `/staff/members/${userId}/resend`),

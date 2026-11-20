@@ -58,7 +58,22 @@ class Publish(BaseModel):
 
 
 class Reject(BaseModel):
-    reason: Literal["names_person", "not_public_works", "duplicate", "not_enough_detail"]
+    reason: Literal["names_person", "not_public_works", "duplicate", "not_enough_detail", "own"]
+    # The reviewer's own words, for "own": what the reporter reads on the track page.
+    text: str | None = Field(default=None, max_length=300)
+
+    def told(self) -> str:
+        """What the reporter is told."""
+        if self.reason != "own":
+            return REASONS[self.reason]
+        own = (self.text or "").strip()
+        if len(own) < 10:
+            raise HTTPException(422, "Write the reason in at least 10 characters.")
+        return own
+
+
+# The decided reports a reviewer can look back at, by status.
+PastStatus = Literal["published", "not_published", "closed", "all"]
 
 
 class Invite(BaseModel):
@@ -83,6 +98,12 @@ def add_staff_routes(app: FastAPI, db: Supabase) -> None:
     def queue(request: Request) -> list:
         staff_member(db, request)
         return db.rpc("moderation_queue", {})
+
+    @app.get("/staff/reports")
+    def past_reports(request: Request, status: PastStatus = "all") -> list:
+        """Reports by status, newest first, for looking back at decided ones."""
+        staff_member(db, request)
+        return db.rpc("report_list", {"p_status": status})
 
     @app.get("/staff/reports/{report_id}")
     def open_report(report_id: int, request: Request) -> dict:
@@ -136,9 +157,9 @@ def add_staff_routes(app: FastAPI, db: Supabase) -> None:
     @app.post("/staff/reports/{report_id}/reject")
     def reject(report_id: int, decision: Reject, request: Request) -> dict:
         me = staff_member(db, request)
+        told = decision.told()
         done = db.rpc(
-            "reject_report",
-            {"p_actor": me.user_id, "p_report_id": report_id, "p_reason": REASONS[decision.reason]},
+            "reject_report", {"p_actor": me.user_id, "p_report_id": report_id, "p_reason": told}
         )
         if not done:
             raise HTTPException(409, "This report already has a decision, or doesn’t exist.")

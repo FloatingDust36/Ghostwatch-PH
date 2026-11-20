@@ -78,7 +78,9 @@ export function describe(entry: AuditEntry): string {
       return `Published ${report}${notes.length ? ` (${notes.join(', ')})` : ''}`
     }
     case 'reject_report': {
-      const reason = REJECT_REASONS[d.reason as RejectReason]
+      // The sentence the reporter was told (a preset's, or the reviewer's own words).
+      const told = typeof d.reason === 'string' ? d.reason : null
+      const reason = REJECT_REASONS[told as RejectReason] ?? told?.replace(/\.$/, '')
       return `Didn’t publish ${report}${reason ? `: ${lowerFirst(reason)}` : ''}`
     }
     case 'set_staff': {

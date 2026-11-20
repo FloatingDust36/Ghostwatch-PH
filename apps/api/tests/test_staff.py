@@ -103,6 +103,40 @@ def test_not_publishing_tells_the_reporter_why(client, accounts):
     assert tracked["published"] is None
 
 
+def test_a_reviewer_can_give_a_reason_of_their_own(client, accounts):
+    code = send(client)
+    rid = report_id(client, accounts, code)
+    staff = as_(accounts, "reviewer")
+    short = {"reason": "own", "text": "No."}
+    assert client.post(f"/staff/reports/{rid}/reject", json=short, headers=staff).status_code == 422
+    own = {"reason": "own", "text": "The photo shows a private house, not the dike."}
+    assert client.post(f"/staff/reports/{rid}/reject", json=own, headers=staff).status_code == 200
+    tracked = client.get(f"/track/{code}").json()
+    assert tracked["history"][-1]["reason"] == own["text"]
+
+
+def test_decided_reports_can_be_listed_and_opened_again(client, accounts):
+    code = send(client)
+    rid = report_id(client, accounts, code)
+    staff = as_(accounts, "reviewer")
+    reason = {"reason": "duplicate"}
+    assert (
+        client.post(f"/staff/reports/{rid}/reject", json=reason, headers=staff).status_code == 200
+    )
+    waiting = [r["id"] for r in client.get("/staff/queue", headers=staff).json()]
+    assert rid not in waiting  # decided: no longer waiting
+    past = client.get("/staff/reports?status=not_published", headers=staff).json()
+    assert rid in [r["id"] for r in past] and past[0]["changed_at"]
+    assert all(r["status"] == "not_published" for r in past)
+    every = [r["id"] for r in client.get("/staff/reports", headers=staff).json()]
+    assert rid in every
+    assert client.get("/staff/reports?status=nonsense", headers=staff).status_code == 422
+    opened = client.get(f"/staff/reports/{rid}", headers=staff).json()
+    assert opened["status"] == "not_published"
+    assert opened["history"][-1]["reason"] == "It repeats a report that was already sent."
+    assert opened["published"] is None
+
+
 def test_only_administrators_manage_staff_and_read_the_audit_log(client, accounts, no_email):
     reviewer, admin = as_(accounts, "reviewer"), as_(accounts, "administrator")
     assert client.get("/staff/members", headers=reviewer).status_code == 403

@@ -9,8 +9,10 @@ import {
   type OpenedReport,
   type QueueItem,
   type RejectReason,
+  type ReportFilter,
   type StaffApi,
 } from '../api/staff'
+import { photoUrl } from '../api/feed'
 import { arrivedFor, arrivedToSetPassword, linkFailed, supabase } from '../api/supabase'
 import { Backdrop } from '../components/Backdrop'
 import page from '../components/Page.module.css'
@@ -140,6 +142,8 @@ function StaffHome({
   const [queue, setQueue] = useState<QueueItem[] | null>(null)
   const [queueProblem, setQueueProblem] = useState<string | null>(null)
   const [queueVersion, setQueueVersion] = useState(0)
+  // Which reports the list shows: waiting (to review), or decided ones looked back at.
+  const [filter, setFilter] = useState<ReportFilter>('waiting')
   useEffect(() => {
     let cancelled = false
     api
@@ -227,7 +231,15 @@ function StaffHome({
       <div key={`${tab}-${opened ?? ''}-${openedProject ?? ''}`} className={styles.panel}>
         {tab === 'queue' &&
           (opened === null ? (
-            <Queue items={queue} problem={queueProblem} onOpen={setOpened} />
+            <Queue
+              key={filter}
+              api={api}
+              filter={filter}
+              onFilter={setFilter}
+              waiting={queue}
+              problem={queueProblem}
+              onOpen={setOpened}
+            />
           ) : (
             <Moderate
               api={api}
@@ -263,92 +275,159 @@ function messageOf(error: unknown): string {
   return error instanceof StaffError ? error.message : 'Something went wrong. Please try again.'
 }
 
+const FILTER_LABELS: Record<ReportFilter, string> = {
+  waiting: 'Waiting',
+  published: 'Published',
+  not_published: 'Not published',
+  closed: 'Closed',
+  all: 'All',
+}
+const FILTERS: ReportFilter[] = ['waiting', 'published', 'not_published', 'all']
+
+/** Statuses still waiting for a reviewer's decision. */
+const isWaiting = (status: string) => status === 'received' || status === 'under_review'
+
+/** Reports to review (the waiting ones, oldest first), or decided ones to look back at. */
 function Queue({
-  items,
+  api,
+  filter,
+  onFilter,
+  waiting,
   problem,
   onOpen,
 }: {
-  items: QueueItem[] | null
+  api: StaffApi
+  filter: ReportFilter
+  onFilter: (filter: ReportFilter) => void
+  waiting: QueueItem[] | null
   problem: string | null
   onOpen: (id: number) => void
 }) {
+  const [past, setPast] = useState<QueueItem[] | null>(null)
+  const [pastProblem, setPastProblem] = useState<string | null>(null)
+  useEffect(() => {
+    if (filter === 'waiting') return
+    let cancelled = false
+    api
+      .reports(filter)
+      .then((list) => !cancelled && setPast(list))
+      .catch((error: unknown) => !cancelled && setPastProblem(messageOf(error)))
+    return () => {
+      cancelled = true
+    }
+  }, [api, filter])
+  const items = filter === 'waiting' ? waiting : past
+  const listProblem = filter === 'waiting' ? problem : pastProblem
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<ReportSort>('oldest') // the order to review them in
-  if (problem && !items) return <p className={form.problem}>{problem}</p>
-  if (!items) return <Skeleton label="Loading the reports" shape="list" />
-  if (items.length === 0) {
-    return (
+  // Waiting ones in the order to review them; decided ones newest first.
+  const [sort, setSort] = useState<ReportSort>(filter === 'waiting' ? 'oldest' : 'newest')
+
+  const filters = (
+    <div className={styles.filters} role="group" aria-label="Show">
+      {FILTERS.map((f) => (
+        <button key={f} type="button" aria-pressed={filter === f} onClick={() => onFilter(f)}>
+          {FILTER_LABELS[f]}
+        </button>
+      ))}
+    </div>
+  )
+  let content
+  if (listProblem && !items) content = <p className={form.problem}>{listProblem}</p>
+  else if (!items) content = <Skeleton label="Loading the reports" shape="list" />
+  else if (items.length === 0) {
+    content = (
       <div className={styles.empty}>
         <svg viewBox="0 0 24 24" aria-hidden>
           <path d="M5 12.5l4.2 4.2L19 7" />
         </svg>
-        <h2>All caught up</h2>
-        <p>No reports are waiting for a reviewer. New ones appear here as citizens send them.</p>
+        {filter === 'waiting' ? (
+          <>
+            <h2>All caught up</h2>
+            <p>
+              No reports are waiting for a reviewer. New ones appear here as citizens send them.
+            </p>
+          </>
+        ) : (
+          <>
+            <h2>None yet</h2>
+            <p>No reports are {FILTER_LABELS[filter].toLowerCase()} yet.</p>
+          </>
+        )}
       </div>
     )
+  } else {
+    const shown = searchAndSort(
+      items,
+      (item) => ({
+        at: item.sent_at,
+        place: item.place_name,
+        project: item.contract_id,
+        text: item.excerpt,
+      }),
+      query,
+      sort,
+    )
+    content = (
+      <>
+        <ReportListControls
+          query={query}
+          onQuery={setQuery}
+          sort={sort}
+          onSort={setSort}
+          shown={shown.length}
+          total={items.length}
+        />
+        <ul
+          className={styles.queue}
+          aria-label={filter === 'waiting' ? 'Reports to review' : 'Reports'}
+        >
+          {shown.map((item) => (
+            <li key={item.id}>
+              <button type="button" className={styles.item} onClick={() => onOpen(item.id)}>
+                <span className={styles.itemMain}>
+                  <span className={styles.itemTop}>
+                    <span className={styles.number}>#{item.id}</span>
+                    <span className={styles.status} data-status={item.status}>
+                      {STATUS_LABELS[item.status]}
+                    </span>
+                    <time dateTime={item.sent_at}>{shortDate(item.sent_at.slice(0, 10))}</time>
+                  </span>
+                  <strong className={styles.place}>{item.place_name ?? 'Place not named'}</strong>
+                  <span className={styles.excerpt}>{item.excerpt}…</span>
+                </span>
+                <span className={styles.itemSide}>
+                  {item.contract_id ? (
+                    <span className={styles.project}>{item.contract_id}</span>
+                  ) : (
+                    <span className={styles.noProject}>No project named</span>
+                  )}
+                  <span className={styles.photoCount}>
+                    <svg viewBox="0 0 24 24" aria-hidden>
+                      <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+                      <circle cx="12" cy="13" r="3.5" />
+                    </svg>
+                    {item.photos === 0
+                      ? 'No photos'
+                      : `${item.photos} photo${item.photos > 1 ? 's' : ''}`}
+                  </span>
+                  <span className={styles.go}>
+                    {isWaiting(item.status) ? 'Review' : 'Open'}
+                    <svg viewBox="0 0 24 24" aria-hidden>
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
   }
-  const shown = searchAndSort(
-    items,
-    (item) => ({
-      at: item.sent_at,
-      place: item.place_name,
-      project: item.contract_id,
-      text: item.excerpt,
-    }),
-    query,
-    sort,
-  )
   return (
     <div className={styles.queueArea}>
-      <ReportListControls
-        query={query}
-        onQuery={setQuery}
-        sort={sort}
-        onSort={setSort}
-        shown={shown.length}
-        total={items.length}
-      />
-      <ul className={styles.queue} aria-label="Reports to review">
-        {shown.map((item) => (
-          <li key={item.id}>
-            <button type="button" className={styles.item} onClick={() => onOpen(item.id)}>
-              <span className={styles.itemMain}>
-                <span className={styles.itemTop}>
-                  <span className={styles.number}>#{item.id}</span>
-                  <span className={styles.status} data-status={item.status}>
-                    {STATUS_LABELS[item.status]}
-                  </span>
-                  <time dateTime={item.sent_at}>{shortDate(item.sent_at.slice(0, 10))}</time>
-                </span>
-                <strong className={styles.place}>{item.place_name ?? 'Place not named'}</strong>
-                <span className={styles.excerpt}>{item.excerpt}…</span>
-              </span>
-              <span className={styles.itemSide}>
-                {item.contract_id ? (
-                  <span className={styles.project}>{item.contract_id}</span>
-                ) : (
-                  <span className={styles.noProject}>No project named</span>
-                )}
-                <span className={styles.photoCount}>
-                  <svg viewBox="0 0 24 24" aria-hidden>
-                    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
-                    <circle cx="12" cy="13" r="3.5" />
-                  </svg>
-                  {item.photos === 0
-                    ? 'No photos'
-                    : `${item.photos} photo${item.photos > 1 ? 's' : ''}`}
-                </span>
-                <span className={styles.go}>
-                  Review
-                  <svg viewBox="0 0 24 24" aria-hidden>
-                    <path d="M9 6l6 6-6 6" />
-                  </svg>
-                </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {filters}
+      {content}
     </div>
   )
 }
@@ -361,6 +440,7 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
   const [photos, setPhotos] = useState<number[]>([])
   const [project, setProject] = useState('')
   const [reason, setReason] = useState<RejectReason | ''>('')
+  const [ownReason, setOwnReason] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -416,6 +496,7 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
       </section>
     )
   }
+  const decided = !isWaiting(report.status)
   return (
     <section className={styles.moderate} aria-label={`Report ${id}`}>
       <div className={styles.moderateHead}>
@@ -438,7 +519,14 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
             {report.place_name ?? 'Place not named'} ({report.latitude.toFixed(5)},{' '}
             {report.longitude.toFixed(5)})
           </p>
-          {report.photos.length > 0 && (
+          {report.photos.length > 0 && decided && (
+            <div className={styles.photos}>
+              {report.photos.map((p) => (
+                <img key={p.position} src={p.url} alt={`Photo ${p.position} from the report`} />
+              ))}
+            </div>
+          )}
+          {report.photos.length > 0 && !decided && (
             <fieldset className={styles.photos}>
               <legend className={form.label}>Photos</legend>
               {report.photos.map((p) => (
@@ -463,117 +551,189 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
             </fieldset>
           )}
         </div>
-        <div className={styles.card}>
-          <h2>To publish</h2>
-          <p className={form.hint}>
-            Remove names of private persons, house and plate numbers, and anything that could
-            identify the reporter. Keep what can be checked.
-          </p>
-          <label className={form.label} htmlFor={`${ids}-body`}>
-            Text
-          </label>
-          <textarea
-            id={`${ids}-body`}
-            className={form.textarea}
-            rows={8}
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-          />
-          <fieldset className={styles.projects}>
-            <legend className={form.label}>Which project is it about?</legend>
+        {decided ? (
+          <Decision report={report} />
+        ) : (
+          <div className={styles.card}>
+            <h2>To publish</h2>
             <p className={form.hint}>
-              {report.contract_id
-                ? `The reporter named ${report.contract_id}.`
-                : report.matched_contract_id
-                  ? `Suggested: ${report.matched_contract_id}, clearly the closest and best-worded.`
-                  : 'No candidate was clearly ahead: choose one, or none.'}
+              Remove names of private persons, house and plate numbers, and anything that could
+              identify the reporter. Keep what can be checked.
             </p>
-            {report.match_candidates.map((c) => (
-              <label key={c.contract_id} className={styles.candidate}>
+            <label className={form.label} htmlFor={`${ids}-body`}>
+              Text
+            </label>
+            <textarea
+              id={`${ids}-body`}
+              className={form.textarea}
+              rows={8}
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+            />
+            <fieldset className={styles.projects}>
+              <legend className={form.label}>Which project is it about?</legend>
+              <p className={form.hint}>
+                {report.contract_id
+                  ? `The reporter named ${report.contract_id}.`
+                  : report.match_candidates.length > 0
+                    ? 'Projects near the pin, nearest first. Pick the one this report is about, or None of these.'
+                    : 'No project has a site near the pin.'}
+              </p>
+              {[...report.match_candidates]
+                .sort((a, b) => a.distance_km - b.distance_km)
+                .map((c) => (
+                  <label key={c.contract_id} className={styles.candidate}>
+                    <input
+                      type="radio"
+                      name={`${ids}-project`}
+                      checked={project === c.contract_id}
+                      onChange={() => setProject(c.contract_id)}
+                    />
+                    <span>
+                      <span>
+                        <strong>{c.contract_id}</strong>
+                        {c.contract_id === report.matched_contract_id && (
+                          <span className={styles.suggested}>Suggested</span>
+                        )}{' '}
+                        · {c.distance_km.toFixed(2)} km away · {c.status}
+                      </span>
+                      <span className={form.hint}>{c.description}</span>
+                    </span>
+                  </label>
+                ))}
+              <label className={styles.candidate}>
                 <input
                   type="radio"
                   name={`${ids}-project`}
-                  checked={project === c.contract_id}
-                  onChange={() => setProject(c.contract_id)}
+                  checked={project === ''}
+                  onChange={() => setProject('')}
                 />
-                <span>
-                  <span>
-                    <strong>{c.contract_id}</strong> · {c.distance_km.toFixed(2)} km away ·{' '}
-                    {c.status}
-                  </span>
-                  <span className={form.hint}>{c.description}</span>
-                </span>
+                <span>None of these, or not a listed project</span>
               </label>
-            ))}
-            <label className={styles.candidate}>
-              <input
-                type="radio"
-                name={`${ids}-project`}
-                checked={project === ''}
-                onChange={() => setProject('')}
-              />
-              <span>None of these, or not a listed project</span>
+            </fieldset>
+            <label className={form.label} htmlFor={`${ids}-place`}>
+              Place
             </label>
-          </fieldset>
-          <label className={form.label} htmlFor={`${ids}-place`}>
-            Place
-          </label>
-          <input
-            id={`${ids}-place`}
-            className={form.input}
-            value={place}
-            onChange={(event) => setPlace(event.target.value)}
-          />
-          <button
-            type="button"
-            className={page.primary}
-            disabled={busy || body.trim().length < 20}
-            onClick={() =>
-              void decide(() =>
-                api.publish(id, {
-                  body: body.trim(),
-                  place_name: place.trim() || null,
-                  photos,
-                  contract_id: project || null,
-                }),
-              )
-            }
-          >
-            Publish
-          </button>
-          <div className={styles.reject}>
-            <label className={form.label} htmlFor={`${ids}-reason`}>
-              Or don’t publish, because
-            </label>
-            <select
-              id={`${ids}-reason`}
+            <input
+              id={`${ids}-place`}
               className={form.input}
-              value={reason}
-              onChange={(event) => setReason(event.target.value as RejectReason | '')}
-            >
-              <option value="">Choose the reason the reporter will see</option>
-              {Object.entries(REJECT_REASONS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              value={place}
+              onChange={(event) => setPlace(event.target.value)}
+            />
             <button
               type="button"
-              className={page.secondary}
-              disabled={busy || !reason}
-              onClick={() => reason && void decide(() => api.reject(id, reason))}
+              className={page.primary}
+              disabled={busy || body.trim().length < 20}
+              onClick={() =>
+                void decide(() =>
+                  api.publish(id, {
+                    body: body.trim(),
+                    place_name: place.trim() || null,
+                    photos,
+                    contract_id: project || null,
+                  }),
+                )
+              }
             >
-              Don’t publish
+              Publish
             </button>
+            <div className={styles.reject}>
+              <label className={form.label} htmlFor={`${ids}-reason`}>
+                Or don’t publish, because
+              </label>
+              <select
+                id={`${ids}-reason`}
+                className={form.input}
+                value={reason}
+                onChange={(event) => setReason(event.target.value as RejectReason | '')}
+              >
+                <option value="">Choose the reason the reporter will see</option>
+                {Object.entries(REJECT_REASONS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              {reason === 'own' && (
+                <>
+                  <label className={form.label} htmlFor={`${ids}-own`}>
+                    The reason, in your words
+                  </label>
+                  <textarea
+                    id={`${ids}-own`}
+                    className={form.textarea}
+                    rows={3}
+                    maxLength={300}
+                    placeholder="What the reporter will read on the track page"
+                    value={ownReason}
+                    onChange={(event) => setOwnReason(event.target.value)}
+                  />
+                </>
+              )}
+              <button
+                type="button"
+                className={page.secondary}
+                disabled={busy || !reason || (reason === 'own' && ownReason.trim().length < 10)}
+                onClick={() =>
+                  reason &&
+                  void decide(() =>
+                    api.reject(id, reason, reason === 'own' ? ownReason.trim() : undefined),
+                  )
+                }
+              >
+                Don’t publish
+              </button>
+            </div>
+            {problem && (
+              <p className={form.problem} role="alert">
+                {problem}
+              </p>
+            )}
           </div>
-          {problem && (
-            <p className={form.problem} role="alert">
-              {problem}
-            </p>
-          )}
-        </div>
+        )}
       </div>
     </section>
+  )
+}
+
+/** A decided report: what was published, or why not, and its history. Read only. */
+function Decision({ report }: { report: OpenedReport }) {
+  const published = report.published
+  const reason = report.history.findLast((step) => step.reason)?.reason
+  return (
+    <div className={styles.card}>
+      <h2>{STATUS_LABELS[report.status]}</h2>
+      {published ? (
+        <>
+          <p className={styles.original}>{published.body}</p>
+          <p className={form.hint}>
+            {[published.place_name, published.contract_id && `Project ${published.contract_id}`]
+              .filter(Boolean)
+              .join(' · ') || 'No place or project'}
+          </p>
+          {published.photo_paths.length > 0 && (
+            <div className={styles.photos}>
+              {published.photo_paths.map((path, k) => (
+                <img key={path} src={photoUrl(path)} alt={`Published photo ${k + 1}`} />
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        reason && (
+          <p>
+            <strong>The reporter was told:</strong> {reason}
+          </p>
+        )
+      )}
+      <ol className={styles.history} aria-label="History">
+        {report.history.map((step, k) => (
+          <li key={k}>
+            <span>{STATUS_LABELS[step.status]}</span>
+            <time dateTime={step.at}>{shortDate(step.at.slice(0, 10))}</time>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
