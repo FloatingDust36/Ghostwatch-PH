@@ -530,3 +530,18 @@ form.card {
 .history time {
   color: var(--muted);
 }
+
+/* An open report someone else has just decided. */
+.elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border) solid var(--sun);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--sun) 14%, var(--surface));
+  font-weight: var(--weight-label);
+}

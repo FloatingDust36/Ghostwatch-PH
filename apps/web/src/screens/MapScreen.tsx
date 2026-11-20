@@ -60,6 +60,7 @@ import { ProjectCard } from './ProjectCard'
 import { UnpinnedBadge, UnpinnedList } from './Unpinned'
 import { projectPlace, useOpenProject } from './useOpenProject'
 import { publishedCount, reportCounts } from '../api/feed'
+import { usePublishedVersion } from '../api/live'
 import { ProjectTable, ViewSwitch, type View as ScreenView } from './ProjectTable'
 import { ReportsView } from './ReportsView'
 import { MapLoading } from './MapLoading'
@@ -155,7 +156,9 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   )
   const matching = matched?.count ?? data.projects.count
   // The projects with published citizen reports (by index) and how many each has, marked on the
-  // map. Extra: the map works without them.
+  // map, fetched again whenever a report is published or taken down. Extra: the map works
+  // without them.
+  const published = usePublishedVersion()
   const [reported, setReported] = useState<Map<number, number> | null>(null)
   useEffect(() => {
     let cancelled = false
@@ -172,7 +175,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     return () => {
       cancelled = true
     }
-  }, [data])
+  }, [data, published])
   const reportMarks = useMemo((): ReportMark[] => {
     if (!reported || reported.size === 0) return []
     const marks: ReportMark[] = []
@@ -297,7 +300,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     return () => {
       cancelled = true
     }
-  }, [openId])
+  }, [openId, published])
   const openBand = open ? data.projects.band[open.index] : null
   const openSites = useMemo((): SiteItem[] => {
     if (!open?.project) return []

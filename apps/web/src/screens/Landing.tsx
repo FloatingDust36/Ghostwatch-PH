@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Suspense, use, useEffect, useState } from 'react'
 import { latestReports, photoUrl, type PublishedReport } from '../api/feed'
+import { usePublishedVersion } from '../api/live'
 import { Backdrop } from '../components/Backdrop'
 import { CountryOfSites } from '../components/CountryOfSites'
 import { Kicker } from '../components/Kicker'
@@ -340,6 +341,8 @@ const LATEST = 3
  */
 function LatestReports() {
   const [reports, setReports] = useState<PublishedReport[]>([])
+  // Fetched again whenever a report is published or taken down.
+  const published = usePublishedVersion()
   useEffect(() => {
     let cancelled = false
     latestReports(LATEST)
@@ -348,7 +351,7 @@ function LatestReports() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [published])
   if (reports.length === 0) return null
   return (
     <section className={styles.seen} aria-labelledby="seen">

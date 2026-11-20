@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { usePublishedVersion } from '../api/live'
 import { photoUrl, publishedReports, type PublishedReport } from '../api/feed'
 import page from '../components/Page.module.css'
 import { ReportListControls } from '../components/ReportListControls'
@@ -41,6 +42,8 @@ export function ReportsView({
   const [sort, setSort] = useState<ReportSort>('newest')
   const [shownCount, setShownCount] = useState(PAGE)
 
+  // Fetched again whenever a report is published or taken down.
+  const published = usePublishedVersion()
   useEffect(() => {
     let cancelled = false
     Promise.all([publishedReports(), data.ids()])
@@ -53,7 +56,7 @@ export function ReportsView({
     return () => {
       cancelled = true
     }
-  }, [data])
+  }, [data, published])
 
   // With filters on, a report counts when its project is among those the filters keep.
   const filtered = useMemo(() => {

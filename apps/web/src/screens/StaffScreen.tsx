@@ -13,6 +13,7 @@ import {
   type StaffApi,
 } from '../api/staff'
 import { photoUrl } from '../api/feed'
+import { onReportChange, type ReportChange } from '../api/live'
 import { arrivedFor, arrivedToSetPassword, linkFailed, supabase } from '../api/supabase'
 import { Backdrop } from '../components/Backdrop'
 import page from '../components/Page.module.css'
@@ -144,6 +145,9 @@ function StaffHome({
   const [queueVersion, setQueueVersion] = useState(0)
   // Which reports the list shows: waiting (to review), or decided ones looked back at.
   const [filter, setFilter] = useState<ReportFilter>('waiting')
+  // The last change the database announced (ADR 0049): the lists fetch again, and an open report
+  // says when someone else has decided it.
+  const [lastChange, setLastChange] = useState<ReportChange | null>(null)
   useEffect(() => {
     let cancelled = false
     api
@@ -173,6 +177,13 @@ function StaffHome({
       cancelled = true
     }
   }, [api, me, queueVersion])
+  useEffect(() => {
+    if (!me) return
+    return onReportChange((change) => {
+      setQueueVersion((v) => v + 1)
+      setLastChange(change)
+    })
+  }, [me])
 
   if (problem) {
     // No watcher access (never given, or removed), or the account couldn't be checked.
@@ -236,6 +247,7 @@ function StaffHome({
               api={api}
               filter={filter}
               onFilter={setFilter}
+              version={queueVersion}
               waiting={queue}
               problem={queueProblem}
               onOpen={setOpened}
@@ -244,6 +256,7 @@ function StaffHome({
             <Moderate
               api={api}
               id={opened}
+              change={lastChange}
               onDone={() => {
                 setOpened(null)
                 setQueueVersion((v) => v + 1)
@@ -292,6 +305,7 @@ function Queue({
   api,
   filter,
   onFilter,
+  version,
   waiting,
   problem,
   onOpen,
@@ -299,6 +313,8 @@ function Queue({
   api: StaffApi
   filter: ReportFilter
   onFilter: (filter: ReportFilter) => void
+  /** Goes up when a report changes: decided ones are fetched again. */
+  version: number
   waiting: QueueItem[] | null
   problem: string | null
   onOpen: (id: number) => void
@@ -315,7 +331,7 @@ function Queue({
     return () => {
       cancelled = true
     }
-  }, [api, filter])
+  }, [api, filter, version])
   const items = filter === 'waiting' ? waiting : past
   const listProblem = filter === 'waiting' ? problem : pastProblem
   const [query, setQuery] = useState('')
@@ -432,7 +448,18 @@ function Queue({
   )
 }
 
-function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () => void }) {
+function Moderate({
+  api,
+  id,
+  change,
+  onDone,
+}: {
+  api: StaffApi
+  id: number
+  /** The last change announced: if it is this report, decided by someone else, it says so. */
+  change: ReportChange | null
+  onDone: () => void
+}) {
   const ids = useId()
   const [report, setReport] = useState<OpenedReport | null>(null)
   const [body, setBody] = useState('')
@@ -497,6 +524,11 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
     )
   }
   const decided = !isWaiting(report.status)
+  // Another reviewer decided (or removed) it while it was open here.
+  const elsewhere =
+    !decided && !busy && change?.id === report.id && !isWaiting(change.status)
+      ? change.status
+      : null
   return (
     <section className={styles.moderate} aria-label={`Report ${id}`}>
       <div className={styles.moderateHead}>
@@ -510,6 +542,16 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
           {report.contract_id && <span className={styles.project}>{report.contract_id}</span>}
         </p>
       </div>
+      {elsewhere && (
+        <p className={styles.elsewhere} role="alert">
+          {elsewhere === 'deleted'
+            ? 'This report was just removed.'
+            : `Another reviewer just decided this report: ${STATUS_LABELS[elsewhere as keyof typeof STATUS_LABELS] ?? elsewhere}.`}{' '}
+          <button type="button" className={page.secondary} onClick={onDone}>
+            Back to the list
+          </button>
+        </p>
+      )}
       <div className={styles.columns}>
         <div className={styles.card}>
           <h2>As sent</h2>
@@ -623,7 +665,7 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
             <button
               type="button"
               className={page.primary}
-              disabled={busy || body.trim().length < 20}
+              disabled={busy || elsewhere !== null || body.trim().length < 20}
               onClick={() =>
                 void decide(() =>
                   api.publish(id, {
@@ -673,7 +715,12 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
               <button
                 type="button"
                 className={page.secondary}
-                disabled={busy || !reason || (reason === 'own' && ownReason.trim().length < 10)}
+                disabled={
+                  busy ||
+                  elsewhere !== null ||
+                  !reason ||
+                  (reason === 'own' && ownReason.trim().length < 10)
+                }
                 onClick={() =>
                   reason &&
                   void decide(() =>

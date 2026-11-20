@@ -9,6 +9,8 @@ grant usage on schema test to anon, authenticated, service_role;
 -- 2. Run every file in supabase/migrations/ that builds tables or functions (not the buckets one),
 --    in order, each after:
 --      set search_path to test;
+--    From 20261121120000_live_updates.sql, only the part from "-- The triggers" on: the private
+--    schema and the Realtime policy are shared, made once by the migration itself.
 -- 3. Then the test-only parts:
 grant truncate on test.reports, test.report_photos, test.report_events, test.published_reports,
   test.staff, test.audit_log to service_role;
