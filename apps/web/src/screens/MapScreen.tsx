@@ -130,8 +130,11 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const onMap = screenView === 'map'
   const showView = (view: ScreenView) =>
     void navigate({ search: (prev) => ({ ...prev, view: view === 'map' ? undefined : view }) })
-  // The Reports view's search, kept here so a card can open it on its project.
-  const [reportQuery, setReportQuery] = useState('')
+  // The Reports view's search, kept here so a card can open it on its project (a link to a
+  // project's reports, as the track page's "See it on the map", starts on that project).
+  const [reportQuery, setReportQuery] = useState(() =>
+    search.view === 'reports' && search.project ? search.project.toUpperCase() : '',
+  )
 
   const [filters, setFiltersState] = useState(() => filtersFromSearch(search, data.manifest))
   const [filtering, setFiltering] = useState(false) // the panel is open
@@ -471,6 +474,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           onQuery={setReportQuery}
           onOpen={(index) => show(index, null, 'stay')}
           beside={open !== null}
+          mine={search.mine}
         />
       )}
       {screenView === 'table' && (

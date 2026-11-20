@@ -52,6 +52,21 @@
   margin: 0;
 }
 
+/* The visitor's own report, come from the track page. */
+.report[data-yours='true'] {
+  border-color: var(--accent);
+}
+
+.yours {
+  display: inline-block;
+  margin-right: var(--space-2);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: var(--weight-strong);
+}
+
 .meta {
   font-size: var(--text-sm);
   color: var(--muted);

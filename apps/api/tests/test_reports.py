@@ -70,6 +70,18 @@ def test_a_code_can_be_typed_loosely_but_not_guessed(client):
     assert client.get("/track/not-a-code").status_code == 404
 
 
+def test_a_browser_checks_all_its_codes_at_once(client):
+    sent = send(client).json()["code"]
+    unknown = codes.new_code()
+    answer = client.post("/track", json={"codes": [sent, unknown]})
+    assert answer.status_code == 200
+    first, second = answer.json()
+    assert first["code"] == sent and first["report"]["status"] == "received"
+    assert second == {"code": unknown, "report": None}
+    too_many = client.post("/track", json={"codes": [sent] * 51})
+    assert too_many.status_code == 422
+
+
 def test_a_sixth_report_from_one_network_within_an_hour_is_refused(client, rows):
     before = len(rows("reports"))
     assert [send(client).status_code for _ in range(5)] == [201] * 5

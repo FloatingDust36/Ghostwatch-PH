@@ -38,6 +38,8 @@ export const mapSearchSchema = z.object({
   flag: words,
   /** The table or the published reports instead of the map (the same projects and filters). */
   view: z.enum(['table', 'reports']).optional().catch(undefined),
+  /** A published report the visitor sent (from the track page): shown first in Reports. */
+  mine: z.coerce.number().int().positive().optional().catch(undefined),
 })
 
 export type MapSearch = z.infer<typeof mapSearchSchema>

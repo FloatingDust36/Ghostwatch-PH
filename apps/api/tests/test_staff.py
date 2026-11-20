@@ -78,6 +78,7 @@ def test_publishing_shows_only_the_moderated_text_and_chosen_photo(client, accou
     tracked = client.get(f"/track/{code}").json()
     assert tracked["status"] == "published"
     assert tracked["published"]["body"] == edited
+    assert tracked["published"]["report_id"] == rid  # so the map can show it first
     [path] = tracked["published"]["photo_paths"]
     public = {"apikey": settings().supabase_publishable_key, "Accept-Profile": "test"}
     feed = httpx.get(f"{db.url}/rest/v1/published_reports?report_id=eq.{rid}", headers=public)

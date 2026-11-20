@@ -221,7 +221,9 @@ function ReportForm({ theme }: { theme: Theme }) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!pinned || !view) {
+    // Opened from a project, its site is the spot even before the map has said where it is.
+    const spot = view ?? linked?.view
+    if (!pinned || !spot) {
       return setProblem('Move the map so the pin is on the spot, or search for a place.')
     }
     if (text.length < MIN_TEXT)
@@ -231,8 +233,8 @@ function ReportForm({ theme }: { theme: Theme }) {
     try {
       const result = await sendReport({
         body: text,
-        latitude: view.latitude,
-        longitude: view.longitude,
+        latitude: spot.latitude,
+        longitude: spot.longitude,
         placeName,
         contractId: chosen?.id ?? null,
         photos,

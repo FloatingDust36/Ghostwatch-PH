@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { API_URL, ReportError, sendReport, trackReport } from './reports'
+import { API_URL, ReportError, sendReport, trackReport, trackReports } from './reports'
 
 // The API itself is tested in apps/api against the database; these check what the page does with
 // its answers.
@@ -41,5 +41,15 @@ describe('sendReport', () => {
 describe('trackReport', () => {
   it('returns null for an unknown code', async () => {
     expect(await trackReport('GW-00000-00000', answer(404, { detail: 'No report' }))).toBeNull()
+  })
+})
+
+describe('trackReports', () => {
+  it('sends every code in one request and returns each answer', async () => {
+    const fetcher = answer(200, [{ code: 'GW-1', report: null }])
+    expect(await trackReports(['GW-1'], fetcher)).toEqual([{ code: 'GW-1', report: null }])
+    const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe(`${API_URL}/track`)
+    expect(JSON.parse(init.body as string)).toEqual({ codes: ['GW-1'] })
   })
 })

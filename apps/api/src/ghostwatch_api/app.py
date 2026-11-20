@@ -11,6 +11,7 @@ from typing import Annotated
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from ghostwatch_api import codes, photos
 from ghostwatch_api.ghost import add_ghost_routes
@@ -28,6 +29,12 @@ ORIGINALS = "report-originals"
 # box as the web app's "my location" area (apps/web/src/map/view.ts MAX_BOUNDS).
 WEST, SOUTH, EAST, NORTH = 109.0, -1.0, 135.0, 26.0
 TOO_MANY = "This network has sent many reports recently. Please try again later."
+# A browser keeps up to 50 codes (apps/web/src/state/myReports.ts).
+MOST_CODES = 50
+
+
+class TrackCodes(BaseModel):
+    codes: list[str] = Field(max_length=MOST_CODES)
 
 
 def site_origins() -> list[str]:
@@ -151,14 +158,23 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
         chosen = next(c for c in found.candidates if c.contract_id == found.contract_id)
         return {"contract_id": chosen.contract_id, "description": chosen.description}
 
-    @app.get("/track/{code}")
-    def track(code: str) -> dict:
+    def tracked(code: str) -> dict | None:
         canonical = codes.normalize(code)
         found = canonical and db.rpc(
             "track_report", {"p_code_hash": codes.code_hash(pepper, canonical)}
         )
+        return found or None
+
+    @app.get("/track/{code}")
+    def track(code: str) -> dict:
+        found = tracked(code)
         if not found:
             raise HTTPException(404, "No report has this code. Check it and try again.")
         return found
+
+    @app.post("/track")
+    def track_several(body: TrackCodes) -> list[dict]:
+        """The codes a browser keeps (My reports), each with its report or null if none has it."""
+        return [{"code": code, "report": tracked(code)} for code in body.codes]
 
     return app

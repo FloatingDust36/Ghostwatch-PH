@@ -30,6 +30,8 @@ export interface TrackedReport {
   matched_contract_id: string | null
   history: { status: ReportStatus; reason: string | null; at: string }[]
   published: {
+    /** The published report's id (the map shows the reporter's own first). */
+    report_id: number
     body: string
     place_name: string | null
     contract_id: string | null
@@ -87,4 +89,23 @@ export async function trackReport(code: string, fetcher = fetch): Promise<Tracke
   if (response.status === 404) return null
   if (!response.ok) throw new ReportError(await detail(response))
   return (await response.json()) as TrackedReport
+}
+
+/** Several codes at once (My reports): each with its report, or null if none has that code. */
+export async function trackReports(
+  codes: string[],
+  fetcher = fetch,
+): Promise<{ code: string; report: TrackedReport | null }[]> {
+  let response: Response
+  try {
+    response = await fetcher(`${API_URL}/track`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codes }),
+    })
+  } catch {
+    throw new ReportError('Couldn’t check your reports: check your connection.')
+  }
+  if (!response.ok) throw new ReportError(await detail(response))
+  return (await response.json()) as { code: string; report: TrackedReport | null }[]
 }

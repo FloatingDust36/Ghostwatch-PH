@@ -1,16 +1,22 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { ReportError, STATUS_LABELS, trackReport, type TrackedReport } from '../api/reports'
+import {
+  ReportError,
+  STATUS_LABELS,
+  trackReports,
+  type ReportStatus,
+  type TrackedReport,
+} from '../api/reports'
 import { Backdrop } from '../components/Backdrop'
+import { Busy } from '../components/Busy'
 import { Kicker } from '../components/Kicker'
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
 import { shortDate } from '../format/timeline'
-import { forgetReport, myReports } from '../state/myReports'
+import { forgetReport, myReports, type MyReport } from '../state/myReports'
 import { useTheme } from '../theme/useTheme'
 import styles from './ReportScreen.module.css'
 import track from './TrackScreen.module.css'
-import { Busy } from '../components/Busy'
 
 /** What each status means to the person who sent the report. */
 const MEANING = {
@@ -22,11 +28,20 @@ const MEANING = {
 } as const
 
 /** Statuses still waiting for a reviewer. */
-const OPEN: string[] = ['received', 'under_review']
+const OPEN: ReportStatus[] = ['received', 'under_review']
+
+/** How often the page checks again while it is open (ADR 0047's round, plan item 17). */
+const CHECK_EVERY_MS = 15_000
+
+const same = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase()
+
+/** What is known about each code: its report, null when no report has it, or not yet checked. */
+type Known = Map<string, TrackedReport | null>
 
 /**
- * Follow a report by its tracking code: its status, its history, and the published version.
- * "My reports" lists the codes sent from this browser. Spec: docs/specs/A12-B8-reports.md (3).
+ * Follow reports by their tracking codes: "My reports" lists the codes sent from this browser
+ * with their status, kept up to date while the page is open; one opens below with its history
+ * and, once published, a way to see it on the map. Spec: docs/specs/A12-B8-reports.md (3).
  */
 export function TrackScreen() {
   const { theme, toggle } = useTheme()
@@ -34,32 +49,50 @@ export function TrackScreen() {
   const navigate = useNavigate({ from: '/track' })
   const ids = useId()
   const [typed, setTyped] = useState(linked ?? '')
-  const [result, setResult] = useState<
-    { code: string; report: TrackedReport | null; error?: string } | undefined
-  >()
+  const [saved, setSaved] = useState<MyReport[]>(myReports)
+  const [known, setKnown] = useState<Known>(new Map())
+  const [problem, setProblem] = useState<string | null>(null)
 
-  // The code in the link (from "Track it", or a shared link) is looked up at once.
+  // Every code on this page in one request: the saved ones, and the one opened.
+  const codes = [...saved.map((r) => r.code)]
+  if (linked && !codes.some((c) => same(c, linked))) codes.push(linked)
+  const key = codes.join(' ')
+
+  // Checked at once, then again every 15 seconds while the page is open and showing.
   useEffect(() => {
-    if (!linked) return
-    let cancelled = false
-    trackReport(linked)
-      .then((report) => !cancelled && setResult({ code: linked, report }))
-      .catch(
-        (error: unknown) =>
-          !cancelled &&
-          setResult({
-            code: linked,
-            report: null,
-            error: error instanceof ReportError ? error.message : 'Couldn’t check the report.',
-          }),
-      )
+    const list = key ? key.split(' ') : []
+    if (list.length === 0) return
+    let live = true
+    const check = () =>
+      trackReports(list)
+        .then((answers) => {
+          if (!live) return
+          setProblem(null)
+          setKnown(new Map(answers.map((a) => [a.code.trim().toUpperCase(), a.report])))
+          // A saved code no report has any more (it was taken down) leaves the list.
+          for (const a of answers) if (a.report === null) forgetReport(a.code)
+          setSaved(myReports())
+        })
+        .catch((error: unknown) => {
+          if (live) {
+            setProblem(
+              error instanceof ReportError ? error.message : 'Couldn’t check your reports.',
+            )
+          }
+        })
+    void check()
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void check()
+    }, CHECK_EVERY_MS)
     return () => {
-      cancelled = true
+      live = false
+      window.clearInterval(timer)
     }
-  }, [linked])
+  }, [key])
 
-  // Looking up the code in the link until its answer arrives.
-  const loading = linked !== undefined && result?.code !== linked
+  const lookup = (code: string) => known.get(code.trim().toUpperCase())
+  const opened = linked ? lookup(linked) : undefined
+  const loading = linked !== undefined && opened === undefined && !problem
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -83,58 +116,161 @@ export function TrackScreen() {
           <label className={styles.label} htmlFor={`${ids}-code`}>
             Tracking code
           </label>
-          <div className={styles.find}>
+          <div className={track.box}>
             <input
               id={`${ids}-code`}
-              className={styles.input}
+              className={track.input}
               placeholder="GW-XXXXX-XXXXX"
               autoComplete="off"
               spellCheck={false}
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
             />
-            <button type="submit" className={page.primary} disabled={loading}>
+            <button type="submit" className={track.check} disabled={loading || !typed.trim()}>
               {loading ? <Busy>Checking…</Busy> : 'Check'}
             </button>
           </div>
         </form>
 
-        {result && !loading && (
-          <Result code={result.code} report={result.report} error={result.error} />
+        {problem && (
+          <p className={styles.problem} role="alert">
+            {problem}
+          </p>
         )}
+
         <MyReports
-          current={result?.code}
-          gone={result && !loading && !result.report && !result.error ? result.code : undefined}
+          saved={saved}
+          lookup={lookup}
+          current={linked}
+          onForget={(code) => setSaved(forgetReport(code))}
         />
+
+        {linked && opened === null && (
+          <p className={styles.problem} role="alert">
+            No report has the code {linked}. Check it and try again.
+          </p>
+        )}
+        {linked && opened && <Result report={opened} />}
       </main>
     </div>
   )
 }
 
-function Result({
-  code,
-  report,
-  error,
+/** The project a report is about, as far as is known. */
+function projectOf(report: TrackedReport): string | null {
+  return report.published?.contract_id ?? report.matched_contract_id
+}
+
+/** The codes sent from this browser, newest first, each with where its report is now. */
+function MyReports({
+  saved,
+  lookup,
+  current,
+  onForget,
 }: {
-  code: string
-  report: TrackedReport | null
-  error?: string
+  saved: MyReport[]
+  lookup: (code: string) => TrackedReport | null | undefined
+  current?: string
+  onForget: (code: string) => void
 }) {
-  if (error) {
-    return (
-      <p className={styles.problem} role="alert">
-        {error}
-      </p>
-    )
-  }
-  if (!report) {
-    return (
-      <p className={styles.problem} role="alert">
-        No report has the code {code}. Check it and try again.
-      </p>
-    )
-  }
+  const navigate = useNavigate({ from: '/track' })
+  if (saved.length === 0) return null
+  return (
+    <section className={track.mine} aria-labelledby="my-reports">
+      <div className={track.mineHead}>
+        <div>
+          <h2 id="my-reports">My reports</h2>
+          <p className={styles.hint}>
+            Sent from this browser, kept only on this device. Checked again every 15 seconds.
+          </p>
+        </div>
+        <Link to="/report" className={page.primary}>
+          Send another report
+        </Link>
+      </div>
+      <div className={track.scroll}>
+        <table className={track.table}>
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col" className={track.wide}>
+                Sent
+              </th>
+              <th scope="col">Status</th>
+              <th scope="col">Project</th>
+              <th scope="col" className={track.wide}>
+                Last change
+              </th>
+              <th scope="col">
+                <span className={track.hidden}>Forget</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {saved.map((r) => {
+              const report = lookup(r.code)
+              const open = current !== undefined && same(r.code, current)
+              const show = () => void navigate({ search: { code: r.code } })
+              return (
+                <tr key={r.code} aria-current={open || undefined} onClick={show}>
+                  <td>
+                    <Link
+                      to="/track"
+                      search={{ code: r.code }}
+                      className={track.code}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {r.code}
+                    </Link>
+                  </td>
+                  <td className={track.wide}>{shortDate(r.sentAt.slice(0, 10))}</td>
+                  <td>
+                    {report ? (
+                      <span className={track.status} data-status={report.status}>
+                        {STATUS_LABELS[report.status]}
+                      </span>
+                    ) : (
+                      <span className={track.pending} aria-label="Checking">
+                        …
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    {report ? (projectOf(report) ?? <span className={track.none}>—</span>) : ''}
+                  </td>
+                  <td className={track.wide}>
+                    {report?.history.at(-1) && shortDate(report.history.at(-1)!.at.slice(0, 10))}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className={track.forget}
+                      aria-label={`Forget ${r.code}`}
+                      title="Forget this code"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onForget(r.code)
+                      }}
+                    >
+                      <svg viewBox="0 0 16 16" aria-hidden>
+                        <path d="M4 4l8 8M12 4l-8 8" />
+                      </svg>
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+/** One report: where it is, what that means, its history, and the published version. */
+function Result({ report }: { report: TrackedReport }) {
   const last = report.history.at(-1)
+  const published = report.published
   return (
     <section className={track.result} aria-label="Your report" data-testid="track-result">
       <p className={track.status} data-status={report.status}>
@@ -161,15 +297,12 @@ function Result({
           </li>
         ))}
       </ol>
-      {report.published && (
+      {published && (
         <div className={track.published}>
           <h2>As published</h2>
-          <p>{report.published.body}</p>
+          <p>{published.body}</p>
           <p className={styles.hint}>
-            {[
-              report.published.place_name,
-              report.published.contract_id && `Project ${report.published.contract_id}`,
-            ]
+            {[published.place_name, published.contract_id && `Project ${published.contract_id}`]
               .filter(Boolean)
               .join(' · ')}
           </p>
@@ -177,51 +310,19 @@ function Result({
             One citizen’s account, checked by a reviewer before publishing. Not a finding of
             wrongdoing.
           </p>
+          <Link
+            to="/map"
+            search={{
+              view: 'reports',
+              mine: published.report_id,
+              ...(published.contract_id ? { project: published.contract_id } : {}),
+            }}
+            className={page.primary}
+          >
+            See it on the map
+          </Link>
         </div>
       )}
-    </section>
-  )
-}
-
-/** The codes sent from this browser, newest first. A code no report has any more (it was taken
- * down) drops off the list once it is checked; any code can be forgotten by hand. */
-function MyReports({ current, gone }: { current?: string; gone?: string }) {
-  const [all, setList] = useState(myReports)
-  // Kept in step with the browser's storage; the list shown leaves it out at once.
-  useEffect(() => {
-    if (gone) forgetReport(gone)
-  }, [gone])
-  const list = gone ? all.filter((r) => r.code.toUpperCase() !== gone.trim().toUpperCase()) : all
-  if (list.length === 0) return null
-  return (
-    <section className={track.mine} aria-labelledby="my-reports">
-      <h2 id="my-reports">My reports</h2>
-      <p className={styles.hint}>Sent from this browser. Only this device keeps this list.</p>
-      <ul>
-        {list.map((r) => (
-          <li key={r.code}>
-            <Link
-              to="/track"
-              search={{ code: r.code }}
-              aria-current={r.code === current ? 'true' : undefined}
-            >
-              {r.code}
-            </Link>
-            <span>sent {shortDate(r.sentAt.slice(0, 10))}</span>
-            <button
-              type="button"
-              className={track.forget}
-              aria-label={`Forget ${r.code}`}
-              title="Forget this code"
-              onClick={() => setList(forgetReport(r.code))}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden>
-                <path d="M4 4l8 8M12 4l-8 8" />
-              </svg>
-            </button>
-          </li>
-        ))}
-      </ul>
     </section>
   )
 }

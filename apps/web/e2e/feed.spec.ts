@@ -89,7 +89,7 @@ test('a project with published reports is marked on the map, and its mark opens 
 test('the home page shows the newest published reports', async ({ page }) => {
   await openReports(page) // skips when nothing is published
   await page.goto('/')
-  const seen = page.getByRole('region', { name: /Ang nakikita ng mga tao/ })
+  const seen = page.getByRole('region', { name: 'The newest citizen reports' })
   await expect(seen.getByRole('listitem').first()).toContainText('not a finding', {
     timeout: 30_000,
   })

@@ -33,7 +33,16 @@ test('a report about a project is sent from its card’s link, and tracked by it
   await expect(page).toHaveURL(new RegExp(`/track\\?code=${sent}`))
   await expect(page.getByTestId('track-result')).toContainText('Received')
   await expect(page.getByTestId('track-match')).toContainText('24MC0100')
-  await expect(page.getByRole('region', { name: 'My reports' })).toContainText(sent)
+  // My reports: a row for the code with its status and project, the opened one marked.
+  const mine = page.getByRole('region', { name: 'My reports' })
+  const row = mine.getByRole('row').filter({ hasText: sent })
+  await expect(row).toContainText('Received')
+  await expect(row).toContainText('24MC0100')
+  await expect(row).toHaveAttribute('aria-current', 'true')
+  await expect(mine.getByRole('link', { name: 'Send another report' })).toHaveAttribute(
+    'href',
+    '/report',
+  )
 })
 
 test('the form asks for a place and enough detail before sending', async ({ page }) => {

@@ -22,6 +22,7 @@ export function ReportsView({
   onQuery,
   onOpen,
   beside = false,
+  mine,
 }: {
   data: PublicData
   /** The filters' result (one flag per project), or null with no filter on. */
@@ -31,6 +32,8 @@ export function ReportsView({
   onOpen: (index: number) => void
   /** A project's card is open: the list moves aside for it. */
   beside?: boolean
+  /** The visitor's own published report (from the track page): first, and marked. */
+  mine?: number
 }) {
   const [reports, setReports] = useState<PublishedReport[] | null>(null)
   const [index, setIndex] = useState<Map<string, number> | null>(null)
@@ -61,7 +64,7 @@ export function ReportsView({
       return i !== undefined && keep[i] === 1
     })
   }, [reports, index, keep])
-  const matching = searchAndSort(
+  const sorted = searchAndSort(
     filtered,
     (r) => ({
       at: r.published_at,
@@ -72,6 +75,9 @@ export function ReportsView({
     query,
     sort,
   )
+  const matching = mine
+    ? [...sorted.filter((r) => r.report_id === mine), ...sorted.filter((r) => r.report_id !== mine)]
+    : sorted
 
   return (
     <section className={styles.panel} data-beside={beside} aria-label="Published citizen reports">
@@ -114,6 +120,7 @@ export function ReportsView({
                 <Report
                   key={r.report_id}
                   report={r}
+                  yours={r.report_id === mine}
                   onOpen={() => {
                     const i = r.contract_id ? index?.get(r.contract_id) : undefined
                     if (i !== undefined) onOpen(i)
@@ -137,10 +144,21 @@ export function ReportsView({
   )
 }
 
-function Report({ report, onOpen }: { report: PublishedReport; onOpen: () => void }) {
+function Report({
+  report,
+  yours = false,
+  onOpen,
+}: {
+  report: PublishedReport
+  yours?: boolean
+  onOpen: () => void
+}) {
   return (
-    <li className={styles.report}>
-      <p className={styles.meta}>{shortDate(report.published_at.slice(0, 10))}</p>
+    <li className={styles.report} data-yours={yours}>
+      <p className={styles.meta}>
+        {yours && <span className={styles.yours}>Your report</span>}
+        {shortDate(report.published_at.slice(0, 10))}
+      </p>
       <p className={styles.place}>{report.place_name ?? 'Place not named'}</p>
       <p className={styles.body}>{report.body}</p>
       {report.photo_paths.length > 0 && (
