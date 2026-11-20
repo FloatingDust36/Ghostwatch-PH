@@ -34,7 +34,7 @@
 
   /* Map colors: calm (nothing unusual), amber (a place higher than usual), red (worth a closer
      look, or a place much higher than usual) */
-  --b0: #d6cfbf;
+  --b0: #d3c3a0;
   --b1: #f29d0c;
   --b2: #cf2e18;
 
@@ -113,7 +113,7 @@
   --hex-line: rgb(111 158 255 / 0.14);
   --kicker: #ffc93c;
 
-  --b0: #2b3f6b;
+  --b0: #34528c;
   --b1: #ffc93c;
   --b2: #ff5a45;
 }

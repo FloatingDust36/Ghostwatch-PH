@@ -187,18 +187,18 @@ def darken(style):
     return style
 
 
-# The two looks (ADR 0040): paint set last, by layer id. Light, "data forward": a quiet warm-grey
-# land and clearly sea-blue water, so the columns are the brightest things on screen. Dark, "night
+# The two looks (ADR 0040, ADR 0045): paint set last, by layer id. Light, "araw at dagat": a warm
+# land and a deep sea blue, so the islands of sand, gold and red stand out as on the flag. Dark, "night
 # watch": navy land and a near-black sea, so flagged columns glow.
 LOOKS = {
     "light": [
-        (r"^background$", {"background-color": "#f2f0eb"}),
+        (r"^background$", {"background-color": "#e9ece4"}),
         (r"^landuse-", {"fill-opacity": 0.25}),
         (r"^(park|landcover-grass|landcover-grass-park)$", {"fill-color": "#e2e8d6"}),
         (r"^landcover-wood$", {"fill-color": "#dde5cf", "fill-opacity": 0.6}),
-        (r"^(water|water-intermittent)$", {"fill-color": "#bcd4ee"}),
-        (r"^waterway", {"line-color": "#a9c6e8"}),
-        (r"^building", {"fill-color": "#e8e4dc"}),
+        (r"^(water|water-intermittent)$", {"fill-color": "#2a62ab"}),
+        (r"^waterway", {"line-color": "#3c74bb"}),
+        (r"^building", {"fill-color": "#dde0d6"}),
     ],
     "dark": [
         (r"^background$", {"background-color": "#0e1b36"}),

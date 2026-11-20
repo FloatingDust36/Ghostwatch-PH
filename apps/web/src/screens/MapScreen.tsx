@@ -465,6 +465,8 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           })
         }}
       >
+        {/* Depth over the basemap, under the map's controls (ADR 0045). */}
+        <div className={styles.atmosphere} aria-hidden />
         {summary && badgeCenter && summary.unpinned.length > 0 && (
           <UnpinnedBadge
             name={summary.area.name}

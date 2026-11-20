@@ -23,6 +23,22 @@
   opacity: 0.55;
 }
 
+/* Depth over the map (ADR 0045): its edges shaded in the sea's blue by day; at night, darker
+   edges and the searchlight's faint glow from the top right. Never takes a click. */
+.atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, rgb(10 36 84 / 0.3));
+}
+
+:global(:root[data-theme='dark']) .atmosphere {
+  background:
+    radial-gradient(40% 45% at 95% 0%, rgb(255 201 60 / 0.12), transparent 70%),
+    radial-gradient(ellipse 75% 70% at 50% 50%, transparent 50%, rgb(0 0 0 / 0.5));
+}
+
 /* MapLibre's credit line sits bottom-left, clear of Ghost's button; it must stay visible. */
 .screen :global(.maplibregl-ctrl-bottom-right) {
   left: 0;

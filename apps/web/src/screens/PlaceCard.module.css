@@ -28,6 +28,11 @@
   color: var(--accent);
 }
 
+/* At night the place's name is lit gold, as the deck's titles are. */
+:global(:root[data-theme='dark']) .name {
+  color: var(--sun);
+}
+
 .count {
   display: flex;
   align-items: baseline;
