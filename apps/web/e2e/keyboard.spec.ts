@@ -1,10 +1,6 @@
 import { expect, test } from '@playwright/test'
 
 // Every action works by keyboard, with focus visible (A13 acceptance 17).
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
-)
-
 /** Tab until the named control has focus (at most 150 presses: the table has 50 rows). */
 async function tabTo(page: import('@playwright/test').Page, name: string | RegExp) {
   for (let i = 0; i < 150; i++) {

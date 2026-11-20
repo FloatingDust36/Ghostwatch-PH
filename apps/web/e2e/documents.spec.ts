@@ -2,10 +2,6 @@ import { expect, test } from '@playwright/test'
 
 // The card's document check reads Supabase (locally, the test schema). Publishing a run from the
 // admin screen fills it; earlier runs filled it for 21Z00008.
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
-)
-
 test('the card shows where a contract document differs from the record', async ({ page }) => {
   await page.goto('/map?project=21Z00008')
   const card = page.getByRole('dialog').filter({ hasText: 'not findings of wrongdoing' })

@@ -93,7 +93,6 @@ for (const [width, height] of [
   [390, 844],
 ]) {
   test(`zoom 0 is the whole country, and the lowest, at ${width}×${height}`, async ({ page }) => {
-    await page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done'))
     await page.setViewportSize({ width, height })
     await page.goto('/map')
     await waitForMap(page)

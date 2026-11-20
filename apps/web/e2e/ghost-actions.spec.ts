@@ -2,10 +2,6 @@ import { expect, test, type Page } from '@playwright/test'
 
 // Ghost's actions (A18) move the real map exactly as its controls do. Driven here through the
 // dev build's hook, without the AI; the chat panel has its own tests.
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
-)
-
 const CEBU = '0702200000' // the province (PSA)
 const BULACAN = '0301400000'
 

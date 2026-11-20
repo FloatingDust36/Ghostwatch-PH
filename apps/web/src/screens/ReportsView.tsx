@@ -6,6 +6,7 @@ import type { PublicData } from '../data'
 import { shortDate } from '../format/timeline'
 import { searchAndSort, type ReportSort } from '../state/reportList'
 import styles from './ReportsView.module.css'
+import { Busy } from '../components/Busy'
 
 const PAGE = 20
 
@@ -20,6 +21,7 @@ export function ReportsView({
   query,
   onQuery,
   onOpen,
+  beside = false,
 }: {
   data: PublicData
   /** The filters' result (one flag per project), or null with no filter on. */
@@ -27,6 +29,8 @@ export function ReportsView({
   query: string
   onQuery: (query: string) => void
   onOpen: (index: number) => void
+  /** A project's card is open: the list moves aside for it. */
+  beside?: boolean
 }) {
   const [reports, setReports] = useState<PublishedReport[] | null>(null)
   const [index, setIndex] = useState<Map<string, number> | null>(null)
@@ -70,7 +74,7 @@ export function ReportsView({
   )
 
   return (
-    <section className={styles.panel} aria-label="Published citizen reports">
+    <section className={styles.panel} data-beside={beside} aria-label="Published citizen reports">
       <p className={styles.note}>
         Citizens’ accounts of what they saw, checked by a reviewer who removed names, faces, and
         plate numbers. A report is not a finding of wrongdoing.
@@ -80,7 +84,9 @@ export function ReportsView({
           {problem}
         </p>
       ) : !reports ? (
-        <p className={styles.note}>Loading the reports…</p>
+        <p className={styles.note}>
+          <Busy>Loading the reports…</Busy>
+        </p>
       ) : reports.length === 0 ? (
         <p className={styles.note}>No reports published yet.</p>
       ) : (

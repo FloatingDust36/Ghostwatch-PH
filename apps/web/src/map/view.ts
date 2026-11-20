@@ -119,6 +119,8 @@ export function flyToArea(
   maxZoom = 9,
   /** Called once the flight has landed (not when it starts, nor when an earlier one is cut short). */
   onArrive?: () => void,
+  /** Land with the center here instead of the area's middle (the zoom still fits the area). */
+  at?: [number, number],
 ) {
   const camera = map.cameraForBounds(bbox, { padding, pitch: 0, bearing: PLACE_TILT.bearing })
   if (!camera?.center) return
@@ -127,7 +129,7 @@ export function flyToArea(
   // Starting this flight stops any earlier one, which reports its end from wherever it was; so
   // listen only after it has started.
   map.flyTo({
-    center: camera.center,
+    center: at ?? camera.center,
     // Tilted, the place is foreshortened top to bottom, so it fits a little closer than flat.
     // Then down to a whole step (design.md "Zoom scale"), so all of the place still fits.
     zoom: mapZoom(map, Math.floor(appZoom(map, Math.min(fit, mapZoom(map, maxZoom))) + 1e-6)),

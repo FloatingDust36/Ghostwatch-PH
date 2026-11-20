@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import styles from './PhotoPicker.module.css'
+import { Busy } from '../components/Busy'
 
 /** The kinds of photo a report takes (the API refuses others). */
 const ACCEPT = ['image/jpeg', 'image/png']
@@ -130,7 +131,7 @@ export function PhotoPicker({
             </svg>
             <span className={styles.addText}>
               <strong>
-                {adding ? 'Adding…' : photos.length === 0 ? 'Add photos' : 'Add more'}
+                {adding ? <Busy>Adding…</Busy> : photos.length === 0 ? 'Add photos' : 'Add more'}
               </strong>
               {photos.length === 0 && <small>Take or choose as many as you like</small>}
             </span>

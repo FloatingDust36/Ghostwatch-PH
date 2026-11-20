@@ -2,10 +2,6 @@ import { expect, test, type Page } from '@playwright/test'
 
 const MALOLOS = '/map?lat=14.8433&lng=120.8114&zoom=8&pitch=55&bearing=-18'
 
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
-)
-
 async function waitForMap(page: Page) {
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
 }
@@ -77,7 +73,7 @@ test('a project with no coordinates fits and focuses the province its record nam
   await searchBox(page).fill('15AD0157')
   await expect(page.getByRole('option', { name: /Not on the map/ })).toBeVisible()
   await searchBox(page).press('Enter')
-  await expect(card(page)).toContainText('The map shows Ilocos Sur, the province its record names')
+  await expect(card(page)).toContainText('Ilocos Sur') // its place; the Red flags section says why
   await expect
     .poll(() => page.evaluate(() => window.__ghostwatch?.focused), { timeout: 20_000 })
     .toEqual({ kind: 'province', index: ilocosSur })
@@ -91,7 +87,7 @@ test('a project with no location opens too, and says so', async ({ page }) => {
   await searchBox(page).fill(unmapped)
   await searchBox(page).press('Enter')
   await expect(card(page)).toContainText(unmapped)
-  await expect(card(page)).toContainText('no location on record')
+  await expect(card(page)).toContainText('Location not recorded')
   await expect(page).toHaveURL(/lat=14\.8433/) // nowhere to go: the map stays put
 })
 

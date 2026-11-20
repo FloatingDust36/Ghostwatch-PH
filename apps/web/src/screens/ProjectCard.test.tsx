@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { hasRealData, realData, realLookup, realProject } from '../test/realData'
 import type { SiteItem } from './CardDetails'
 import { ProjectCard } from './ProjectCard'
-import { offMapPlace, pinnedSites, projectPlace } from './useOpenProject'
+import { projectPlace } from './useOpenProject'
 
 // No network in unit tests: no project's documents have been read here.
 vi.mock('../api/documents', () => ({ documentFindings: async () => [] }))
@@ -32,8 +32,6 @@ async function setup(
       band={band}
       bandLabel={data.manifest.lookups.bands[band]}
       place={projectPlace(data, lookup, index, project)}
-      onMap={pinnedSites(data, index).length > 0}
-      offMap={offMapPlace(data, lookup, index, project)}
       sites={sites}
       currentSite={first}
       onShowSite={onShowSite}
@@ -69,30 +67,10 @@ describe.skipIf(!hasRealData)('ProjectCard, on real projects', () => {
     expect(screen.getByText('Contractor').nextSibling).toHaveTextContent('Not recorded')
   })
 
-  it('notes when a project has no location at all (24A00297, no components)', async () => {
-    await setup('24A00297')
-    const note = screen.getByRole('note')
-    expect(note).toHaveTextContent('Not on the map.')
-    expect(note).toHaveTextContent('no location on record')
-  })
-
-  it('names the province the map shows instead (15AD0157, no coordinates, ILOCOS SUR)', async () => {
+  it('leaves "not on the map" to its Red flags section, with no note of its own (15AD0157)', async () => {
     await setup('15AD0157')
-    expect(screen.getByRole('note')).toHaveTextContent(
-      'Not on the map. Its record has no coordinates. The map shows Ilocos Sur, the province its record names; the barangay and city or municipality aren’t recorded.',
-    )
-  })
-
-  it('names the region when its labels name only that (15M00090)', async () => {
-    await setup('15M00090')
-    expect(screen.getByRole('note')).toHaveTextContent(
-      /The map shows .+, the region its record names/,
-    )
-  })
-
-  it('has no note for a project on the map (19C00039)', async () => {
-    await setup('19C00039')
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Red flags/ })).toBeInTheDocument()
   })
 
   it('lists a contract’s sites, each going to its spot on the map (24MC0100, 12)', async () => {

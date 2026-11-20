@@ -115,11 +115,11 @@ export function UnpinnedList({
           </svg>
         </button>
       </header>
-      <p className={styles.lead}>
-        {kind === 'all'
-          ? 'Most red flags first. Open one to see its record and red flags.'
-          : 'Their records name this place but give no exact spot, so they have no column.'}
-      </p>
+      {kind !== 'all' && (
+        <p className={styles.lead}>
+          Their records name this place but give no exact spot, so they have no column.
+        </p>
+      )}
       <ul className={styles.items} aria-busy={!text}>
         {shown.map((index) => {
           const band = data.projects.band[index]

@@ -16,7 +16,6 @@ import { Backdrop } from '../components/Backdrop'
 import { Kicker } from '../components/Kicker'
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
-import { StatusPanel } from '../components/StatusPanel'
 import { loadPublicData, type PublicData } from '../data'
 import { AreaFocus } from '../map/AreaFocus'
 import { CenterPin } from '../map/CenterPin'
@@ -37,6 +36,8 @@ import { useTheme } from '../theme/useTheme'
 import styles from './ReportScreen.module.css'
 import { PhotoPicker } from './PhotoPicker'
 import { useMapPlaces } from './useMapPlaces'
+import { Busy } from '../components/Busy'
+import { MapLoading } from './MapLoading'
 
 const MIN_TEXT = 20
 const MAX_TEXT = 4000
@@ -62,7 +63,7 @@ export function ReportScreen() {
           Tell us what you see at a public works project. You don’t need an account, nothing you
           send shows who you are, and a reviewer checks every report before it is published.
         </p>
-        <Suspense fallback={<StatusPanel title="Loading the map…" busy />}>
+        <Suspense fallback={<MapLoading />}>
           <MapProvider>
             <FreshForm theme={theme} />
           </MapProvider>
@@ -283,7 +284,7 @@ function ReportForm({ theme }: { theme: Theme }) {
               }
             }}
           >
-            {locating ? 'Finding you…' : 'Use my location'}
+            {locating ? <Busy>Finding you…</Busy> : 'Use my location'}
           </button>
         </div>
         <div className={styles.map}>
@@ -381,7 +382,7 @@ function ReportForm({ theme }: { theme: Theme }) {
           </p>
         )}
         <button type="submit" className={page.primary} disabled={sending}>
-          {sending ? 'Sending…' : 'Send report'}
+          {sending ? <Busy>Sending…</Busy> : 'Send report'}
         </button>
       </section>
     </form>

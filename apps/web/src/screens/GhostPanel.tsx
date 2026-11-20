@@ -10,6 +10,7 @@ import {
 } from '../ghost/conversation'
 import { runTurn, type GhostStepTaken, type LoopDeps } from '../ghost/loop'
 import styles from './GhostPanel.module.css'
+import { Busy } from '../components/Busy'
 
 const SUGGESTIONS = [
   'What are the projects in Cebu?',
@@ -47,33 +48,52 @@ export function GhostButton({ open, onClick }: { open: boolean; onClick: () => v
 }
 
 /**
- * Ghost's replies, with the little formatting the models use: **bold** and "- " lists. Built as
- * React elements, never as HTML, so nothing in a reply can run.
+ * The inline marks models write: ***bold italic***, **bold** (or __bold__), *italic* (or
+ * _italic_), `code`, and [links](…) (shown as their words: a reply's links aren't followed).
  */
-export function ReplyText({ text }: { text: string }) {
-  const inline = (line: string) =>
-    line
-      .split(/(\*\*[^*]+\*\*)/g)
-      .map((part, k) =>
-        part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-          <strong key={k}>{part.slice(2, -2)}</strong>
-        ) : (
-          <Fragment key={k}>{part}</Fragment>
-        ),
+const INLINE =
+  /(\*\*\*[^*\n]+?\*\*\*|\*\*[^\n]+?\*\*|__[^_\n]+?__|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]*\)|(?<![\w*])\*(?![\s*])[^*\n]*?[^\s*]\*(?![\w*])|(?<![\w_])_(?![\s_])[^_\n]*?[^\s_]_(?![\w_]))/g
+
+/** A run of text with its marks as elements; any stray asterisks left over are dropped. */
+function inline(text: string): ReactNode[] {
+  return text.split(INLINE).map((part, k) => {
+    if (k % 2 === 0)
+      return (
+        <Fragment key={k}>{part.replace(/\*{2,}|(?<!\S)\*(?=\S)|(?<=\S)\*(?!\S)/g, '')}</Fragment>
       )
-  const blocks: ReactNode[] = []
-  let list: string[] = []
-  const flush = () => {
-    if (list.length) {
-      blocks.push(
-        <ul key={blocks.length}>
-          {list.map((item, k) => (
-            <li key={k}>{inline(item)}</li>
-          ))}
-        </ul>,
+    if (part.startsWith('***')) {
+      return (
+        <strong key={k}>
+          <em>{inline(part.slice(3, -3))}</em>
+        </strong>
       )
     }
-    list = []
+    if (part.startsWith('**') || part.startsWith('__')) {
+      return <strong key={k}>{inline(part.slice(2, -2))}</strong>
+    }
+    if (part.startsWith('`')) return <code key={k}>{part.slice(1, -1)}</code>
+    if (part.startsWith('['))
+      return <Fragment key={k}>{inline(part.slice(1, part.indexOf('](')))}</Fragment>
+    return <em key={k}>{inline(part.slice(1, -1))}</em>
+  })
+}
+
+/**
+ * Ghost's replies, with the formatting the models use: paragraphs, bulleted and numbered lists,
+ * headings (as bold lines), tables (as lists), and the inline marks above. Built as React
+ * elements, never as HTML, so nothing in a reply can run.
+ */
+export function ReplyText({ text }: { text: string }) {
+  const blocks: ReactNode[] = []
+  let list: { numbered: boolean; items: string[] } | null = null
+  const flush = () => {
+    if (list) {
+      const items = list.items.map((item, k) => <li key={k}>{inline(item)}</li>)
+      blocks.push(
+        list.numbered ? <ol key={blocks.length}>{items}</ol> : <ul key={blocks.length}>{items}</ul>,
+      )
+    }
+    list = null
   }
   const lines = text.split('\n').map((raw) => raw.trim())
   for (let k = 0; k < lines.length; k++) {
@@ -91,10 +111,24 @@ export function ReplyText({ text }: { text: string }) {
         .map((cell) => cell.trim())
       line = `- ${cells[0]}: ${cells.slice(1).join(' · ')}`
     }
-    line = line.replace(/^#{1,6}\s+(.*)$/, '**$1**') // a heading reads as a bold line
-    const item = line.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/)
+    if (/^([-*_])(\s*\1){2,}$/.test(line)) continue // a rule between sections
+    const heading = line.match(/^#{1,6}\s+(.*?)\s*#*$/) // a heading reads as a bold line
+    if (heading) {
+      flush()
+      blocks.push(
+        <p key={blocks.length}>
+          <strong>{inline(heading[1])}</strong>
+        </p>,
+      )
+      continue
+    }
+    const bullet = line.match(/^[-*•+]\s+(.*)$/)
+    const numbered = line.match(/^\d+[.)]\s+(.*)$/)
+    const item = bullet ?? numbered
     if (item) {
-      list.push(item[1])
+      if (list && list.numbered !== !!numbered) flush()
+      list ??= { numbered: !!numbered, items: [] }
+      list.items.push(item[1])
       continue
     }
     flush()
@@ -239,13 +273,6 @@ export function GhostPanel({ deps, onClose }: { deps: LoopDeps; onClose: () => v
       </header>
 
       <div className={styles.body} aria-live="polite">
-        <p className={styles.privacy}>
-          Ghost looks things up in the map’s own data and moves the map for you. What you type is
-          sent to free AI providers that neither keep nor train on it; this site keeps nothing.
-          Please don’t type personal details. Red flags warrant a closer look; they are not findings
-          of wrongdoing.
-        </p>
-
         {conversation.turns.length === 0 && !running && (
           <div className={styles.suggestions}>
             <p>Try asking, in any language:</p>
@@ -272,7 +299,11 @@ export function GhostPanel({ deps, onClose }: { deps: LoopDeps; onClose: () => v
             <p className={styles.question}>{running.question}</p>
             <Steps steps={running.steps} />
             <p className={styles.thinking} role="status">
-              {waking ? 'Ghost is waking up; this can take up to a minute…' : 'Ghost is looking…'}
+              {waking ? (
+                <Busy>Ghost is waking up; this can take up to a minute…</Busy>
+              ) : (
+                <Busy>Ghost is looking…</Busy>
+              )}
             </p>
           </section>
         )}

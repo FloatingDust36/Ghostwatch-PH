@@ -2,10 +2,6 @@ import { expect, test } from '@playwright/test'
 
 // Phones (design.md: ≤ 720 px): every screen fits the width, with no sideways scrolling.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
-)
-
 for (const path of ['/', '/map', '/map?view=table', '/map?view=reports', '/report', '/track']) {
   test(`${path} fits a phone's width`, async ({ page }) => {
     await page.goto(path)

@@ -202,6 +202,8 @@ export function ProjectMap({
   // The theme is already applied to the page here, so the tokens read are the new theme's.
   const colors = useMemo(() => readMapColors(theme), [theme])
   const handoff = useHandoff(zoom < COLUMNS_FROM_ZOOM)
+  // The project column under the pointer (it is highlighted, card open or not).
+  const [hovered, setHovered] = useState<number | null>(null)
   const layers = useMemo(
     () =>
       projectLayers({
@@ -210,6 +212,7 @@ export function ProjectMap({
         colors,
         theme,
         selected,
+        hovered,
         focus,
         focusOutline: focus?.outline,
         borders,
@@ -225,6 +228,7 @@ export function ProjectMap({
       colors,
       theme,
       selected,
+      hovered,
       focus,
       borders,
       center,
@@ -331,6 +335,8 @@ export function ProjectMap({
       }}
       onMoveStart={moveStart}
       onDragStart={() => {
+        const canvas = mapRef?.getCanvas()
+        if (canvas) canvas.style.cursor = '' // the map's own "grabbing" while it moves
         onMoveStart()
         onDrag?.()
       }}
@@ -356,9 +362,13 @@ export function ProjectMap({
         onClick={pick}
         // Zoomed out, columns are only a few pixels wide: a click this close still selects one.
         pickingRadius={6}
-        getCursor={({ isHovering, isDragging }) =>
-          isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab'
-        }
+        // The overlay draws on the map's canvas, so the map's cursor is the one shown: a pointing
+        // hand over anything that opens (a column, a hex-bin, a report mark), else the map's grab.
+        onHover={(info) => {
+          const canvas = mapRef?.getCanvas()
+          if (canvas) canvas.style.cursor = info.picked ? 'pointer' : ''
+          setHovered(info.picked && info.layer?.id === 'project-columns' ? info.index : null)
+        }}
         onAfterRender={() => {
           if (import.meta.env.DEV && window.__ghostwatch && !window.__ghostwatch.readyAt) {
             window.__ghostwatch.readyAt = performance.now()

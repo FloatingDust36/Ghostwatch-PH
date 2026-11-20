@@ -7,9 +7,40 @@ import { bordersInView, useExactBarangayLines, useLevelBorders } from '../map/le
 import { levelAt } from '../map/levels'
 import { declutter, placeLabels } from '../map/placeLabels'
 import { describePlace, type PlaceLookup } from '../map/places'
-import { flyToArea, type View } from '../map/view'
+import { appZoom, flyToArea, type View } from '../map/view'
 import { areaInView, areaToFocus } from '../state/areaSummary'
 import { centerOf, FIT_UP_TO, placeShape } from './useOpenProject'
+
+/** How often, while the map moves, the place under the pin is looked up to load ahead (ms). */
+const AHEAD_EVERY_MS = 200
+/** How long the map rests before the places around are loaded ahead (ms), and how many. */
+const AROUND_AFTER_MS = 400
+const AROUND_COUNT = 12
+
+/** The places of a level whose box meets the view, nearest the center first. */
+function nearestPlaces(
+  places: PublicData['places'],
+  level: 'region' | 'province' | 'municipality',
+  [west, south, east, north]: number[],
+  [lng, lat]: [number, number],
+): number[] {
+  const list =
+    level === 'region'
+      ? places.regions
+      : level === 'province'
+        ? places.provinces
+        : places.municipalities
+  const seen: [number, number][] = []
+  list.forEach((place, index) => {
+    const [w, s, e, n] = place.bbox
+    if (e < west || w > east || n < south || s > north) return
+    seen.push([Math.hypot((w + e) / 2 - lng, (s + n) / 2 - lat), index])
+  })
+  return seen
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, AROUND_COUNT)
+    .map(([, index]) => index)
+}
 
 /**
  * The map's places, shared by the map screen and the report form (one map, ADR 0040): the place
@@ -40,12 +71,19 @@ export function useMapPlaces({
   const [focus, setFocus] = useState<PlaceFocus | null>(null)
 
   /** Fit a place to the screen and focus it once the map lands there. */
-  const focusPlace = (kind: AreaKind, index: number) => {
+  /** Fly to a place, fitted, and outline it; `at` puts the center (the pin) on that spot instead
+   * of the place's middle (as "my location" does: the pin on you). */
+  const focusPlace = (kind: AreaKind, index: number, at?: [number, number]) => {
     setFocus(null) // the old focus lets go; the new one starts once the map lands
     void placeShape(data, kind, index).then((shape) => {
       if (map && shape) {
-        flyToArea(map, shape.bbox, undefined, FIT_UP_TO[kind], () =>
-          setFocus({ kind, index, ...shape, home: centerOf(map) }),
+        flyToArea(
+          map,
+          shape.bbox,
+          undefined,
+          FIT_UP_TO[kind],
+          () => setFocus({ kind, index, ...shape, home: centerOf(map) }),
+          at,
         )
       }
     })
@@ -114,6 +152,47 @@ export function useMapPlaces({
     // edges is read fresh each time; it isn't a reason to recompute.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [view, data, lookup, area, map])
+
+  // Borders load ahead of the focus below, so it can start the moment the map stops instead of
+  // waiting for a download then (each is fetched once): while the map moves, the place under the
+  // pin; once it has stopped, the nearest places of the level in view, where a drag goes next.
+  useEffect(() => {
+    if (!map || !lookup) return
+    const m = map.getMap()
+    let last = 0
+    const ahead = () => {
+      const now = performance.now()
+      if (now - last < AHEAD_EVERY_MS) return
+      last = now
+      const { lng, lat } = m.getCenter()
+      const zoom = Math.round(appZoom(m, m.getZoom()))
+      const target = areaToFocus(data.places, lookup, lng, lat, zoom)
+      if (target) void placeShape(data, target.kind, target.index)
+    }
+    let waiting: ReturnType<typeof setTimeout> | undefined
+    const around = () => {
+      clearTimeout(waiting)
+      waiting = setTimeout(() => {
+        const level = levelAt(Math.round(appZoom(m, m.getZoom())))
+        if (level === 'country' || level === 'barangay') return // barangays come with their city
+        const { lng, lat } = m.getCenter()
+        for (const index of nearestPlaces(data.places, level, m.getBounds().toArray().flat(), [
+          lng,
+          lat,
+        ])) {
+          void placeShape(data, level, index)
+        }
+      }, AROUND_AFTER_MS)
+    }
+    m.on('move', ahead)
+    m.on('moveend', around)
+    around()
+    return () => {
+      clearTimeout(waiting)
+      m.off('move', ahead)
+      m.off('moveend', around)
+    }
+  }, [map, lookup, data])
 
   // With no place picked, the place the pin lands on is put in focus, and the focus follows the
   // pin. Not over the sea, nor while paused.

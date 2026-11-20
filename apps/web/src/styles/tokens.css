@@ -37,6 +37,8 @@
   --b0: #d3c3a0;
   --b1: #f29d0c;
   --b2: #cf2e18;
+  /* The project under the pointer, or whose card is open */
+  --b-hover: #1d4ea3;
 
   /* Type */
   --font: 'Nunito Variable', system-ui, sans-serif;
@@ -73,6 +75,7 @@
   --space-5: 20px;
   --space-7: 28px;
   --gutter: 16px;
+  --card-width: 380px; /* the project card beside the map, table, or reports */
   /* Where floating panels start, under the map's top bar (two rows on phones). */
   --bar-bottom: 76px;
 
@@ -116,4 +119,5 @@
   --b0: #34528c;
   --b1: #ffc93c;
   --b2: #ff5a45;
+  --b-hover: #9fc1ff; /* lighter than the calm blue columns */
 }

@@ -40,7 +40,7 @@ export function readMapColors(
   return {
     bands: [token('--b0'), token('--b2')],
     areas: [token('--b0'), token('--b1'), token('--b2')],
-    highlight: token('--accent'),
+    highlight: token('--b-hover'),
     focusBorder: token('--accent', 230),
     focusVeil: css.getPropertyValue('--veil').trim(),
     focusVeilOpacity: Number(css.getPropertyValue('--veil-opacity')) || 0.8,

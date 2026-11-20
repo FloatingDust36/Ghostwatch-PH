@@ -16,10 +16,9 @@ import {
   type WorkingSet,
   type WorkingState,
 } from '../api/staff'
-import { loadPublicData } from '../data'
 import { explainDocumentFlag } from '../format/documentFlags'
 import { contractorName, pesoShort, statusText } from '../format/record'
-import { documentName, RED_FLAG_LABELS, redFlagKinds } from '../format/redFlags'
+import { documentName, RED_FLAG_LABELS } from '../format/redFlags'
 import { shortDate } from '../format/timeline'
 import { FACT_LABELS } from '../state/evaluation'
 import { useRunner } from '../state/runner'
@@ -28,6 +27,7 @@ import page from '../components/Page.module.css'
 import form from './ReportScreen.module.css'
 import styles from './AdminProjects.module.css'
 import staff from './StaffScreen.module.css'
+import { Busy } from '../components/Busy'
 
 /**
  * The admin screen's projects (A17, docs/specs/A17-import-run-publish.md): import records saved
@@ -177,7 +177,6 @@ export function ProjectsTab({
       {admin && (
         <div className={staff.columns}>
           <ImportFiles api={api} onDone={refresh} />
-          <AddCurrent api={api} onDone={refresh} />
         </div>
       )}
       {problem && (
@@ -191,9 +190,7 @@ export function ProjectsTab({
         </p>
       )}
       {projects.length === 0 ? (
-        <p className={form.hint}>
-          No projects yet. Import records saved from DPWH’s API, or add projects already on the map.
-        </p>
+        <p className={form.hint}>No projects yet. Import records saved from DPWH’s API.</p>
       ) : (
         <>
           {admin && (
@@ -335,7 +332,7 @@ function ImportFiles({ api, onDone }: { api: StaffApi; onDone: () => void }) {
         onChange={(event) => setFiles([...(event.target.files ?? [])])}
       />
       <button type="submit" className={page.primary} disabled={busy || files.length === 0}>
-        {busy ? 'Importing…' : 'Import'}
+        {busy ? <Busy>Importing…</Busy> : 'Import'}
       </button>
       {problem && <p className={form.problem}>{problem}</p>}
       {results && (
@@ -354,86 +351,6 @@ function ImportFiles({ api, onDone }: { api: StaffApi; onDone: () => void }) {
           ))}
         </ul>
       )}
-    </form>
-  )
-}
-
-function AddCurrent({ api, onDone }: { api: StaffApi; onDone: () => void }) {
-  const id = useId()
-  const [text, setText] = useState('')
-  const [message, setMessage] = useState<string | null>(null)
-  const [mostFlagged, setMostFlagged] = useState<string[] | null>(null)
-
-  useEffect(() => {
-    let live = true
-    loadPublicData()
-      .then(async (data) => {
-        const ids = await data.ids()
-        // The ones with the most red flags: three or more kinds.
-        const found = ids.filter((_, i) => redFlagKinds(data.projects.redFlags[i]) >= 3)
-        if (live) setMostFlagged(found)
-      })
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [])
-
-  const add = async (ids: string[]) => {
-    setMessage(null)
-    if (ids.length === 0) return
-    try {
-      const { added, unknown } = await api.addCurrent(ids)
-      setMessage(
-        [
-          added.length ? `Added ${added.join(', ')}.` : 'Nothing new to add.',
-          unknown.length ? `Not on the map: ${unknown.join(', ')}.` : '',
-        ]
-          .filter(Boolean)
-          .join(' '),
-      )
-      setText('')
-      onDone()
-    } catch (error) {
-      setMessage(messageOf(error))
-    }
-  }
-  const typed = text
-    .split(/[\s,;]+/)
-    .map((s) => s.trim().toUpperCase())
-    .filter(Boolean)
-
-  return (
-    <form
-      className={staff.card}
-      onSubmit={(event) => {
-        event.preventDefault()
-        void add(typed)
-      }}
-    >
-      <h2>Add projects already on the map</h2>
-      <p className={form.hint}>To read their documents, or to check them again.</p>
-      <label className={form.label} htmlFor={id}>
-        Contract IDs (separated by spaces or commas)
-      </label>
-      <input
-        id={id}
-        className={form.input}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        placeholder="24MC0100, 21Z00008"
-      />
-      <div className={staff.actions}>
-        <button type="submit" className={page.primary} disabled={typed.length === 0}>
-          Add
-        </button>
-        {mostFlagged && mostFlagged.length > 0 && (
-          <button type="button" className={page.secondary} onClick={() => void add(mostFlagged)}>
-            Add the {mostFlagged.length} with three or more kinds of red flag
-          </button>
-        )}
-      </div>
-      {message && <p className={form.hint}>{message}</p>}
     </form>
   )
 }

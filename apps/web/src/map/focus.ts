@@ -4,7 +4,7 @@ import { LEVEL_FROM_ZOOM, type Level } from './levels'
 import { insideOutline, municipalityName, provinceName, regionName, type PlaceName } from './places'
 
 /**
- * The place in focus: picked in search, the welcome, or as where a project with no map point is;
+ * The place in focus: picked in search, "my location", or as where a project with no map point is;
  * or, when none is picked, the place the center pin lands on. `index` is into places.regions,
  * places.provinces, places.municipalities, or barangays.json.
  */

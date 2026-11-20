@@ -107,6 +107,8 @@ interface LayerOptions {
   theme: string
   /** The open project's site (a site row), kept highlighted while its card is open. */
   selected?: number | null
+  /** The column under the pointer (into mapped.index): highlighted, card open or not. */
+  hovered?: number | null
   /** The place in focus: columns and hex-bins elsewhere fade back. */
   focus?: Focus | null
   /** The place in focus's border, drawn clearly. */
@@ -510,7 +512,7 @@ function hexLayers(
 }
 
 function columnLayers(
-  { mapped, colors, theme, selected = null, focus = null }: LayerOptions,
+  { mapped, colors, theme, selected = null, focus = null, hovered = null }: LayerOptions,
   zoom: number,
   elevationScale: number,
   opacity: number,
@@ -537,11 +539,11 @@ function columnLayers(
       radius: columnRadiusMeters(zoom),
       extruded: true,
       pickable: opacity === 1,
-      autoHighlight: true,
       highlightColor: colors.highlight,
-      // While a card is open its column stays highlighted (hovering others is paused).
+      // The column under the pointer lights up; otherwise, while a card is open, its column.
       highlightedObjectIndex:
-        selected !== null && mapped.column[selected] >= 0 ? mapped.column[selected] : undefined,
+        hovered ??
+        (selected !== null && mapped.column[selected] >= 0 ? mapped.column[selected] : -1),
       material: { ambient: 0.55, diffuse: 0.6, shininess: 24 },
       updateTriggers: { getFillColor: [theme, focus, openProject] },
     }),

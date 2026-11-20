@@ -2,6 +2,8 @@ import { publishedProjects } from '../api/published'
 import { httpSource, openPublicData, type PublicData } from './publicData'
 export { withPublished, type Published, type PublishedEntry } from './published'
 import { withPublished } from './published'
+import { resetProgress } from './progress'
+export { progressSnapshot, subscribeProgress, type LoadProgress } from './progress'
 
 export * from './format'
 export {
@@ -32,4 +34,5 @@ export function loadPublicData(): Promise<PublicData> {
 /** Forget a failed load, so the next loadPublicData() starts over. */
 export function retryPublicData(): void {
   pending = undefined
+  resetProgress()
 }

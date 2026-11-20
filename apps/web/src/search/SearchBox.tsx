@@ -7,6 +7,7 @@ import { searchMunicipalities } from '../map/municipalities'
 import { DescriptionSearch, type DescriptionResult } from './descriptionSearch'
 import { looksLikeId, matchIds, searchBarangays, searchProvinces, searchRegions } from './search'
 import styles from './SearchBox.module.css'
+import { Busy } from '../components/Busy'
 
 const PROJECT_ROWS = 6
 
@@ -252,7 +253,11 @@ export function SearchBox({
               </div>
             )
           })}
-          {searchingProjects && <p className={styles.note}>Searching projects…</p>}
+          {searchingProjects && (
+            <p className={styles.note}>
+              <Busy>Searching projects…</Busy>
+            </p>
+          )}
           {!searchingProjects && items.length === 0 && (
             <p className={styles.note}>No places or projects match “{q}”.</p>
           )}

@@ -1,18 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Projects, PublicData } from '../data'
-import { mappedSites } from '../map/layers'
 import { describePlace } from '../map/places'
 import { hasRealData, realData, realLookup } from '../test/realData'
 import { matches, NO_FILTERS } from './filters'
-import {
-  areaInView,
-  areaToFocus,
-  comparison,
-  mostFlaggedFirst,
-  summarize,
-  type Area,
-  type Summary,
-} from './areaSummary'
+import { areaInView, areaToFocus, mostFlaggedFirst, summarize, type Area } from './areaSummary'
 
 // Counts computed separately, in Python, from the same published files (data/public/v2).
 let data: PublicData
@@ -113,49 +104,7 @@ describe.skipIf(!hasRealData)('summarize, on real areas', () => {
   })
 })
 
-describe.skipIf(!hasRealData)('comparing a place with the country, on real data', () => {
-  it('says a city’s red flags per project as a multiple of the national average', () => {
-    const average = mappedSites(data.sites, data.projects).average
-    const s = summarize(data.projects, data.sites, malolos, null)
-    expect(s.all).toHaveLength(s.projects)
-    const c = comparison(s, average)!
-    expect(c.ratio).toBeGreaterThan(0)
-    expect([
-      'lower than usual',
-      'about usual',
-      'higher than usual',
-      'much higher than usual',
-    ]).toContain(c.words)
-    // The whole country, counted as the map draws it, is the average itself.
-    const country = summarize(
-      data.projects,
-      data.sites,
-      { kind: 'country', name: 'Philippines' },
-      null,
-    )
-    expect(comparison(country, average)!.ratio).toBeCloseTo(1, 5)
-  })
-})
-
-describe('comparison and ordering', () => {
-  const summary = (projects: number, kinds: number): Summary => ({
-    projects,
-    pinnedProjects: projects,
-    pinnedKinds: kinds,
-    flagged: 0,
-    contracts: 0,
-    unpinned: [],
-    all: [],
-  })
-
-  it('pulls a small place toward the national average, and words the multiple like the hex-bins', () => {
-    expect(comparison(summary(0, 0), 0.2)).toBeNull()
-    expect(comparison(summary(2, 6), 0.2)!.words).toBe('about usual') // two projects: stays calm
-    expect(comparison(summary(1000, 500), 0.2)!.words).toBe('much higher than usual') // 2× and more
-    expect(comparison(summary(1000, 330), 0.2)!.words).toBe('higher than usual')
-    expect(comparison(summary(1000, 100), 0.2)!.words).toBe('lower than usual')
-  })
-
+describe('ordering', () => {
   it('lists the most red flags first, then the biggest contracts', () => {
     const projects = {
       count: 3,

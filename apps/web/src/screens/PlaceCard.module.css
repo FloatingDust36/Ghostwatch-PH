@@ -70,18 +70,8 @@
   color: var(--text);
 }
 
-/* The comparison in the hex-bins' own colors: higher in mango, much higher in red. */
-.ratio[data-level='1'] {
-  color: color-mix(in srgb, var(--b1) 70%, var(--text));
-}
-
-.ratio[data-level='2'],
 .closer[data-some='true'] {
   color: var(--b2);
-}
-
-.words {
-  font-size: var(--text-xs);
 }
 
 .empty {
@@ -169,10 +159,6 @@
     flex-wrap: wrap;
     gap: 0 var(--space-3);
     font-size: var(--text-xs);
-  }
-
-  .words {
-    display: none;
   }
 
   .actions {

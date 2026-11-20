@@ -277,10 +277,6 @@ export function staffApi(token: string, fetcher = fetch) {
       for (const file of files) form.append('file', file)
       return call<ImportResult[]>('POST', '/staff/projects/import', form)
     },
-    addCurrent: (ids: string[]) =>
-      call<{ added: string[]; unknown: string[] }>('POST', '/staff/projects/add', {
-        contract_ids: ids,
-      }),
     run: (ids: string[]) =>
       call<{ queued: number }>('POST', '/staff/projects/run', { contract_ids: ids }),
     project: (id: string) =>

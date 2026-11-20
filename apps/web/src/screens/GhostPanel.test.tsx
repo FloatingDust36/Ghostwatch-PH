@@ -22,6 +22,39 @@ describe("Ghost's replies", () => {
     expect(container.textContent).toContain('<img src=x onerror=alert(1)>')
   })
 
+  it('shows italics, bold inside lists, numbered steps, and code, with no asterisks left', () => {
+    const { container } = render(
+      <ReplyText
+        text={
+          '### Projects in *Borbon*\n' +
+          '1. **Contract 16C00021:** a ***bridge***, _completed_\n' +
+          '2. **Status: `Ongoing`**\n' +
+          '* Worth a closer look\n' +
+          '---\n' +
+          'See [the record](https://example.org) for more. **Note'
+        }
+      />,
+    )
+    expect(container.querySelector('em')?.textContent).toBe('Borbon')
+    expect([...container.querySelectorAll('ol li')].map((li) => li.textContent)).toEqual([
+      'Contract 16C00021: a bridge, completed',
+      'Status: Ongoing',
+    ])
+    expect(container.querySelector('ol strong em')?.textContent).toBe('bridge')
+    expect(container.querySelector('code')?.textContent).toBe('Ongoing')
+    expect([...container.querySelectorAll('ul li')].map((li) => li.textContent)).toEqual([
+      'Worth a closer look',
+    ])
+    expect(container.querySelector('a')).toBeNull()
+    expect(container.textContent).toContain('See the record for more. Note')
+    expect(container.textContent).not.toMatch(/[*_`#]|---/)
+  })
+
+  it('leaves a lone asterisk between numbers alone', () => {
+    const { container } = render(<ReplyText text="2 * 3 is 6" />)
+    expect(container.textContent).toBe('2 * 3 is 6')
+  })
+
   it('turns a table the model wrote anyway into a list', () => {
     const { container } = render(
       <ReplyText
@@ -60,9 +93,6 @@ describe("Ghost's panel", () => {
       model: 't',
     }))
     render(<GhostPanel deps={d} onClose={() => {}} />)
-    expect(screen.getByRole('dialog', { name: 'Ghost' })).toHaveTextContent(
-      'this site keeps nothing',
-    )
 
     fireEvent.click(screen.getByRole('button', { name: 'How do I report a project?' }))
     expect(await screen.findByText('Red flags warrant a closer look.')).toBeInTheDocument()

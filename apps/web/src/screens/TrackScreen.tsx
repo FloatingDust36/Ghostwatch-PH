@@ -10,6 +10,7 @@ import { forgetReport, myReports } from '../state/myReports'
 import { useTheme } from '../theme/useTheme'
 import styles from './ReportScreen.module.css'
 import track from './TrackScreen.module.css'
+import { Busy } from '../components/Busy'
 
 /** What each status means to the person who sent the report. */
 const MEANING = {
@@ -93,7 +94,7 @@ export function TrackScreen() {
               onChange={(event) => setTyped(event.target.value)}
             />
             <button type="submit" className={page.primary} disabled={loading}>
-              {loading ? 'Checking…' : 'Check'}
+              {loading ? <Busy>Checking…</Busy> : 'Check'}
             </button>
           </div>
         </form>

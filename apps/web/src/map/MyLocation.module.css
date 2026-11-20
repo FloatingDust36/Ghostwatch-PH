@@ -48,3 +48,46 @@
     opacity: 0;
   }
 }
+
+/* Waiting for the first fix: a ring turns around the arrow, and a note sits beside it. */
+.button[data-finding='true'] {
+  position: relative;
+}
+
+.button[data-finding='true']::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-top-color: var(--accent);
+  animation: turn 0.8s linear infinite;
+}
+
+.button[data-finding='true'] .icon {
+  background-color: var(--accent);
+  transform: scale(0.7);
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.finding {
+  composes: tile from '../styles/tile.module.css';
+  position: absolute;
+  top: 50%;
+  right: calc(100% + var(--space-2));
+  transform: translateY(-50%);
+  z-index: 3;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  white-space: nowrap;
+  pointer-events: none;
+}

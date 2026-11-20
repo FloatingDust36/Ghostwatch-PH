@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Marker, useControl, useMap } from 'react-map-gl/maplibre'
 import { insidePhilippinesArea, locationProblem } from './location'
 import { mapZoom } from './view'
+import { Busy } from '../components/Busy'
 import styles from './MyLocation.module.css'
 
 /**
@@ -15,7 +16,7 @@ export function MyLocation({
   onArrive,
 }: {
   onNotice: (message: string) => void
-  /** Increase to start following from outside (e.g. the welcome's "Use my location"). */
+  /** Increase to start following from outside (e.g. the report form's "Use my location"). */
   startSignal?: number
   /** Where the map goes on the first fix (your barangay, like a search); without it, street level. */
   onArrive?: (here: { lng: number; lat: number }) => void
@@ -34,7 +35,8 @@ export function MyLocation({
   // A MapLibre control whose contents React renders, so it stacks with the other controls.
   const container = useMemo(() => {
     const div = document.createElement('div')
-    div.className = 'maplibregl-ctrl maplibregl-ctrl-group'
+    div.className = 'maplibregl-ctrl'
+    div.style.position = 'relative' // for the "Finding you…" note beside the button
     return div
   }, [])
   useControl(() => ({ onAdd: () => container, onRemove: () => container.remove() }), {
@@ -101,20 +103,37 @@ export function MyLocation({
     if (startSignal > 0) startRef.current()
   }, [startSignal])
 
+  // Asked, and waiting for the first fix: the button turns a ring, and a note beside it says so.
+  const finding = following && !position
+  const label = finding
+    ? 'Finding you… (press to stop)'
+    : following
+      ? 'Stop showing my location'
+      : 'Show my location'
   return (
     <>
       {createPortal(
-        <button
-          type="button"
-          className={styles.button}
-          data-following={following}
-          aria-pressed={following}
-          aria-label={following ? 'Stop showing my location' : 'Show my location'}
-          title={following ? 'Stop showing my location' : 'Show my location'}
-          onClick={following ? stop : start}
-        >
-          <span className={styles.icon} aria-hidden />
-        </button>,
+        <>
+          <div className="maplibregl-ctrl-group">
+            <button
+              type="button"
+              className={styles.button}
+              data-following={following}
+              data-finding={finding}
+              aria-pressed={following}
+              aria-label={label}
+              title={label}
+              onClick={following ? stop : start}
+            >
+              <span className={styles.icon} aria-hidden />
+            </button>
+          </div>
+          {finding && (
+            <p className={styles.finding} role="status">
+              <Busy>Finding you…</Busy>
+            </p>
+          )}
+        </>,
         container,
       )}
       {position && (

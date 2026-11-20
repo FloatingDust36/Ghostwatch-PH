@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { RED_FLAG_CODES, type Manifest } from '../data'
-import { RED_FLAG_CHECKS, RED_FLAG_LABELS } from '../format/redFlags'
+import type { Manifest } from '../data'
 import { BAND_RULES } from '../format/siteText'
 import { hasRealData, realData } from '../test/realData'
 import { AboutPanel } from './AboutPanel'
@@ -12,15 +11,11 @@ beforeAll(async () => {
 })
 
 describe.skipIf(!hasRealData)('About this map, with the real snapshot', () => {
-  it('explains the bands and every red flag, and says red flags are not findings', () => {
+  it('explains the bands, and says red flags are not findings', () => {
     render(<AboutPanel manifest={manifest} onClose={() => {}} />)
     expect(screen.getByRole('dialog', { name: 'About this map' })).toBeInTheDocument()
     for (const band of manifest.lookups.bands) expect(screen.getByText(band)).toBeInTheDocument()
     expect(screen.getByText(BAND_RULES[1])).toBeInTheDocument()
-    for (const code of RED_FLAG_CODES) {
-      expect(screen.getByText(RED_FLAG_LABELS[code])).toBeInTheDocument()
-      expect(screen.getByText(RED_FLAG_CHECKS[code])).toBeInTheDocument()
-    }
     expect(screen.getByText(/they are not findings of wrongdoing/)).toBeInTheDocument()
     expect(screen.getByText(/not legal boundaries/)).toBeInTheDocument()
   })

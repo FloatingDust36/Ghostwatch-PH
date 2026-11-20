@@ -5,6 +5,7 @@ import page from '../components/Page.module.css'
 import { ALL_MEMBERS, filterMembers, teamCounts, type TeamFilter } from '../state/team'
 import form from './ReportScreen.module.css'
 import styles from './TeamTab.module.css'
+import { Busy } from '../components/Busy'
 
 /**
  * The Team tab (administrators; ADR 0037): invite someone by email, and the members by status
@@ -127,7 +128,7 @@ function InviteForm({ api, onInvited }: { api: StaffApi; onInvited: () => void }
         </p>
       )}
       <button type="submit" className={page.primary} disabled={busy || !email.trim()}>
-        {busy ? 'Sending…' : 'Send invite'}
+        {busy ? <Busy>Sending…</Busy> : 'Send invite'}
       </button>
       {result?.sent.emailed && (
         <p className={styles.sent} role="status">
@@ -238,7 +239,7 @@ function MemberRow({
                     )
                   }
                 >
-                  {busy ? 'Sending…' : 'Resend invite'}
+                  {busy ? <Busy>Sending…</Busy> : 'Resend invite'}
                 </button>
                 <button type="button" className={styles.action} onClick={() => setConfirming(true)}>
                   Cancel invite

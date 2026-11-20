@@ -1,14 +1,7 @@
 import { motion } from 'motion/react'
 import { useEffect, useId, useRef } from 'react'
-import { RED_FLAG_CODES, type Manifest } from '../data'
-import { RED_FLAG_CHECKS, RED_FLAG_LABELS } from '../format/redFlags'
-import {
-  BAND_RULES,
-  BASEMAP,
-  BORDERS,
-  DOCUMENT_CHECK,
-  RED_FLAGS_ARE_NOT_FINDINGS,
-} from '../format/siteText'
+import type { Manifest } from '../data'
+import { BAND_RULES, BASEMAP, BORDERS, RED_FLAGS_ARE_NOT_FINDINGS } from '../format/siteText'
 import styles from './AboutPanel.module.css'
 
 /** "About this map": the columns and bands, each red flag, the borders, and every source. */
@@ -90,19 +83,6 @@ export function AboutPanel({ manifest, onClose }: { manifest: Manifest; onClose:
             projects have together; its color compares their red flags per project with the whole
             country’s.
           </p>
-        </section>
-
-        <section aria-labelledby={`${id}-flags`}>
-          <h3 id={`${id}-flags`}>What each red flag checks</h3>
-          <dl className={styles.flags}>
-            {RED_FLAG_CODES.map((code) => (
-              <div key={code}>
-                <dt>{RED_FLAG_LABELS[code]}</dt>
-                <dd>{RED_FLAG_CHECKS[code]}</dd>
-              </div>
-            ))}
-          </dl>
-          <p>{DOCUMENT_CHECK}</p>
         </section>
 
         <section aria-labelledby={`${id}-borders`}>

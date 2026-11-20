@@ -12,6 +12,7 @@ import { shortDate } from '../format/timeline'
 import { homeFacts, LIT_RECORD, pesoBillions } from '../state/home'
 import { useTheme } from '../theme/useTheme'
 import styles from './Landing.module.css'
+import { Busy } from '../components/Busy'
 
 const number = new Intl.NumberFormat('en-PH')
 
@@ -74,7 +75,13 @@ export function Landing() {
           </figure>
         </section>
 
-        <Suspense fallback={<p className={styles.loading}>Counting the projects…</p>}>
+        <Suspense
+          fallback={
+            <p className={styles.loading} role="status">
+              <Busy>Counting the projects…</Busy>
+            </p>
+          }
+        >
           <WhatTheRecordsSay />
           <LatestReports />
         </Suspense>

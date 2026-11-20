@@ -9,6 +9,7 @@ import page from '../components/Page.module.css'
 import type { DocumentFinding } from '../api/documents'
 import { useDocumentFindings } from '../state/documentFindings'
 import { DocumentCheck } from './DocumentCheck'
+import { Busy } from '../components/Busy'
 
 const reveal = {
   initial: { height: 0, opacity: 0 },
@@ -340,7 +341,11 @@ function Sources({
       {received.state === 'missing' && (
         <p className={styles.empty}>The record as received isn’t available for this project.</p>
       )}
-      {shown && received.state === 'loading' && <p className={styles.empty}>Loading the record…</p>}
+      {shown && received.state === 'loading' && (
+        <p className={styles.empty} role="status">
+          <Busy>Loading the record…</Busy>
+        </p>
+      )}
       {shown && received.state === 'ready' && (
         <pre id={id} className={styles.raw} tabIndex={0} aria-label="The record as received">
           {JSON.stringify(received.record, null, 2)}

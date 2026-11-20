@@ -13,6 +13,7 @@ import {
   type SortKey,
 } from '../state/table'
 import styles from './ProjectTable.module.css'
+import { Busy } from '../components/Busy'
 
 const number = new Intl.NumberFormat('en-PH')
 
@@ -34,11 +35,14 @@ export function ProjectTable({
   data,
   keep,
   onOpen,
+  open = null,
 }: {
   data: PublicData
   /** The filters' result (one flag per project), or null with no filter on. */
   keep: Uint8Array | null
   onOpen: (index: number) => void
+  /** The project whose card is open: the table moves aside for the card, its row marked. */
+  open?: number | null
 }) {
   const { projects, sites, places, manifest } = data
   const [text, setText] = useState<{ ids: readonly string[]; descriptions: readonly string[] }>()
@@ -84,15 +88,22 @@ export function ProjectTable({
 
   if (!sorted || !text) {
     return (
-      <section className={styles.panel} aria-label="Projects as a table" aria-busy>
-        <p className={styles.note}>Loading the projects…</p>
+      <section
+        className={styles.panel}
+        data-beside={open !== null}
+        aria-label="Projects as a table"
+        aria-busy
+      >
+        <p className={styles.note}>
+          <Busy>Loading the projects…</Busy>
+        </p>
       </section>
     )
   }
   const shown = page(sorted, pageNumber)
   const first = Math.min(pageNumber, shown.pages - 1) * PAGE_SIZE
   return (
-    <section className={styles.panel} aria-label="Projects as a table">
+    <section className={styles.panel} data-beside={open !== null} aria-label="Projects as a table">
       <p className={styles.note} data-testid="table-count">
         {number.format(sorted.length)} {sorted.length === 1 ? 'project' : 'projects'}
         {keep ? ' match the filters' : ''}
@@ -126,7 +137,12 @@ export function ProjectTable({
             {Array.from(shown.rows, (i) => {
               const kinds = redFlagKinds(projects.redFlags[i])
               return (
-                <tr key={i} onClick={() => onOpen(i)} className={styles.row}>
+                <tr
+                  key={i}
+                  onClick={() => onOpen(i)}
+                  className={styles.row}
+                  aria-current={i === open || undefined}
+                >
                   <td>
                     <button
                       type="button"

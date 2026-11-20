@@ -1,17 +1,12 @@
 import { expect, test } from '@playwright/test'
 
-// A returning visitor: the welcome has been answered (it has its own tests).
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
-)
-
 test('"About this map" opens from the top bar and closes with Escape', async ({ page }) => {
   await page.goto('/map')
   const button = page.getByRole('button', { name: 'About this map' })
   await button.click()
   const about = page.getByRole('dialog', { name: 'About this map' })
   await expect(about).toContainText('Worth a closer look')
-  await expect(about).toContainText('Location labels disagree')
+  await expect(about).toContainText('not findings of wrongdoing')
   await expect(about).toContainText('not legal boundaries')
   await expect(about.getByRole('link', { name: 'OpenStreetMap contributors' })).toBeVisible()
   await expect(button).toHaveAttribute('aria-expanded', 'true')

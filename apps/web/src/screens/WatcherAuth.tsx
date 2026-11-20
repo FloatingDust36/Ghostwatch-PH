@@ -4,6 +4,7 @@ import page from '../components/Page.module.css'
 import { checkPassword } from '../state/password'
 import form from './ReportScreen.module.css'
 import styles from './WatcherAuth.module.css'
+import { Busy } from '../components/Busy'
 
 /**
  * Signing in to the watchers' area, and choosing a password (A12-B8 spec item 4, ADR 0036): a
@@ -212,7 +213,17 @@ export function SignIn({ linkFailed = false }: { linkFailed?: boolean }) {
         </p>
       )}
       <button type="submit" className={page.primary} disabled={busy}>
-        {forgot ? (busy ? 'Sending…' : 'Send the link') : busy ? 'Signing in…' : 'Sign in'}
+        {forgot ? (
+          busy ? (
+            <Busy>Sending…</Busy>
+          ) : (
+            'Send the link'
+          )
+        ) : busy ? (
+          <Busy>Signing in…</Busy>
+        ) : (
+          'Sign in'
+        )}
       </button>
       <button
         type="button"
@@ -345,7 +356,7 @@ export function ChoosePassword({
         </p>
       )}
       <button type="submit" className={page.primary} disabled={busy || !ok || !matches}>
-        {busy ? 'Saving…' : 'Save password'}
+        {busy ? <Busy>Saving…</Busy> : 'Save password'}
       </button>
       {onCancel && (
         <button type="button" className={styles.link} onClick={onCancel}>

@@ -1,6 +1,5 @@
 import { motion, type Variants } from 'motion/react'
 import { useEffect, useId, useRef } from 'react'
-import { OffMapCallout } from '../components/OffMap'
 import type { Project } from '../data'
 import { contractorName, pesoExact, pesoShort, statusText } from '../format/record'
 import { CardDetails, type SiteItem } from './CardDetails'
@@ -42,8 +41,6 @@ export function ProjectCard({
   band,
   bandLabel,
   place,
-  onMap = true,
-  offMap = null,
   sites = [],
   currentSite = null,
   onShowSite = () => {},
@@ -59,10 +56,6 @@ export function ProjectCard({
   bandLabel: string
   /** Where the site in view is. */
   place: string
-  /** Whether any of the project's sites is on the map. */
-  onMap?: boolean
-  /** For a project with no pin: the province (or region) the map shows instead. */
-  offMap?: { kind: 'province' | 'region'; name: string } | null
   /** All of the project's sites (listed when there are several), and the one in view. */
   sites?: SiteItem[]
   currentSite?: number | null
@@ -127,7 +120,6 @@ export function ProjectCard({
               <span className={styles.more}> · one of {sites.length} sites</span>
             )}
           </p>
-          {!onMap && <OffMapCallout shows={offMap} />}
           <dl className={styles.facts}>
             <div className={styles.wide}>
               <dt>Contractor</dt>

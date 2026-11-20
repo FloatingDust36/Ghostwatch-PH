@@ -451,9 +451,7 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
           </p>
           {report.photos.length > 0 && (
             <fieldset className={styles.photos}>
-              <legend className={form.label}>
-                Photos: publish only those with no faces, house numbers, or plate numbers
-              </legend>
+              <legend className={form.label}>Photos</legend>
               {report.photos.map((p) => (
                 <label key={p.position} className={styles.photo}>
                   <img src={p.url} alt={`Photo ${p.position} from the report`} />

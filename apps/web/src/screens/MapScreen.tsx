@@ -18,7 +18,6 @@ import { ProjectMap } from '../map/ProjectMap'
 import { AreaFocus } from '../map/AreaFocus'
 import { leftFocus } from '../map/focus'
 import { levelAt } from '../map/levels'
-import type { MunicipalityMatch } from '../map/municipalities'
 import {
   flightDuration,
   isNationalView,
@@ -31,13 +30,12 @@ import {
   viewFromSearch,
   type View,
 } from '../map/view'
-import { markWelcomeDone, shouldShowWelcome } from '../state/welcome'
 import type { Theme } from '../theme/theme'
 import { useTheme } from '../theme/useTheme'
 import styles from './MapScreen.module.css'
 import { SearchBox } from '../search/SearchBox'
 import { useMapPlaces } from './useMapPlaces'
-import { comparison, mostFlaggedFirst, summarize } from '../state/areaSummary'
+import { mostFlaggedFirst, summarize } from '../state/areaSummary'
 import {
   filtersFromSearch,
   isFiltering,
@@ -60,11 +58,11 @@ import { FilterButton, FilterPanel } from './FilterPanel'
 import { GhostButton, GhostPanel } from './GhostPanel'
 import { ProjectCard } from './ProjectCard'
 import { UnpinnedBadge, UnpinnedList } from './Unpinned'
-import { offMapPlace, pinnedSites, projectPlace, useOpenProject } from './useOpenProject'
+import { projectPlace, useOpenProject } from './useOpenProject'
 import { publishedCount, reportCounts } from '../api/feed'
 import { ProjectTable, ViewSwitch, type View as ScreenView } from './ProjectTable'
 import { ReportsView } from './ReportsView'
-import { Welcome } from './Welcome'
+import { MapLoading } from './MapLoading'
 
 /** Where the map's top bar ends, in pixels (tokens.css --bar-bottom: taller on phones). */
 const barBottom = () =>
@@ -97,7 +95,7 @@ export function MapScreen() {
           </StatusPanel>
         )}
       >
-        <Suspense fallback={<StatusPanel title="Loading the map…" busy />}>
+        <Suspense fallback={<MapLoading />}>
           {/* Animations honour the system's reduced-motion setting. */}
           <MotionConfig reducedMotion="user">
             <MapProvider>
@@ -124,10 +122,6 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const [view, setView] = useState<View | null>(null)
   const [moving, setMoving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  // Not over the table, nor when a link already says where to look.
-  const [welcome, setWelcome] = useState(() =>
-    shouldShowWelcome(initialView !== undefined || search.view !== undefined),
-  )
   const [locateSignal, setLocateSignal] = useState(0)
   const lookup = usePlaceLookup(data)
   const { [MAP_ID]: map } = useMap()
@@ -214,21 +208,9 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     edges: () => [barBottom() + 4, 72, 0, 0],
   })
 
-  const closeWelcome = useCallback(() => {
-    markWelcomeDone()
-    setWelcome(false)
-  }, [])
-  const pickMunicipality = (municipality: MunicipalityMatch) => {
-    closeWelcome()
-    focusPlace('municipality', municipality.index)
-  }
-  const locateMe = async () => {
-    await currentPosition() // rejects with a message the welcome shows; then search instead
-    closeWelcome()
-    setLocateSignal((n) => n + 1) // "my location" finds you and keeps following
-  }
-  /** Where "my location" lands: your barangay, exactly as if you had searched it (fitted,
-   * tilted, outlined); out at sea or without borders, a tilted street-level view of you. */
+  /** Where "my location" lands: on you, the pin on your spot, with your barangay outlined and
+   * zoomed to fit as a search for it would; out at sea or without borders, a tilted street-level
+   * view of you. */
   const arriveAt = (here: { lng: number; lat: number }) => {
     void (async () => {
       let index = lookup?.index ?? null
@@ -237,7 +219,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         index = outlines ? new BarangayIndex(outlines) : null
       }
       const barangay = index?.find(here.lng, here.lat)
-      if (barangay !== undefined) focusPlace('barangay', barangay)
+      if (barangay !== undefined) focusPlace('barangay', barangay, [here.lng, here.lat])
       else if (map) {
         map.flyTo({
           center: [here.lng, here.lat],
@@ -273,10 +255,9 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     return {
       area,
       counts,
-      compared: area.kind === 'country' ? null : comparison(counts, mapped.average),
       unpinned: counts.unpinned,
     }
-  }, [view, area, data, matched, mapped])
+  }, [view, area, data, matched])
   // Where the "not pinned" badge stands: the center of the place the summary is about (none for
   // the whole country).
   const badgeCenter = ((): [number, number] | null => {
@@ -489,6 +470,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           query={reportQuery}
           onQuery={setReportQuery}
           onOpen={(index) => show(index, null, 'stay')}
+          beside={open !== null}
         />
       )}
       {screenView === 'table' && (
@@ -496,6 +478,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           data={data}
           keep={matched?.projects ?? null}
           onOpen={(index) => show(index, null, 'stay')}
+          open={open?.index ?? null}
         />
       )}
       <AnimatePresence custom={returnTo}>
@@ -506,8 +489,6 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             band={openBand}
             bandLabel={openBand === null ? '' : data.manifest.lookups.bands[openBand]}
             place={projectPlace(data, lookup, open.index, open.project, open.site)}
-            onMap={pinnedSites(data, open.index).length > 0}
-            offMap={offMapPlace(data, lookup, open.index, open.project)}
             publishedReports={reportCount && reportCount.id === openId ? reportCount.count : null}
             onShowReports={() => {
               setReportQuery(open.project?.contract_id ?? '')
@@ -593,7 +574,6 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           name={summary.area.name}
           parent={summary.area.kind === 'country' ? null : (place?.secondary ?? null)}
           summary={summary.counts}
-          compared={summary.compared}
           filtering={active}
           onShowUnpinned={() =>
             setUnpinnedList({ place: summary.area.name, projects: summary.unpinned })
@@ -636,16 +616,6 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         {ghost && <GhostPanel deps={ghostDeps} onClose={() => setGhost(false)} />}
       </AnimatePresence>
       <Notice message={notice} onDone={clearNotice} />
-      <AnimatePresence>
-        {welcome && (
-          <Welcome
-            places={data.places}
-            onPickMunicipality={pickMunicipality}
-            onLocate={locateMe}
-            onSkip={closeWelcome}
-          />
-        )}
-      </AnimatePresence>
     </div>
   )
 }

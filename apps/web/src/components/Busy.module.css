@@ -1,0 +1,46 @@
+/* Something under way: a turning ring and words with a slow light over them. Both stop with
+   motion reduced (base.css), leaving the ring and the words. */
+.busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+}
+
+.spinner {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  animation: turn 0.8s linear infinite;
+}
+
+.words {
+  background: linear-gradient(
+      100deg,
+      currentColor 35%,
+      color-mix(in srgb, currentColor 40%, transparent) 50%,
+      currentColor 65%
+    )
+    0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: light 2s ease-in-out infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes light {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}

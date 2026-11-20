@@ -1,3 +1,4 @@
+import { counted, noteProjectCount } from './progress'
 import {
   FORMAT_VERSION,
   manifestSchema,
@@ -65,18 +66,21 @@ export function httpSource(baseUrl: string): DataSource {
   const get = async (path: string) => {
     // Started by index.html as the page opened, before this code had loaded: used once.
     const url = `${base}/${path}`
+    // The tables are counted as they arrive, for the loading screen's progress bar.
+    const watch = (response: Response) =>
+      /\.bin(\.gz)?$/.test(path) ? counted(path, response) : response
     const early = (globalThis as { __gwEarly?: Record<string, Promise<Response | null>> }).__gwEarly
     const ahead = early?.[url]
     if (ahead) {
       delete early[url]
       const response = await ahead
-      if (response?.ok) return response
+      if (response?.ok) return watch(response)
     }
     // Checked with the server every time (an unchanged file answers "not modified"), whatever a
     // browser kept: the data keeps one address and changes with each snapshot.
     const response = await fetch(url, { cache: 'no-cache' })
     if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`)
-    return response
+    return watch(response)
   }
   return {
     text: async (path) => (await get(path)).text(),
@@ -187,6 +191,7 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
   if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1) {
     throw new DataFormatError('This device stores numbers big-endian; the map data cannot load.')
   }
+  noteProjectCount(manifest.counts.projects)
   const [projectBytes, siteBytes, placesText] = await Promise.all([
     tableBytes(source, manifest.projects.file),
     tableBytes(source, manifest.sites.file),

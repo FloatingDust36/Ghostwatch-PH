@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { StaffError, type RunNext, type StaffApi } from '../api/staff'
 import { documentName } from '../format/redFlags'
 
@@ -31,75 +31,99 @@ async function pictureOf(blob: Blob): Promise<HTMLCanvasElement> {
   return canvas
 }
 
+/*
+ * One loop per page, shared by whatever shows its status. It keeps going when the Projects area
+ * is shown again (React mounts it twice in development) or the sign-in is refreshed, so a run it
+ * has taken is never dropped halfway (another page would only take it over after 90 seconds).
+ */
+let users = 0
+let looping = false
+let latestApi: StaffApi | null = null
+let current: RunnerStatus = { doing: null, contractId: null, problem: null }
+const listeners = new Set<() => void>()
+
+function show(change: Partial<RunnerStatus>) {
+  current = { ...current, ...change }
+  for (const listener of listeners) listener()
+}
+
+/** The steps of one run, each with the newest sign-in, while the page still wants to run. */
+async function drive(runId: number, contractId: string) {
+  let step: RunNext = await latestApi!.nextStep(runId)
+  while (users > 0 && step.step !== 'done' && step.step !== 'stopped') {
+    const api = latestApi!
+    if (step.step === 'record') {
+      show({ doing: 'checking the record', contractId })
+      step = await api.runRecord(runId)
+    } else if (step.step === 'document') {
+      show({ doing: `fetching the ${documentName(step.doc_type)}`, contractId })
+      step = await api.runDocument(runId, step.doc_type)
+    } else if (step.step === 'read_pages') {
+      const { readPage } = await import('../ocr/readPage')
+      const pages: string[] = []
+      for (let k = 0; k < step.pages; k++) {
+        show({
+          doing: `reading the ${documentName(step.doc_type)}, page ${k + 1} of ${step.pages}`,
+          contractId,
+        })
+        pages.push(await readPage(await pictureOf(await api.runPage(runId, step.doc_type, k))))
+      }
+      show({ doing: `asking the AI about the ${documentName(step.doc_type)}`, contractId })
+      step = await api.runText(runId, step.doc_type, pages)
+    } else {
+      show({ doing: 'preparing the card', contractId })
+      step = await api.runFinish(runId)
+    }
+  }
+}
+
+async function loop() {
+  looping = true
+  while (users > 0 && latestApi) {
+    try {
+      const { run } = await latestApi.takeRun()
+      if (!run) {
+        show({ doing: null, contractId: null })
+        await sleep(IDLE_WAIT_MS)
+        continue
+      }
+      await drive(run.run_id, run.contract_id)
+      show({ doing: null, contractId: null, problem: null })
+    } catch (error) {
+      show({
+        doing: null,
+        contractId: null,
+        problem:
+          error instanceof StaffError
+            ? error.message
+            : 'Reading a document failed in this browser. The run will be tried again.',
+      })
+      await sleep(RETRY_WAIT_MS)
+    }
+  }
+  looping = false
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 export function useRunner(api: StaffApi, enabled: boolean): RunnerStatus {
-  const [status, setStatus] = useState<RunnerStatus>({
-    doing: null,
-    contractId: null,
-    problem: null,
-  })
+  useEffect(() => {
+    if (enabled) latestApi = api
+  }, [api, enabled])
 
   useEffect(() => {
     if (!enabled) return
-    let live = true
-    const show = (change: Partial<RunnerStatus>) =>
-      live && setStatus((old) => ({ ...old, ...change }))
-
-    const drive = async (runId: number, contractId: string) => {
-      let step: RunNext = await api.nextStep(runId)
-      while (live && step.step !== 'done' && step.step !== 'stopped') {
-        if (step.step === 'record') {
-          show({ doing: 'checking the record', contractId })
-          step = await api.runRecord(runId)
-        } else if (step.step === 'document') {
-          show({ doing: `fetching the ${documentName(step.doc_type)}`, contractId })
-          step = await api.runDocument(runId, step.doc_type)
-        } else if (step.step === 'read_pages') {
-          const { readPage } = await import('../ocr/readPage')
-          const pages: string[] = []
-          for (let k = 0; k < step.pages; k++) {
-            show({
-              doing: `reading the ${documentName(step.doc_type)}, page ${k + 1} of ${step.pages}`,
-              contractId,
-            })
-            pages.push(await readPage(await pictureOf(await api.runPage(runId, step.doc_type, k))))
-          }
-          show({ doing: `asking the AI about the ${documentName(step.doc_type)}`, contractId })
-          step = await api.runText(runId, step.doc_type, pages)
-        } else {
-          show({ doing: 'preparing the card', contractId })
-          step = await api.runFinish(runId)
-        }
-      }
-    }
-
-    void (async () => {
-      while (live) {
-        try {
-          const { run } = await api.takeRun()
-          if (!run) {
-            show({ doing: null, contractId: null })
-            await sleep(IDLE_WAIT_MS)
-            continue
-          }
-          await drive(run.run_id, run.contract_id)
-          show({ doing: null, contractId: null, problem: null })
-        } catch (error) {
-          show({
-            doing: null,
-            contractId: null,
-            problem:
-              error instanceof StaffError
-                ? error.message
-                : 'Reading a document failed in this browser. The run will be tried again.',
-          })
-          await sleep(RETRY_WAIT_MS)
-        }
-      }
-    })()
+    users++
+    if (!looping) void loop()
     return () => {
-      live = false
+      users--
     }
-  }, [api, enabled])
+  }, [enabled])
 
-  return status
+  return useSyncExternalStore(subscribe, () => current)
 }

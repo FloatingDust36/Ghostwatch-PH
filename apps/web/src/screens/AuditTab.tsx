@@ -13,6 +13,7 @@ import {
 import form from './ReportScreen.module.css'
 import styles from './AuditTab.module.css'
 import team from './TeamTab.module.css'
+import { Busy } from '../components/Busy'
 
 /**
  * The audit log tab (administrators; A12-B8 spec item 7): every action as a sentence, grouped by
@@ -227,7 +228,7 @@ export function AuditTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
                 </p>
               ) : (
                 <button type="button" className={styles.older} disabled={busy} onClick={older}>
-                  {busy ? 'Loading…' : 'Show older'}
+                  {busy ? <Busy>Loading…</Busy> : 'Show older'}
                 </button>
               )}
             </div>

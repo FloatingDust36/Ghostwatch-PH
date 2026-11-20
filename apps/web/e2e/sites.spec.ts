@@ -5,10 +5,6 @@ import { expect, test, type Page } from '@playwright/test'
 // City level (levels.ts): the summary and the badge are about Malolos City.
 const MALOLOS = '/map?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18'
 
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
-)
-
 async function waitForMap(page: Page) {
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
 }
@@ -101,7 +97,7 @@ test('a province shows how many projects are not pinned, and lists them', async 
   await expect(list).toBeVisible()
   await list.getByRole('listitem').first().getByRole('button').click()
   await expect(list).toHaveCount(0)
-  await expect(card(page)).toContainText('Not on the map.')
+  await expect(card(page)).toContainText('Bulacan')
 })
 
 test('a region shows its not-pinned badge too', async ({ page }) => {

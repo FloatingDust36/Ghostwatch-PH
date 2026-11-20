@@ -28,10 +28,6 @@ const admin = {
 // DPWH's real response for 24MC0100, saved from DPWH's site in a browser (not committed).
 const RESPONSE = `${ROOT}data/raw/dpwh-api/2026-11-09/24MC0100.json`
 
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
-)
-
 async function throwawayAdmin(): Promise<{ id: string; email: string; password: string }> {
   const email = `gw-e2e-admin-${randomBytes(4).toString('hex')}@example.com`
   // Random, and meeting the password rules (ADR 0036): a capital, a small letter, a number, a symbol.
@@ -95,9 +91,15 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     await expect(page.getByRole('list', { name: 'Import results' })).toContainText(`${fresh}: new`)
 
     // Running a real project already on the map: 21MD0026, whose documents are scans on
-    // dcs.infrawatch.ph.
-    await page.getByLabel('Contract IDs (separated by spaces or commas)').fill('21MD0026')
-    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    // dcs.infrawatch.ph. It joins the working set straight in the database (the screen only
+    // imports files), then the tab is reloaded to list it.
+    await fetch(`${SUPABASE}/rest/v1/rpc/add_current_projects`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Profile': 'test' },
+      body: JSON.stringify({ p_actor: account.id, p_ids: ['21MD0026'] }),
+    })
+    await page.reload()
+    await page.getByRole('tab', { name: 'Projects' }).click()
     await page.getByLabel('Tick 21MD0026').check()
     await page.getByRole('button', { name: /Run the ticked projects/ }).click()
     await page.getByRole('button', { name: '21MD0026' }).click()
