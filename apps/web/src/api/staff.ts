@@ -126,6 +126,23 @@ export interface WorkingSet {
   worker_seen_at: string | null
 }
 
+/** A fetch from DPWH, run by the tool on DPWH's page (ADR 0050): how far it got. */
+export interface FetchState {
+  id: number
+  started_at: string
+  expires_at: string
+  last_page: number
+  total_pages: number | null
+  total_projects: number | null
+  read: number
+  new: number
+  changed: number
+  unchanged: number
+  imported: number
+  last_at: string | null
+  stopped: string | null
+}
+
 export interface ImportResult {
   file: string
   contract_id?: string
@@ -193,7 +210,7 @@ export type FactVerdict = 'right' | 'wrong'
 
 /** What a run does next (the API decides; the page only follows). */
 export type RunNext =
-  | { step: 'record' | 'finish' | 'done' | 'stopped' }
+  | { step: 'record' | 'review' | 'satellite' | 'finish' | 'done' | 'stopped' }
   | { step: 'document'; doc_type: DocType }
   | { step: 'read_pages'; doc_type: DocType; pages: number }
 
@@ -278,6 +295,10 @@ export function staffApi(token: string, fetcher = fetch) {
       return call<AuditEntry[]>('GET', `/staff/audit?${params}`)
     },
     projects: () => call<WorkingSet>('GET', '/staff/projects'),
+    /** A new fetch, and its key (shown once). */
+    startFetch: () =>
+      call<{ fetch_id: number; key: string; expires_at: string }>('POST', '/staff/dpwh/fetches'),
+    latestFetch: () => call<FetchState | null>('GET', '/staff/dpwh/fetches/latest'),
     importFiles: (files: File[]) => {
       const form = new FormData()
       for (const file of files) form.append('file', file)
@@ -315,6 +336,8 @@ export function staffApi(token: string, fetcher = fetch) {
       call<{ run: { run_id: number; contract_id: string } | null }>('POST', '/staff/runs/take'),
     nextStep: (run: number) => call<RunNext>('GET', `/staff/runs/${run}/next`),
     runRecord: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/record`),
+    runReview: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/review`),
+    runSatellite: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/satellite`),
     runDocument: (run: number, docType: DocType) =>
       call<RunNext>('POST', `/staff/runs/${run}/documents/${docType}`),
     runPage: async (run: number, docType: DocType, index: number) =>

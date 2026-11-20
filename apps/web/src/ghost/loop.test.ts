@@ -8,7 +8,7 @@ import { searchDescriptions } from '../search/search'
 import { NO_FILTERS, type Filters } from '../state/filters'
 import { hasRealData, realData } from '../test/realData'
 import { ACTIONS, type MapActions } from './actions'
-import { DATA_TOOLS, MAX_ROUNDS, runTurn, type LoopDeps } from './loop'
+import { DATA_TOOLS, details, MAX_ROUNDS, runTurn, type LoopDeps } from './loop'
 import type { ToolContext } from './tools'
 
 const CEBU = '0702200000'
@@ -152,5 +152,42 @@ describe.skipIf(!hasRealData)("Ghost's loop, on the real data", () => {
     })
     expect(turn.steps).toHaveLength(MAX_ROUNDS + 1)
     expect(turn.reply).toMatch(/couldn’t finish/)
+  })
+})
+
+describe('what an opened step shows', () => {
+  const call = (name: string, args: Record<string, unknown> = {}) => ({
+    id: 'c',
+    name,
+    arguments: args,
+  })
+
+  it('says what was found in plain lines, never the raw data', () => {
+    expect(
+      details(call('find_place', { name: 'Cebu' }), {
+        places: [{ code: '0702200000', name: 'Cebu', level: 'province', in: 'Central Visayas' }],
+      }),
+    ).toEqual(['Cebu: province, in Central Visayas'])
+    expect(
+      details(call('area_summary'), {
+        projects: 1276,
+        pesos_text: '₱18.2B',
+        bands: { 'Nothing unusual': 0, 'Worth a closer look': 1276 },
+      }),
+    ).toEqual([
+      '1,276 projects, ₱18.2B in contracts',
+      'Nothing unusual: 0',
+      'Worth a closer look: 1,276',
+    ])
+    expect(
+      details(call('set_filters'), {
+        done: 'Set the filters',
+        filters: { bands: ['Worth a closer look'], kinds: [], red_flags: [], regions: [] },
+        projects_shown: 38892,
+      }),
+    ).toEqual(['bands: Worth a closer look', '38,892 projects shown'])
+    expect(details(call('find_place', { name: 'Atlantis' }), { places: [] })).toEqual([
+      'No place called “Atlantis”',
+    ])
   })
 })

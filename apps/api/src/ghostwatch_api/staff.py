@@ -36,6 +36,7 @@ AUDIT_KINDS: dict[str, list[str]] = {
     "reports": ["open_report", "publish_report", "reject_report"],
     "projects": [
         "import_project",
+        "start_fetch",
         "add_current_projects",
         "queue_runs",
         "upload_document",

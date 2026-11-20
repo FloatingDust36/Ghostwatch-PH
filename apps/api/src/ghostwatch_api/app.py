@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ghostwatch_api import codes, photos
+from ghostwatch_api.fetching import add_fetch_routes
 from ghostwatch_api.ghost import add_ghost_routes
 from ghostwatch_api.internal import add_internal_routes
 from ghostwatch_api.matching import match
@@ -25,6 +26,7 @@ from ghostwatch_api.supabase import Supabase, SupabaseError
 from ghostwatch_api.working import add_working_routes
 
 ORIGINALS = "report-originals"
+DPWH_PAGE = "https://api.transparency.dpwh.gov.ph"
 # Reports are about Philippine public works: a pin far outside the country is a mistake. The same
 # box as the web app's "my location" area (apps/web/src/map/view.ts MAX_BOUNDS).
 WEST, SOUTH, EAST, NORTH = 109.0, -1.0, 135.0, 26.0
@@ -47,9 +49,16 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
     app = FastAPI(title="GhostWatch PH API", docs_url=None, redoc_url=None)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", *site_origins()],
+        # DPWH's API page, where an administrator runs the fetch tool (ADR 0050): it reaches only
+        # the /dpwh/fetch endpoints, with a fetch key.
+        allow_origins=[
+            "http://127.0.0.1:5173",
+            "http://localhost:5173",
+            DPWH_PAGE,
+            *site_origins(),
+        ],
         allow_methods=["GET", "POST"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-GhostWatch-Fetch-Key"],
     )
     # GHOSTWATCH_DB_SCHEMA=test points a local API at the test schema, to try the pages without
     # writing real reports.
@@ -62,6 +71,7 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
 
     add_staff_routes(app, db)
     add_working_routes(app, db)
+    add_fetch_routes(app, db)
     add_run_routes(app, db)
     add_ghost_routes(app, db)
     add_internal_routes(app, db)

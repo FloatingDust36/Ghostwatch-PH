@@ -62,6 +62,9 @@ it('words reports and projects plainly', () => {
   expect(describe(entry('reject_report', { reason: 'The photo shows a private house.' }, 8))).toBe(
     'Didn’t publish report #8: the photo shows a private house',
   )
+  expect(describe(entry('start_fetch', { fetch_id: 3 }))).toBe(
+    'Started a fetch from DPWH (in their browser)',
+  )
   expect(describe(entry('queue_runs', { contract_ids: ['A', 'B', 'C', 'D', 'E'] }))).toBe(
     'Started 5 runs for A, B, C, and 2 more',
   )

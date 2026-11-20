@@ -74,7 +74,42 @@ class RecordedChain:
         self.answer, self.reader = answer, reader
 
     def ask(self, system: str, user: str):
+        if system.startswith("You review one public infrastructure project's record"):
+            return copy.deepcopy(REVIEWED), self.reader
         return copy.deepcopy(self.answer), self.reader
+
+    def look(self, system: str, text: str, pictures: list[bytes]):
+        return {"change": "visible", "what": "A new structure stands at the center."}, self.reader
+
+
+# The AI's review of 24MC0100's record, as a model might answer: one finding resting on the
+# record's fields, one on a field it doesn't have, and one with a word of accusation.
+REVIEWED = {
+    "findings": [
+        {"title": "Paid nothing on a completed project",
+         "why": "The record says the project is completed, but the amount paid is zero.",
+         "fields": [{"path": "status", "value": "Completed"},
+                    {"path": "amountPaid", "value": "0"}]},
+        {"title": "A missing permit",
+         "why": "There is no building permit number.",
+         "fields": [{"path": "permit_number", "value": "none"}]},
+        {"title": "Overpriced works",
+         "why": "The contractor overpriced the works.",
+         "fields": [{"path": "status", "value": "Completed"}]},
+    ]
+}  # fmt: skip
+
+
+class FakeSky:
+    """Sentinel-2, as a stand-in: the same small picture for any time (no request)."""
+
+    def clearest(self, lng, lat, start, end):
+        from ghostwatch_api.satellite import Picture
+
+        return Picture(item=f"S2-{start.year}", date=end.isoformat(), cloud=3.0, url="https://x")
+
+    def png(self, picture):
+        return b"png"
 
 
 class NoFetching:
@@ -99,6 +134,10 @@ def drive(client):
             base = f"/staff/runs/{run_id}"
             if step["step"] == "record":
                 response = client.post(f"{base}/record", headers=headers)
+            elif step["step"] == "review":
+                response = client.post(f"{base}/review", headers=headers)
+            elif step["step"] == "satellite":
+                response = client.post(f"{base}/satellite", headers=headers)
             elif step["step"] == "document":
                 response = client.post(f"{base}/documents/{step['doc_type']}", headers=headers)
             elif step["step"] == "read_pages":
@@ -127,6 +166,8 @@ def drive(client):
 def offline(app, notice):
     """The app's runner with the AI's recorded answer and no fetching."""
     app.state.runner.chain = RecordedChain(notice["answer"], notice["reader"])
+    app.state.runner.vision = app.state.runner.chain
+    app.state.runner.sky = FakeSky()
     app.state.runner.fetcher = NoFetching()
     return app.state.runner
 

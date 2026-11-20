@@ -1,0 +1,118 @@
+/* Ghost: a soft white figure outlined in navy, its magnifying glass gold-handled. */
+.ghost {
+  --ghost-ink: #16264a;
+  flex: none;
+  overflow: visible;
+}
+
+.body {
+  fill: #f6f8ff;
+  stroke: var(--ghost-ink);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+
+.eyes ellipse {
+  fill: var(--ghost-ink);
+}
+
+.cheek {
+  fill: #ff9fae;
+  opacity: 0.7;
+}
+
+.mouth {
+  fill: none;
+  stroke: var(--ghost-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.lens {
+  fill: rgb(159 193 255 / 0.45);
+  stroke: var(--ghost-ink);
+  stroke-width: 2.6;
+}
+
+.glint {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.handle {
+  stroke: #e3a400;
+  stroke-width: 4.2;
+  stroke-linecap: round;
+}
+
+/* Floats, gently. */
+.float {
+  animation: float 3.2s ease-in-out infinite;
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+/* Blinks now and then. */
+.eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.6s infinite;
+}
+
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* The glass rests; while looking, it sweeps from side to side, the eyes following it. */
+.glass {
+  transform-box: view-box;
+  transform-origin: 49px 47px;
+  animation: hold 3.2s ease-in-out infinite;
+}
+
+@keyframes hold {
+  50% {
+    transform: rotate(-4deg);
+  }
+}
+
+.ghost[data-looking='true'] .glass {
+  animation: sweep 1.4s ease-in-out infinite;
+}
+
+.ghost[data-looking='true'] .eyes ellipse {
+  animation: follow 1.4s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  50% {
+    transform: translateX(-9px) rotate(-14deg);
+  }
+}
+
+@keyframes follow {
+  0%,
+  100% {
+    transform: translateX(1.2px);
+  }
+  50% {
+    transform: translateX(-1.2px);
+  }
+}

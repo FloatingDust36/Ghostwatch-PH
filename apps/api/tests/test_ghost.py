@@ -24,8 +24,9 @@ class Scripted:
     def __init__(self, *steps):
         self.steps, self.sent = list(steps), []
 
-    def chat(self, messages, tools):
+    def chat(self, messages, tools, answer_now=False):
         self.sent.append(messages)
+        self.answer_now = answer_now
         step = self.steps.pop(0)
         if isinstance(step, Exception):
             raise step
@@ -119,7 +120,8 @@ def test_words_of_accusation_are_never_shown(client, ghost):
 
 
 def test_after_six_tool_rounds_ghost_must_answer(client, ghost):
-    ai = ghost(calls(("find_place", {"name": "Cebu"})))
+    # Still asking for tools at the limit: asked once more, for an answer with no tools.
+    ai = ghost(calls(("find_place", {"name": "Cebu"})), says("I found Cebu on the map."))
     rounds = []
     for k in range(MAX_ROUNDS):
         rounds += [
@@ -127,8 +129,42 @@ def test_after_six_tool_rounds_ghost_must_answer(client, ghost):
                                                   "arguments": {"name": "Cebu"}}]},
             {"role": "tool", "tool_call_id": f"r{k}", "content": "{}"},
         ]  # fmt: skip
-    assert step(client, ASK, *rounds).json()["text"] == FALLBACK
+    assert step(client, ASK, *rounds).json()["text"] == "I found Cebu on the map."
     assert ai.sent[0][-1]["content"].startswith("Answer now")
+    assert ai.answer_now
+
+
+def test_a_reply_that_fails_twice_keeps_its_checked_sentences(client, ghost):
+    ghost(says("Cebu has 4,112 projects. That is 9% of the country."),
+          says("Cebu has 4,112 projects, about 9% of all."))  # fmt: skip
+    assert step(client, ASK, *FOUND).json()["text"] == "Cebu has 4,112 projects."
+
+
+def test_reading_with_a_filter_also_shows_it_on_the_map(client, ghost):
+    # "Only the ones worth a closer look": the model reads with the filter but doesn't set it.
+    worth = {"bands": ["Worth a closer look"]}
+    ghost(calls(("area_summary", {"place": "0702200000", "filters": worth})))
+    answer = step(client, ASK, *FOUND).json()
+    names = [c["name"] for c in answer["calls"]]
+    assert names == ["area_summary", "set_filters"]
+    assert answer["calls"][1]["arguments"] == {"filters": worth}
+    # Not when it sets them itself.
+    ghost(calls(("area_summary", {"filters": worth}), ("set_filters", {"filters": worth})))
+    assert [c["name"] for c in step(client, ASK, *FOUND).json()["calls"]] == [
+        "area_summary",
+        "set_filters",
+    ]
+
+
+def test_earlier_turns_are_sent_without_their_tool_results(client, ghost):
+    ai = ghost(says("Done."))
+    earlier = [ASK, *FOUND, {"role": "assistant", "content": "Cebu has 4,112 projects."}]
+    again = {"role": "user", "content": "And in Bohol?"}
+    step(client, *earlier, again)
+    sent = ai.sent[0]
+    assert [m["role"] for m in sent[2:]] == ["user", "assistant", "user"]
+    assert sent[3]["content"] == "Cebu has 4,112 projects."
+    assert "4112" not in json.dumps(sent[2:])  # no earlier tool result travels again
 
 
 def test_busy_models_say_so(client, ghost):

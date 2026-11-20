@@ -13,21 +13,6 @@
   border-color: var(--accent);
 }
 
-.button svg,
-.badge svg {
-  width: 28px;
-  height: 28px;
-  fill: var(--surface);
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linejoin: round;
-}
-
-.eye {
-  fill: currentColor;
-  stroke: none;
-}
-
 .panel {
   composes: tile from '../styles/tile.module.css';
   position: absolute;
@@ -59,12 +44,6 @@
   background: var(--raised);
   color: var(--text);
   flex: none;
-}
-
-.badge svg {
-  width: 24px;
-  height: 24px;
-  fill: var(--raised);
 }
 
 .titles {
@@ -165,9 +144,39 @@
   overflow-wrap: anywhere;
 }
 
+/* The trail of what Ghost did: a line of steps, each with its sign; opened, what it found. */
+.trail {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.trailToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  padding: 2px var(--space-3) 2px var(--space-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+}
+
+.trailToggle:hover {
+  color: var(--text);
+}
+
+.trailToggle[aria-expanded='true'] .stepChevron,
+.stepDetails[open] > summary .stepChevron {
+  transform: rotate(90deg);
+}
+
 .steps {
+  position: relative;
   margin: 0;
-  padding: 0;
+  padding: 0 0 0 2px;
   list-style: none;
   display: grid;
   gap: 2px;
@@ -175,12 +184,121 @@
   font-size: var(--text-xs);
 }
 
-.steps li::before {
-  content: '✓ ';
+/* The line the steps hang on. */
+.steps::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 13px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--edge);
 }
 
-.steps li[data-ok='false']::before {
-  content: '✕ ';
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+  animation: stepIn 260ms ease-out both;
+}
+
+@keyframes stepIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.stepIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  z-index: 1;
+}
+
+.stepIcon[data-ok='false'] {
+  border-color: var(--b2);
+  color: var(--b2);
+}
+
+.stepIcon svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stepLabel {
+  color: var(--text);
+}
+
+.step[data-ok='false'] .stepLabel {
+  color: var(--b2);
+}
+
+.stepTime {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepChevron {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 160ms ease-out;
+}
+
+.stepDetails {
+  flex: 1;
+}
+
+.stepDetails > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.stepDetails > summary::-webkit-details-marker {
+  display: none;
+}
+
+.stepDetails > summary:hover .stepLabel {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* What a step found: indented under its sign, on a soft card. */
+.found {
+  margin: 4px 0 6px 32px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .reply {
@@ -214,9 +332,19 @@
 }
 
 .thinking {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
   color: var(--muted);
   font-style: italic;
+}
+
+/* The empty panel: Ghost, waving its glass, over the suggested questions. */
+.hello {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .error {

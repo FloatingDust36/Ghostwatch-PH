@@ -2,6 +2,8 @@
 ADR 0031). The page takes the next run, then asks what to do next until the run is finished:
 
 - *record*: the ledger's checks on the imported record (A1), or the record as the map has it;
+- *review*: the AI's review of the whole record, beyond the rules' checks (ADR 0051);
+- *satellite*: before and after pictures of the site, compared by a vision model (ADR 0051);
 - *document*: each linked document (A14). A PDF with text inside is read here; a scan is answered
   with its page count, the page asks for each page as a picture, reads it with OCR in the browser,
   and sends the text back;
@@ -21,6 +23,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import duckdb
+import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
 from ghostwatch_core.documents.ai import AllBusy, Chain
 from ghostwatch_core.documents.compare import check_ai_flags, compare, record_from
@@ -50,6 +53,9 @@ from pydantic import BaseModel, Field, StringConstraints
 from ghostwatch_api.auth import staff_member
 from ghostwatch_api.projects import data_source, projects, read_data
 from ghostwatch_api.reference import map_manifest, reference
+from ghostwatch_api.review import review
+from ghostwatch_api.satellite import VISION_CHAIN, NoPictures, Sky
+from ghostwatch_api.satellite import check as satellite_check
 from ghostwatch_api.settings import ai_keys
 from ghostwatch_api.supabase import Supabase
 
@@ -95,6 +101,8 @@ class Runner:
         self.db = db
         self.fetcher = Fetcher(FOLDER)
         self.chain = Chain(keys=ai_keys())
+        self.sky = Sky()
+        self.vision = Chain(keys=ai_keys(), models=VISION_CHAIN)
 
     # --- the run's state -------------------------------------------------------------------
 
@@ -132,6 +140,10 @@ class Runner:
         work = run["work"]
         if not work.get("record_done"):
             return {"step": "record"}
+        if not work.get("review_done"):
+            return {"step": "review"}
+        if not work.get("satellite_done"):
+            return {"step": "satellite"}
         done = work.get("documents_done", [])
         for doc_type in DOC_TYPES:
             if doc_type not in done:
@@ -140,6 +152,62 @@ class Runner:
                     return {"step": "read_pages", "doc_type": doc_type, "pages": pending["pages"]}
                 return {"step": "document", "doc_type": doc_type}
         return {"step": "finish"}
+
+    # --- step 1b: the AI's review of the record (ADR 0051) -----------------------------------
+
+    def review_record(self, run: dict) -> None:
+        work = run["work"]
+        work["review_done"] = True
+        # The Contract Details as DPWH published them, when imported; else the map's record.
+        details = run.get("record") if run["source"] == "import" and run.get("record") else None
+        flags = [f["code"] for f in work["record"].get("red_flags", [])]
+        try:
+            findings, model, dropped = review(self.chain, details or work["record"], flags)
+        except AllBusy:
+            work["review"] = {"findings": [], "skipped": "the free AI models were at their limits"}
+            self.record(run, "AI review of the record", "skipped",
+                        "Skipped: the free AI models were at their limits; run again later")  # fmt: skip
+            return
+        work["review"] = {"findings": findings, "model": model, "dropped": dropped}
+        if findings:
+            summary = (f"{_plural(len(findings), 'thing')} to look at, by {model}: "
+                       + "; ".join(f["title"] for f in findings))  # fmt: skip
+        else:
+            summary = f"Nothing more to look at, by {model}"
+        if dropped:
+            summary += f" ({_plural(dropped, 'finding')} dropped: not grounded in the record)"
+        self.record(run, "AI review of the record", "warning" if findings else "done",
+                    summary[:500], {"findings": findings})  # fmt: skip
+
+    # --- step 1c: the satellite check (ADR 0051) --------------------------------------------
+
+    def satellite(self, run: dict) -> None:
+        work = run["work"]
+        work["satellite_done"] = True
+        name = "Satellite check"
+        try:
+            seen = satellite_check(self.sky, self.vision, work["record"])
+        except NoPictures as why:
+            work["satellite"] = None
+            self.record(run, name, "skipped", f"Nothing to compare: {why}")
+            return
+        except AllBusy:
+            work["satellite"] = None
+            self.record(run, name, "skipped",
+                        "Skipped: the free vision models were at their limits; run again later")  # fmt: skip
+            return
+        except httpx.HTTPError as error:
+            work["satellite"] = None
+            self.record(run, name, "skipped",
+                        f"Skipped: the Planetary Computer didn't answer ({type(error).__name__})")  # fmt: skip
+            return
+        work["satellite"] = seen
+        words = {"visible": "A change is visible", "not_visible": "No change visible",
+                 "unclear": "Can't tell"}  # fmt: skip
+        summary = (f"{words[seen['change']]}: {seen['what']} (pictures from "
+                   f"{seen['before']['date']} and {seen['after']['date']}, by {seen['model']})")  # fmt: skip
+        self.record(run, name, "warning" if seen["change"] == "not_visible" else "done",
+                    summary[:500], {"satellite": seen})  # fmt: skip
 
     # --- step 1: the record ----------------------------------------------------------------
 
@@ -408,6 +476,10 @@ class Runner:
     def finish(self, run: dict) -> None:
         work = run["work"]
         entry = published_entry(work["record"])
+        # The AI's findings travel with the record; only those an administrator marks as holding
+        # up are published (publish_project).
+        entry["record"]["ai_review"] = (work.get("review") or {}).get("findings", [])
+        entry["record"]["satellite"] = work.get("satellite")
         documents = [work["documents"][d] for d in DOC_TYPES if d in work.get("documents", {})]
         self.record(run, "Prepare the card", "done",
                     "Draft ready: review it, then publish it to the map", {"band": entry["row"]["band"]})  # fmt: skip
@@ -460,6 +532,22 @@ def add_run_routes(app: FastAPI, db: Supabase) -> None:
         if run["work"].get("record_done"):
             raise HTTPException(409, "The record is already checked.")
         return guarded(run, lambda: runner.check_record(run))
+
+    @app.post("/staff/runs/{run_id}/review")
+    def review_step(run_id: int, request: Request) -> dict:
+        staff_member(db, request, need="administrator")
+        run = runner.load(run_id)
+        if runner.next_step(run) != {"step": "review"}:
+            raise HTTPException(409, "That isn't the run's next step.")
+        return guarded(run, lambda: runner.review_record(run))
+
+    @app.post("/staff/runs/{run_id}/satellite")
+    def satellite_step(run_id: int, request: Request) -> dict:
+        staff_member(db, request, need="administrator")
+        run = runner.load(run_id)
+        if runner.next_step(run) != {"step": "satellite"}:
+            raise HTTPException(409, "That isn't the run's next step.")
+        return guarded(run, lambda: runner.satellite(run))
 
     @app.post("/staff/runs/{run_id}/documents/{doc_type}")
     def document(run_id: int, doc_type: str, request: Request) -> dict:

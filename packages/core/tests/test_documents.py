@@ -441,3 +441,39 @@ def test_ai_scope_flags_that_only_rename_the_records_places_are_dropped(places):
         work,
         wrong,
     ]
+
+
+def test_a_patient_chain_waits_for_a_model_resting_briefly(monkeypatch):
+    # Every model at its limit, one free again in 2 seconds: Ghost's chain waits for it.
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] <= 3:
+            return httpx.Response(429, headers={"retry-after": "2" if calls["n"] == 1 else "600"})
+        return _reply("Cebu has 4,112 projects.")
+
+    slept = []
+    monkeypatch.setattr("ghostwatch_core.documents.ai.time.sleep", slept.append)
+    clock = iter([100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 103.0, 103.0, 103.0, 103.0])
+    monkeypatch.setattr("ghostwatch_core.documents.ai.time.monotonic", lambda: next(clock, 103.0))
+    chain = _chain(handler)
+    chain.patience = 12
+    step = chain.chat([{"role": "user", "content": "Cebu?"}], TOOLS)
+    assert step.content == "Cebu has 4,112 projects." and step.model == "groq/first"
+    assert len(slept) == 1 and 0 < slept[0] <= 3
+    # Without patience (the document check), the same chain gives up at once.
+    calls["n"] = 0
+    with pytest.raises(AllBusy):
+        _chain(handler).chat([{"role": "user", "content": "Cebu?"}], TOOLS)
+
+
+def test_answer_now_asks_for_no_tools():
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return _reply("Here is what I found.")
+
+    step = _chain(handler).chat([{"role": "user", "content": "x"}], TOOLS, answer_now=True)
+    assert step.content == "Here is what I found." and sent[0]["tool_choice"] == "none"

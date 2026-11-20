@@ -86,3 +86,14 @@ def test_numbers_and_dates_are_written_one_way(response):
         "progress": 100.0,
     }
     assert fingerprint(as_snapshot) == fingerprint(record)
+
+
+def test_a_summary_fingerprint_ignores_what_changes_without_the_project():
+    from ghostwatch_core.dpwh import summary_fingerprint
+
+    summary = {"contractId": "20HD0038", "status": "Completed", "progress": 100, "budget": 49000000,
+               "location": {"province": "Cebu 4th DEO", "region": "Region VII"},
+               "isLive": False, "reportCount": 0}  # fmt: skip
+    same = summary | {"isLive": True, "reportCount": 3, "livestreamUrl": "x"}
+    assert summary_fingerprint(summary) == summary_fingerprint(same)
+    assert summary_fingerprint(summary) != summary_fingerprint(summary | {"progress": 90})

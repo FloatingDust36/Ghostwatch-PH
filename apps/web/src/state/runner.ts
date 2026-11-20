@@ -55,6 +55,12 @@ async function drive(runId: number, contractId: string) {
     if (step.step === 'record') {
       show({ doing: 'checking the record', contractId })
       step = await api.runRecord(runId)
+    } else if (step.step === 'review') {
+      show({ doing: 'the AI is reviewing the whole record', contractId })
+      step = await api.runReview(runId)
+    } else if (step.step === 'satellite') {
+      show({ doing: 'comparing satellite pictures of the site', contractId })
+      step = await api.runSatellite(runId)
     } else if (step.step === 'document') {
       show({ doing: `fetching the ${documentName(step.doc_type)}`, contractId })
       step = await api.runDocument(runId, step.doc_type)

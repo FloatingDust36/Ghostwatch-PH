@@ -13,14 +13,14 @@ grant usage on schema test to anon, authenticated, service_role;
 --    schema and the Realtime policy are shared, made once by the migration itself.
 -- 3. Then the test-only parts:
 grant truncate on test.reports, test.report_photos, test.report_events, test.published_reports,
-  test.staff, test.audit_log to service_role;
+  test.staff, test.audit_log, test.fetches, test.dpwh_summaries to service_role;
 
 -- Empties the test schema; the tests call it before each run.
 create function test.reset() returns void
 language sql
 as $$
   truncate test.audit_log, test.report_events, test.report_photos, test.published_reports,
-    test.staff, test.reports;
+    test.staff, test.reports, test.fetches, test.dpwh_summaries;
 $$;
 revoke execute on function test.reset() from public, anon, authenticated;
 grant execute on function test.reset() to service_role;

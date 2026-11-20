@@ -206,6 +206,33 @@ export interface Bidder {
 }
 
 /** A full project record. Field names follow the A1 ledger; null means "not recorded". */
+/** One thing the AI's review of a record found, with the fields it rests on (ADR 0051). */
+export interface AiFinding {
+  key: string
+  title: string
+  why: string
+  fields: { path: string; value: string }[]
+}
+
+/** A satellite picture of a site (Sentinel-2, via Microsoft's Planetary Computer). */
+export interface SatellitePicture {
+  item: string
+  date: string
+  cloud: number
+  url: string
+}
+
+/** The satellite check (ADR 0051): what a vision model saw between before and after. */
+export interface SatelliteCheck {
+  key: string
+  change: 'visible' | 'not_visible' | 'unclear'
+  what: string
+  model: string
+  before: SatellitePicture
+  after: SatellitePicture
+  credit: string
+}
+
 export interface Project {
   contract_id: string
   description: string
@@ -245,6 +272,12 @@ export interface Project {
   total_images: number
   report_count: number | null
   red_flags: RedFlag[]
+  /** What the AI's review of the whole record found, as far as an administrator checked it
+   * (published projects only; ADR 0051). */
+  ai_review?: AiFinding[]
+  /** Before and after satellite pictures of the site, compared by a vision model, as an
+   * administrator checked it (published projects only; ADR 0051). */
+  satellite?: SatelliteCheck | null
   /** Index into lookups.bands. */
   band: number
   bidders: Bidder[]

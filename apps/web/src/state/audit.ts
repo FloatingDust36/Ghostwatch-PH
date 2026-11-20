@@ -106,6 +106,8 @@ export function describe(entry: AuditEntry): string {
       const how = COMPARISON[String(d.comparison)]
       return `Imported project ${project}${how ? ` (${how})` : ''}`
     }
+    case 'start_fetch':
+      return 'Started a fetch from DPWH (in their browser)'
     case 'add_current_projects': {
       const n = Array.isArray(d.contract_ids) ? d.contract_ids.length : 0
       return `Added ${plural(n, 'project')} from the current data: ${listOf(d.contract_ids)}`

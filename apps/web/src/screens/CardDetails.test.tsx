@@ -53,6 +53,61 @@ describe.skipIf(!hasRealData)('CardDetails, on real projects', () => {
     expect(screen.getByRole('button', { name: 'Download it (JSON)' })).toBeInTheDocument()
   })
 
+  it('shows what the AI review found, with its fields, only when there is some (24MC0100)', async () => {
+    const { project } = await realProject('24MC0100')
+    const reviewed = {
+      ...project,
+      ai_review: [
+        {
+          key: 'ai:1',
+          title: 'Paid nothing on a completed project',
+          why: 'The record says the project is completed, but the amount paid is zero.',
+          fields: [
+            { path: 'status', value: 'Completed' },
+            { path: 'amountPaid', value: '0' },
+          ],
+        },
+      ],
+    }
+    const { unmount } = render(<CardDetails project={reviewed} />)
+    open(/AI review/)
+    expect(screen.getByText('Paid nothing on a completed project')).toBeInTheDocument()
+    expect(screen.getByText('amountPaid: 0')).toBeInTheDocument()
+    expect(screen.getByText(/a watcher checked each of these/)).toBeInTheDocument()
+    unmount()
+    render(<CardDetails project={project} />)
+    expect(screen.queryByRole('button', { name: /AI review/ })).toBeNull()
+  })
+
+  it('shows the satellite check with both pictures and its credit (24MC0100)', async () => {
+    const { project } = await realProject('24MC0100')
+    const picture = (date: string) => ({ item: 'S2', date, cloud: 3, url: `https://x/${date}.png` })
+    render(
+      <CardDetails
+        project={{
+          ...project,
+          satellite: {
+            key: 'sat:1',
+            change: 'visible',
+            what: 'A new structure stands at the center.',
+            model: 'openrouter/test',
+            before: picture('2021-05-02'),
+            after: picture('2023-08-04'),
+            credit:
+              'Contains modified Copernicus Sentinel data, via Microsoft’s Planetary Computer (2021, 2023)',
+          },
+        }}
+      />,
+    )
+    open(/Satellite check/)
+    expect(screen.getByText('A change is visible at the site.')).toBeInTheDocument()
+    expect(screen.getAllByRole('img').map((i) => i.getAttribute('src'))).toEqual([
+      'https://x/2021-05-02.png',
+      'https://x/2023-08-04.png',
+    ])
+    expect(screen.getByText(/Copernicus Sentinel data/)).toBeInTheDocument()
+  })
+
   it('says when there are no red flags (19C00039)', async () => {
     await setup('19C00039')
     expect(screen.getByText('No red flags in the records we checked.')).toBeInTheDocument()

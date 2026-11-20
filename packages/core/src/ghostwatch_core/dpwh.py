@@ -205,3 +205,19 @@ def differences(imported: dict, current: dict) -> list[str]:
     """The columns (of COMPARED) where an imported record differs from the current one."""
     a, b = comparable(imported), comparable(current)
     return [k for k in COMPARED if a.get(k) != b.get(k)]
+
+
+# A list page's summary (`/projects?page=…`): the fields that change only when the project does.
+# Left out: the livestream, the report count, and whether a satellite image exists.
+SUMMARY_LEFT_OUT = {
+    "isLive", "livestreamUrl", "livestreamVideoId", "livestreamDetectedAt", "reportCount",
+    "hasSatelliteImage",
+}  # fmt: skip
+
+
+def summary_fingerprint(summary: dict) -> str:
+    """A project's list summary, written one way and hashed: a fetch fetches the project whole
+    only when this differs from the last one seen (ADR 0050)."""
+    kept = {k: _normal(v, k) for k, v in sorted(summary.items()) if k not in SUMMARY_LEFT_OUT}
+    text = json.dumps(kept, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()

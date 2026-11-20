@@ -246,3 +246,112 @@
   border-color: var(--accent);
   color: var(--on-accent);
 }
+
+/* Fetch from DPWH: three numbered steps, the bookmark to drag, the key, and the fetch's progress. */
+.fetchSteps {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.fetchSteps li {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.bookmark {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+  cursor: grab;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.key code {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  font-size: var(--text-sm);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  padding: 2px var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: var(--weight-label);
+}
+
+.fetchState {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--edge);
+}
+
+.fetchState p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.fetchBar {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.fetchBar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cta);
+  transition: width 300ms ease-out;
+}
+
+/* Saved files: dropped here, or chosen. */
+.dropzone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: var(--space-5);
+  border: 2px dashed var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  color: var(--muted);
+  text-align: center;
+  cursor: pointer;
+}
+
+.dropzone strong {
+  color: var(--text);
+}
+
+.dropzone[data-over='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.dropzone input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}

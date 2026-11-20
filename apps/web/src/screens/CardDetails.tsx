@@ -1,6 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useId, useState, type ReactNode } from 'react'
-import { loadPublicData, type Project } from '../data'
+import {
+  loadPublicData,
+  type AiFinding,
+  type Project,
+  type SatelliteCheck,
+  type SatellitePicture,
+} from '../data'
 import { contractorName, NOT_RECORDED, pesoExact } from '../format/record'
 import { documentName, explainRedFlags } from '../format/redFlags'
 import { gapHeight, gapText, shortDate, timeline } from '../format/timeline'
@@ -18,6 +24,76 @@ const reveal = {
 } as const
 
 /** A row that opens to show more, and closes again (progressive disclosure). */
+const SEEN = {
+  visible: 'A change is visible at the site',
+  not_visible: 'No change is visible at the site',
+  unclear: 'The pictures can’t tell',
+} as const
+
+/** Before and after pictures of the site from above, and what a vision model saw, as an
+ * administrator checked it (ADR 0051). */
+function Satellite({ check }: { check: SatelliteCheck }) {
+  return (
+    <div className={styles.satellite}>
+      <p>
+        <strong>{SEEN[check.change]}.</strong> {check.what}
+      </p>
+      <div className={styles.pictures}>
+        {[
+          ['Before', check.before],
+          ['After', check.after],
+        ].map(([label, picture]) => {
+          const p = picture as SatellitePicture
+          return (
+            <figure key={label as string}>
+              <img
+                src={p.url}
+                alt={`${label} the project: the site from above, ${p.date}`}
+                loading="lazy"
+              />
+              <figcaption>
+                {label as string} · {shortDate(p.date)}
+              </figcaption>
+            </figure>
+          )
+        })}
+      </div>
+      <p className={styles.quiet}>
+        Compared by an AI and checked by a watcher. About 2 km across, 10 m a pixel: small works may
+        not show. {check.credit}.
+      </p>
+    </div>
+  )
+}
+
+/** What the AI's review of the whole record found, each with the fields it rests on, as an
+ * administrator checked it (ADR 0051). */
+function AiReview({ findings }: { findings: AiFinding[] }) {
+  return (
+    <div className={styles.aiReview}>
+      <p className={styles.quiet}>
+        An AI read the project’s whole record; a watcher checked each of these before it was
+        published. They warrant a closer look; they are not findings of wrongdoing.
+      </p>
+      <ul>
+        {findings.map((f) => (
+          <li key={f.key}>
+            <strong>{f.title}</strong>
+            <span>{f.why}</span>
+            <span className={styles.aiFields}>
+              {f.fields.map((x) => (
+                <code key={x.path}>
+                  {x.path}: {x.value}
+                </code>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function Disclosure({
   label,
   count,
@@ -411,6 +487,16 @@ export function CardDetails({
       {findings && findings.length > 0 && (
         <Disclosure label="Document check" count={differences}>
           <DocumentCheck findings={findings} />
+        </Disclosure>
+      )}
+      {project.satellite && (
+        <Disclosure label="Satellite check">
+          <Satellite check={project.satellite} />
+        </Disclosure>
+      )}
+      {project.ai_review && project.ai_review.length > 0 && (
+        <Disclosure label="AI review" count={project.ai_review.length}>
+          <AiReview findings={project.ai_review} />
         </Disclosure>
       )}
       <Disclosure label="Sources">

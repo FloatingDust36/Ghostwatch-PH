@@ -48,7 +48,6 @@ def test_only_administrators_see_import_run_review_and_publish(client, accounts,
     files = [("file", ("a.json", response_for(new_id()), "application/json"))]
     assert client.post("/staff/projects/import", headers=staff, files=files).status_code == 403
     ids = {"contract_ids": ["24MC0100"]}
-    assert client.post("/staff/projects/add", headers=staff, json=ids).status_code == 403
     assert client.post("/staff/projects/run", headers=staff, json=ids).status_code == 403
     assert client.post("/staff/projects/24MC0100/publish", headers=staff).status_code == 403
 
@@ -91,11 +90,6 @@ def test_imports_are_kept_compared_and_refused_with_a_reason(
 
 def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_project):
     admin = as_(accounts, "administrator")
-    added = client.post(
-        "/staff/projects/add", headers=admin, json={"contract_ids": ["ZZ000000"]}
-    ).json()
-    assert added == {"added": [], "unknown": ["ZZ000000"]}
-
     fresh = new_id()
     run_project(fresh)
     staff = admin
@@ -109,6 +103,21 @@ def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_pr
     assert opened["state"] == "draft"
     assert opened["reviews"][key]["status"] == "reviewed"
 
+    # The AI's review of the record: only the finding resting on the record's own fields is kept
+    # (the one citing a field it doesn't have, and the one with a word of accusation, are not).
+    ai = opened["draft"]["entry"]["record"]["ai_review"]
+    assert [f["title"] for f in ai] == ["Paid nothing on a completed project"]
+    assert ai[0]["key"] == "ai:1"
+    assert {f["path"] for f in ai[0]["fields"]} == {"status", "amountPaid"}
+    reviewed_ai = client.post(
+        f"/staff/projects/{fresh}/reviews", headers=staff,
+        json={"flag_key": "ai:1", "status": "reviewed", "note": "Checked: nothing paid yet."},
+    )  # fmt: skip
+    assert reviewed_ai.status_code == 200
+    satellite = opened["draft"]["entry"]["record"]["satellite"]
+    assert satellite["key"] == "sat:1" and satellite["change"] == "visible"
+    assert satellite["before"]["date"] < satellite["after"]["date"]
+
     # Nothing is public before Publish.
     public = settings()
     anon = {"apikey": public.supabase_publishable_key, "Accept-Profile": "test"}
@@ -119,6 +128,10 @@ def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_pr
         "status": "published"
     }
     shown = httpx.get(read, headers=anon).json()
+    # The AI's finding an administrator checked is on the public card.
+    assert [f["key"] for f in shown[0]["entry"]["record"]["ai_review"]] == ["ai:1"]
+    # The satellite check wasn't marked as holding up: it stays in the draft.
+    assert shown[0]["entry"]["record"]["satellite"] is None
     assert shown[0]["entry"]["row"]["band"] == 1  # one kind of red flag
     assert shown[0]["entry"]["row"]["award"] == 2885000.01
     findings = httpx.get(

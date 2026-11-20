@@ -37,6 +37,10 @@ export interface GhostStepTaken {
   tool: string
   label: string
   ok: boolean
+  /** What it found, in a few plain lines (shown when the step is opened). */
+  details?: string[]
+  /** How long it took (ms). */
+  ms?: number
 }
 
 export interface Turn {
@@ -107,6 +111,58 @@ export function label(call: GhostCall, result: Record<string, unknown> | null, e
   return String(result?.done ?? call.name)
 }
 
+const n = (value: unknown) =>
+  typeof value === 'number' ? value.toLocaleString('en-PH') : String(value ?? '')
+
+type Row = { contract_id?: string; description?: string; band?: string; contract_text?: string }
+const projectLines = (rows: unknown) =>
+  (Array.isArray(rows) ? (rows as Row[]) : [])
+    .slice(0, 5)
+    .map((r) => `${r.contract_id}: ${r.description ?? ''}${r.band ? ` (${r.band})` : ''}`)
+
+/** What a step found, in a few plain lines for the visitor to open (never the raw data). */
+export function details(call: GhostCall, result: Record<string, unknown> | null): string[] {
+  const a = call.arguments ?? {}
+  if (!result) return []
+  switch (call.name) {
+    case 'find_place': {
+      const places = (result.places as { name: string; level: string; in?: string }[]) ?? []
+      return places.length
+        ? places.slice(0, 5).map((p) => `${p.name}: ${p.level}${p.in ? `, in ${p.in}` : ''}`)
+        : [`No place called “${str(a, 'name')}”`]
+    }
+    case 'area_summary': {
+      const bands = (result.bands as Record<string, number>) ?? {}
+      return [
+        `${n(result.projects)} projects, ${String(result.pesos_text ?? '')} in contracts`,
+        ...Object.entries(bands).map(([band, count]) => `${band}: ${n(count)}`),
+      ]
+    }
+    case 'list_projects':
+      return [`${n(result.total)} in all; the first shown:`, ...projectLines(result.projects)]
+    case 'search_projects':
+      return [`${n(result.found)} found; the first shown:`, ...projectLines(result.projects)]
+    case 'get_project':
+      return [
+        String(result.description ?? ''),
+        `${String(result.status ?? '')} · ${String(result.contract_text ?? '')}`,
+      ].filter((line) => line.trim() && line !== ' · ')
+    case 'track_report':
+      return result.status ? [`Status: ${String(result.status)}`] : []
+  }
+  const lines: string[] = []
+  const filters = result.filters as Record<string, string[]> | undefined
+  if (filters) {
+    for (const [what, values] of Object.entries(filters)) {
+      if (values.length) lines.push(`${what.replace('_', ' ')}: ${values.join(', ')}`)
+    }
+  }
+  if (typeof result.projects_shown === 'number') {
+    lines.push(`${n(result.projects_shown)} projects shown`)
+  }
+  return lines
+}
+
 export interface LoopDeps {
   step(messages: GhostMessage[], view: Record<string, unknown>): Promise<GhostStep>
   /** The map's view now, sent with each step (it changes as Ghost acts). */
@@ -139,10 +195,17 @@ export async function runTurn(
     for (const call of answer.calls) {
       let content: string
       let taken: GhostStepTaken
+      const started = performance.now()
       try {
         const result = await runTool(call, deps.ctx(), deps.map())
         content = JSON.stringify(result).slice(0, MAX_RESULT)
-        taken = { tool: call.name, label: label(call, result), ok: true }
+        taken = {
+          tool: call.name,
+          label: label(call, result),
+          ok: true,
+          details: details(call, result),
+          ms: Math.round(performance.now() - started),
+        }
       } catch (error) {
         // A tool that fails tells the model why, so it can try another way.
         const reason = error instanceof Error ? error.message : 'It didn’t work.'

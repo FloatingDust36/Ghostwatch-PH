@@ -41,6 +41,9 @@ class Chain:
     resting: dict[tuple[str, str], float] = field(default_factory=dict)
     client: httpx.Client = field(default_factory=lambda: httpx.Client(timeout=TIMEOUT))
     log: list[str] = field(default_factory=list)
+    # When every model is resting but one is free again within this many seconds, wait for it
+    # instead of giving up (Ghost: a short wait beats "busy"; the document check doesn't wait).
+    patience: float = 0
 
     def _rest(
         self, model: tuple[str, str], response: httpx.Response | None, default: float
@@ -68,9 +71,33 @@ class Chain:
             parse,
         )
 
-    def chat(self, messages: list[dict], tools: list[dict]) -> "ChatReply":
+    def look(self, system: str, text: str, pictures: list[bytes]) -> tuple[dict, str]:
+        """A vision model's JSON answer about PNG `pictures` (the satellite check, ADR 0051):
+        (the answer, "provider/model")."""
+        import base64
+
+        content: list[dict] = [{"type": "text", "text": text}]
+        for picture in pictures:
+            encoded = base64.b64encode(picture).decode("ascii")
+            content.append(
+                {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{encoded}"}}
+            )
+
+        def parse(message: dict) -> dict:
+            answer = json.loads(_strip_fence(message["content"]))
+            if not isinstance(answer, dict):
+                raise TypeError("not an object")
+            return answer
+
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
+        return self._first({"messages": messages, "temperature": 0}, parse)
+
+    def chat(
+        self, messages: list[dict], tools: list[dict], *, answer_now: bool = False
+    ) -> "ChatReply":
         """One step of a conversation with tools (Ghost, ADR 0035): the model either calls tools
-        or answers. `messages` and `tools` are in the providers' shared (OpenAI) format."""
+        or answers (`answer_now`: it must answer, no tools). `messages` and `tools` are in the
+        providers' shared (OpenAI) format."""
 
         def parse(message: dict) -> tuple[str | None, list[dict]]:
             calls = []
@@ -86,15 +113,33 @@ class Chain:
                 raise ValueError("empty")
             return content, calls
 
+        choice = "none" if answer_now else "auto"
         (content, calls), model = self._first(
-            {"messages": messages, "tools": tools, "tool_choice": "auto", "temperature": 0.2},
+            {"messages": messages, "tools": tools, "tool_choice": choice, "temperature": 0.2},
             parse,
         )
+        if answer_now and calls:
+            raise AllBusy(f"{model}: asked for tools when told to answer")
         return ChatReply(content=None if calls else content, tool_calls=calls, model=model)
 
     def _first(self, request: dict, parse) -> tuple:
         """Each model in turn, skipping resting ones, until one gives an answer `parse` accepts:
-        (that answer, "provider/model"). AllBusy when none does."""
+        (that answer, "provider/model"). AllBusy when none does, after waiting (up to
+        `patience` seconds) for the first resting model that is free again soon enough."""
+        try:
+            return self._try_each(request, parse)
+        except AllBusy:
+            soonest = min(
+                (until for model, until in self.resting.items() if model in self.models),
+                default=None,
+            )
+            wait = None if soonest is None else soonest - time.monotonic()
+            if wait is None or wait > self.patience:
+                raise
+            time.sleep(max(wait, 0) + 0.2)
+            return self._try_each(request, parse)
+
+    def _try_each(self, request: dict, parse) -> tuple:
         for model in self.models:
             provider, name = model
             if self.resting.get(model, 0) > time.monotonic():

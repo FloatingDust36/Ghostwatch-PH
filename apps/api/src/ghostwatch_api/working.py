@@ -1,6 +1,6 @@
 """Admin screen endpoints for importing, running, reviewing, and publishing projects (A17,
-docs/specs/A17-import-run-publish.md). Administrators import, add, run, upload documents, and
-publish; any staff member can look and set a red flag's status. Every action is audited by the
+docs/specs/A17-import-run-publish.md). Administrators import, run, upload documents, review,
+and publish. Every action is audited by the
 database function that performs it. Runs are driven by an administrator's open page (runs.py,
 ADR 0031).
 """
@@ -47,6 +47,38 @@ def _ids(body: ContractIds) -> list[str]:
     return sorted({i.upper() for i in body.contract_ids})
 
 
+def import_answer(db: Supabase, actor: str, name: str, data: bytes) -> dict:
+    """One project as DPWH's API answered it (a saved file, or fetched in an administrator's
+    browser): kept unchanged, flattened, compared, and in the working set. A file that isn't one
+    project comes back with the reason, under "error"."""
+    if len(data) > MAX_IMPORT_BYTES:
+        return {"file": name, "error": "Larger than 1 MB: not one project."}
+    try:
+        record = flatten(json.loads(data.decode("utf-8-sig")))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return {"file": name, "error": "Not a JSON file."}
+    except NotAProject as error:
+        return {"file": name, "error": f"Not a DPWH project: {error}."}
+    contract_id = record["contractId"].upper()
+    record["contractId"] = contract_id
+    sha256 = hashlib.sha256(data).hexdigest()
+    day = dt.datetime.now(dt.UTC).date().isoformat()
+    path = f"{db.schema}/{day}/{contract_id}-{sha256[:12]}-{uuid.uuid4().hex[:8]}.json"
+    db.upload(IMPORTS, path, data, "application/json")
+    found = db.rpc(
+        "import_project",
+        {
+            "p_actor": actor,
+            "p_contract_id": contract_id,
+            "p_storage_path": path,
+            "p_sha256": sha256,
+            "p_record": record,
+            "p_fingerprint": fingerprint(record),
+        },
+    )
+    return {"file": name, **found}
+
+
 def add_working_routes(app: FastAPI, db: Supabase) -> None:
     @app.get("/staff/projects")
     def working_set(request: Request) -> dict:
@@ -59,46 +91,12 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
         me = staff_member(db, request, need="administrator")
         if len(file) > MAX_IMPORT_FILES:
             raise HTTPException(422, f"Import at most {MAX_IMPORT_FILES} files at a time.")
-        results = []
-        day = dt.datetime.now(dt.UTC).date().isoformat()
-        for upload in file:
-            name = upload.filename or "file"
-            data = upload.file.read(MAX_IMPORT_BYTES + 1)
-            if len(data) > MAX_IMPORT_BYTES:
-                results.append({"file": name, "error": "Larger than 1 MB: not one project."})
-                continue
-            try:
-                record = flatten(json.loads(data.decode("utf-8-sig")))
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                results.append({"file": name, "error": "Not a JSON file."})
-                continue
-            except NotAProject as error:
-                results.append({"file": name, "error": f"Not a DPWH project: {error}."})
-                continue
-            contract_id = record["contractId"].upper()
-            record["contractId"] = contract_id
-            sha256 = hashlib.sha256(data).hexdigest()
-            path = f"{db.schema}/{day}/{contract_id}-{sha256[:12]}-{uuid.uuid4().hex[:8]}.json"
-            db.upload(IMPORTS, path, data, "application/json")
-            found = db.rpc(
-                "import_project",
-                {
-                    "p_actor": me.user_id,
-                    "p_contract_id": contract_id,
-                    "p_storage_path": path,
-                    "p_sha256": sha256,
-                    "p_record": record,
-                    "p_fingerprint": fingerprint(record),
-                },
+        return [
+            import_answer(
+                db, me.user_id, upload.filename or "file", upload.file.read(MAX_IMPORT_BYTES + 1)
             )
-            results.append({"file": name, **found})
-        return results
-
-    @app.post("/staff/projects/add")
-    def add_current(body: ContractIds, request: Request) -> dict:
-        """Projects already on the map join the working set (spec 2)."""
-        me = staff_member(db, request, need="administrator")
-        return db.rpc("add_current_projects", {"p_actor": me.user_id, "p_ids": _ids(body)})
+            for upload in file
+        ]
 
     @app.post("/staff/projects/run")
     def run(body: ContractIds, request: Request) -> dict:

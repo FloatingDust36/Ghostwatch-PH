@@ -32,6 +32,8 @@ def test_an_imported_project_and_its_scan_are_read_and_the_run_drafts_the_card(
     steps = run_project("24MC0100")
     assert [(s["step"], s.get("doc_type")) for s in steps] == [
         ("record", None),
+        ("review", None),  # the AI reads the whole record (ADR 0051)
+        ("satellite", None),  # and looks at the site from above
         ("document", "contract_agreement"),
         ("document", "notice_of_award"),
         ("read_pages", "notice_of_award"),  # a scan: the page reads it
@@ -46,6 +48,9 @@ def test_an_imported_project_and_its_scan_are_read_and_the_run_drafts_the_card(
     assert summaries["Build the record"] == "1 bidder, 12 components"
     assert summaries["Place the sites"] == "12 components: 12 in a barangay"
     assert summaries["Check the record"] == "6 red flags: location_mismatch"
+    assert summaries["AI review of the record"].startswith("1 thing to look at")
+    assert "2 findings dropped" in summaries["AI review of the record"]
+    assert summaries["Satellite check"].startswith("A change is visible")
     assert summaries["Prepare the card"].startswith("Draft ready")
 
     documents = {d["doc_type"]: d for d in opened["draft"]["documents"]}
@@ -74,7 +79,9 @@ def test_a_project_on_the_map_is_read_as_the_map_has_it(client, accounts, db, dr
         "load_known_projects",
         {"p_rows": [{"contract_id": "15FL0081", "fingerprint": "x"}], "p_snapshot_id": "test"},
     )
-    client.post("/staff/projects/add", headers=admin, json={"contract_ids": ["15FL0081"]})
+    db.rpc(
+        "add_current_projects", {"p_actor": accounts["ids"]["administrator"], "p_ids": ["15FL0081"]}
+    )
     assert client.post(
         "/staff/projects/run", headers=admin, json={"contract_ids": ["15FL0081"]}
     ).json() == {"queued": 1}

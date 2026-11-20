@@ -363,3 +363,64 @@
   line-height: 1.5;
   white-space: pre;
 }
+
+/* The AI's review: each finding, its reason, and the record's fields it rests on. */
+.aiReview ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.aiReview li {
+  display: grid;
+  gap: 2px;
+}
+
+.aiFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: 2px;
+}
+
+.aiFields code {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+/* The satellite check: before and after, side by side. */
+.satellite p {
+  margin: 0 0 var(--space-2);
+}
+
+.pictures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.pictures figure {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.pictures img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  image-rendering: pixelated;
+}
+
+.pictures figcaption {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
