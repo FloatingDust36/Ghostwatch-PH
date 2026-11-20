@@ -18,7 +18,6 @@ test('a risk filter narrows the map and shows as a chip', async ({ page }) => {
   await page.goto(MALOLOS)
   await waitForMap(page)
   await expect(summary(page)).toContainText('Malolos City')
-  await expect(page.getByTestId('legend-showing')).toHaveCount(0)
 
   await filterButton(page).click()
   const pill = panel(page).getByRole('button', { name: 'Worth a closer look' })
@@ -33,9 +32,6 @@ test('a risk filter narrows the map and shows as a chip', async ({ page }) => {
   await expect(
     chips(page).getByRole('button', { name: 'Remove filter: Worth a closer look' }),
   ).toBeVisible()
-  await expect(page.getByTestId('legend-showing')).toContainText(
-    /Showing [\d,]+ of [\d,]+ projects/,
-  )
   await expect(summary(page)).toContainText('matching')
 })
 

@@ -3,7 +3,6 @@ import { AnimatePresence, MotionConfig } from 'motion/react'
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapProvider, useMap } from 'react-map-gl/maplibre'
 import { ErrorBoundary } from '../components/ErrorBoundary'
-import { Legend } from '../components/Legend'
 import { Notice } from '../components/Notice'
 import { StatusPanel } from '../components/StatusPanel'
 import { ThemeToggle } from '../components/ThemeToggle'
@@ -21,7 +20,6 @@ import { leftFocus } from '../map/focus'
 import { levelAt } from '../map/levels'
 import type { MunicipalityMatch } from '../map/municipalities'
 import {
-  COLUMNS_FROM_ZOOM,
   flightDuration,
   isNationalView,
   MAP_ID,
@@ -631,18 +629,6 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             setGhost((g) => !g)
           }}
         />
-        {onMap && (
-          <Legend
-            bands={data.manifest.lookups.bands}
-            grouped={zoom < COLUMNS_FROM_ZOOM}
-            unmapped={data.manifest.counts.unmapped}
-            showing={
-              active ? { shown: mapped.projectCount, total: allMapped.projectCount } : undefined
-            }
-            reports={reportMarks.length > 0}
-            onHowToRead={() => setAbout(true)}
-          />
-        )}
       </div>
       <AnimatePresence>
         {ghost && <GhostPanel deps={ghostDeps} onClose={() => setGhost(false)} />}

@@ -21,12 +21,7 @@ test('the national map loads the real data', async ({ page }) => {
   await page.goto('/map')
   await waitForMap(page)
   await expect(page.getByText('Mock data')).toHaveCount(0)
-  await expect(page.getByLabel('Map legend')).toContainText(
-    'Places compared with the whole country',
-  )
-  await expect(page.getByLabel('Map legend')).toContainText(
-    '33,674 projects have no coordinates and aren’t pinned on the map.',
-  )
+  await expect(page.getByTestId('area-summary')).toContainText('Philippines')
 })
 
 test('the map opens flat and north up, and the link stays bare until it moves', async ({
@@ -92,7 +87,7 @@ test('columns stay after switching the theme', async ({ page }) => {
 test('a shared link reopens the same view', async ({ page }) => {
   await page.goto(MALOLOS)
   await waitForMap(page)
-  await expect(page.getByLabel('Map legend')).toContainText('Each kind of red flag')
+  await expect(page.getByTestId('area-summary')).toContainText('Malolos')
   await expect(page).toHaveURL(/lat=14\.835/)
 })
 
@@ -110,7 +105,7 @@ test('moving the map updates the link', async ({ page }) => {
 test('a broken link still opens the map', async ({ page }) => {
   await page.goto('/map?zoom=banana&lat=999&project=%3Cscript%3E')
   await waitForMap(page)
-  await expect(page.getByLabel('Map legend')).toBeVisible()
+  await expect(page.getByTestId('area-summary')).toBeVisible()
 })
 
 test('a failed data load can be retried', async ({ page }) => {
@@ -121,7 +116,7 @@ test('a failed data load can be retried', async ({ page }) => {
   await page.unroute('**/data/latest/manifest.json')
   await page.getByRole('button', { name: 'Try again' }).click()
   await waitForMap(page)
-  await expect(page.getByLabel('Map legend')).toBeVisible()
+  await expect(page.getByTestId('area-summary')).toBeVisible()
 })
 
 test('the place card’s "Report what you see here" opens the form on that place', async ({

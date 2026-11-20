@@ -81,7 +81,6 @@ test('a project with published reports is marked on the map, and its mark opens 
   await openReports(page) // skips when nothing is published
   await page.goto('/map?lat=7.2546&lng=124.998&zoom=10&pitch=0&bearing=0') // 24MC0100's site
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
-  await expect(page.getByLabel('Map legend')).toContainText('Published citizen reports')
   await expect.poll(() => reportMarkAt(page), { timeout: 15_000 }).not.toBeNull()
   const at = (await reportMarkAt(page))!
   await page.mouse.click(at.x, at.y)

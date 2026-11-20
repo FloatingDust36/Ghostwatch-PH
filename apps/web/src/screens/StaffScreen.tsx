@@ -16,6 +16,7 @@ import page from '../components/Page.module.css'
 import { ReportListControls } from '../components/ReportListControls'
 import { AccountMenu } from '../components/AccountMenu'
 import { PageBar } from '../components/PageBar'
+import { Skeleton } from '../components/Skeleton'
 import { shortDate } from '../format/timeline'
 import { searchAndSort, type ReportSort } from '../state/reportList'
 import { useTheme } from '../theme/useTheme'
@@ -57,7 +58,7 @@ export function StaffScreen() {
       </PageBar>
       <main className={form.main}>
         {!ready ? (
-          <p className={form.hint}>Checking your session…</p>
+          <Skeleton label="Checking your session" shape="panel" />
         ) : !session ? (
           <AuthLayout>
             <SignIn linkFailed={linkFailed} />
@@ -76,11 +77,7 @@ export function StaffScreen() {
             />
           </AuthLayout>
         ) : (
-          <>
-            {/* The page's title for screen readers; the account menu shows who is signed in. */}
-            <h1 className={styles.hidden}>Watchers</h1>
-            <StaffHome token={session.access_token} onMe={setMe} onSignOut={signOut} />
-          </>
+          <StaffHome token={session.access_token} onMe={setMe} onSignOut={signOut} />
         )}
       </main>
     </div>
@@ -103,11 +100,29 @@ function useSession() {
 
 type Tab = 'queue' | 'projects' | 'evaluation' | 'team' | 'audit'
 const TAB_LABELS: Record<Tab, string> = {
-  queue: 'Reports to review',
+  queue: 'Review reports',
   projects: 'Projects',
   evaluation: 'Evaluation',
   team: 'Team',
   audit: 'Audit log',
+}
+
+/** What each tab is for, under its title; reviewers see what they can do there. */
+function tabLead(tab: Tab, admin: boolean): string {
+  switch (tab) {
+    case 'queue':
+      return 'Citizen reports waiting for a reviewer. Remove anything that could identify someone, then publish it or say why not.'
+    case 'projects':
+      return admin
+        ? 'Import projects from DPWH, run them, check what was found, and publish them to the map.'
+        : 'Check the drafts an administrator has run: mark the facts the AI read, and review the red flags.'
+    case 'evaluation':
+      return 'How often what the AI read, and the red flags, held up when watchers checked them.'
+    case 'team':
+      return 'Who can review and publish: invite people, change their role, or remove their access.'
+    case 'audit':
+      return 'Everything watchers did, newest first: sign-ins, reports, projects, and team changes.'
+  }
 }
 
 function StaffHome({
@@ -125,6 +140,10 @@ function StaffHome({
   const [tab, setTab] = useState<Tab>('queue')
   const [opened, setOpened] = useState<number | null>(null)
   const [openedProject, setOpenedProject] = useState<string | null>(null)
+  // The reports waiting, kept here so the tab can show how many.
+  const [queue, setQueue] = useState<QueueItem[] | null>(null)
+  const [queueProblem, setQueueProblem] = useState<string | null>(null)
+  const [queueVersion, setQueueVersion] = useState(0)
   useEffect(() => {
     let cancelled = false
     api
@@ -139,6 +158,21 @@ function StaffHome({
       cancelled = true
     }
   }, [api, onMe])
+  useEffect(() => {
+    if (!me) return
+    let cancelled = false
+    api
+      .queue()
+      .then((list) => {
+        if (cancelled) return
+        setQueue(list)
+        setQueueProblem(null)
+      })
+      .catch((error: unknown) => !cancelled && setQueueProblem(messageOf(error)))
+    return () => {
+      cancelled = true
+    }
+  }, [api, me, queueVersion])
 
   if (problem) {
     // No watcher access (never given, or removed), or the account couldn't be checked.
@@ -154,53 +188,83 @@ function StaffHome({
       </AuthLayout>
     )
   }
-  if (!me) return <p className={form.hint}>Loading…</p>
+  if (!me) return <Skeleton label="Loading your account" shape="list" count={2} />
   const admin = me.role === 'administrator'
+  const tabs: Tab[] = [
+    'queue',
+    'projects',
+    'evaluation',
+    ...(admin ? (['team', 'audit'] as Tab[]) : []),
+  ]
+  const waiting = queue?.length ?? null
   return (
-    <>
+    <div className={styles.home}>
+      <header className={styles.head}>
+        <p className={styles.kicker}>
+          <span className={styles.role} data-role={me.role}>
+            {admin ? 'Administrator' : 'Reviewer'}
+          </span>
+          Watchers
+        </p>
+        <h1>{TAB_LABELS[tab]}</h1>
+        <p className={styles.lead}>{tabLead(tab, admin)}</p>
+      </header>
       <div className={styles.tabs} role="tablist" aria-label="Watcher work">
-        {(['queue', 'projects', 'evaluation', ...(admin ? ['team', 'audit'] : [])] as Tab[]).map(
-          (name) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={tab === name}
-              onClick={() => {
-                setTab(name)
-                setOpened(null)
-                setOpenedProject(null)
-              }}
-            >
-              {TAB_LABELS[name]}
-            </button>
-          ),
-        )}
-      </div>
-      {tab === 'queue' &&
-        (opened === null ? (
-          <Queue api={api} onOpen={setOpened} />
-        ) : (
-          <Moderate api={api} id={opened} onDone={() => setOpened(null)} />
+        {tabs.map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={tab === name}
+            onClick={() => {
+              setTab(name)
+              setOpened(null)
+              setOpenedProject(null)
+            }}
+          >
+            {TAB_LABELS[name]}
+            {name === 'queue' && waiting !== null && waiting > 0 && (
+              <span className={styles.count} aria-label={`${waiting} waiting`}>
+                {waiting}
+              </span>
+            )}
+          </button>
         ))}
-      {tab === 'projects' && (
-        <ProjectsArea api={api} admin={admin}>
-          {openedProject === null ? (
-            <ProjectsTab api={api} admin={admin} onOpen={setOpenedProject} />
+      </div>
+      {/* Keyed by what is shown, so each tab and each opened report fades in. */}
+      <div key={`${tab}-${opened ?? ''}-${openedProject ?? ''}`} className={styles.panel}>
+        {tab === 'queue' &&
+          (opened === null ? (
+            <Queue items={queue} problem={queueProblem} onOpen={setOpened} />
           ) : (
-            <ProjectRun
+            <Moderate
               api={api}
-              admin={admin}
-              contractId={openedProject}
-              onBack={() => setOpenedProject(null)}
+              id={opened}
+              onDone={() => {
+                setOpened(null)
+                setQueueVersion((v) => v + 1)
+              }}
             />
-          )}
-        </ProjectsArea>
-      )}
-      {tab === 'evaluation' && <EvaluationTab api={api} />}
-      {tab === 'team' && <TeamTab api={api} meEmail={me.email} />}
-      {tab === 'audit' && <AuditTab api={api} meEmail={me.email} />}
-    </>
+          ))}
+        {tab === 'projects' && (
+          <ProjectsArea api={api} admin={admin}>
+            {openedProject === null ? (
+              <ProjectsTab api={api} admin={admin} onOpen={setOpenedProject} />
+            ) : (
+              <ProjectRun
+                api={api}
+                admin={admin}
+                contractId={openedProject}
+                onBack={() => setOpenedProject(null)}
+              />
+            )}
+          </ProjectsArea>
+        )}
+        {tab === 'evaluation' && <EvaluationTab api={api} />}
+        {tab === 'team' && <TeamTab api={api} meEmail={me.email} />}
+        {tab === 'audit' && <AuditTab api={api} meEmail={me.email} />}
+      </div>
+    </div>
   )
 }
 
@@ -208,24 +272,30 @@ function messageOf(error: unknown): string {
   return error instanceof StaffError ? error.message : 'Something went wrong. Please try again.'
 }
 
-function Queue({ api, onOpen }: { api: StaffApi; onOpen: (id: number) => void }) {
-  const [items, setItems] = useState<QueueItem[] | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+function Queue({
+  items,
+  problem,
+  onOpen,
+}: {
+  items: QueueItem[] | null
+  problem: string | null
+  onOpen: (id: number) => void
+}) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ReportSort>('oldest') // the order to review them in
-  useEffect(() => {
-    let cancelled = false
-    api
-      .queue()
-      .then((list) => !cancelled && setItems(list))
-      .catch((error: unknown) => !cancelled && setProblem(messageOf(error)))
-    return () => {
-      cancelled = true
-    }
-  }, [api])
-  if (problem) return <p className={form.problem}>{problem}</p>
-  if (!items) return <p className={form.hint}>Loading the reports…</p>
-  if (items.length === 0) return <p className={form.hint}>No reports are waiting. Well done.</p>
+  if (problem && !items) return <p className={form.problem}>{problem}</p>
+  if (!items) return <Skeleton label="Loading the reports" shape="list" />
+  if (items.length === 0) {
+    return (
+      <div className={styles.empty}>
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <path d="M5 12.5l4.2 4.2L19 7" />
+        </svg>
+        <h2>All caught up</h2>
+        <p>No reports are waiting for a reviewer. New ones appear here as citizens send them.</p>
+      </div>
+    )
+  }
   const shown = searchAndSort(
     items,
     (item) => ({
@@ -238,7 +308,7 @@ function Queue({ api, onOpen }: { api: StaffApi; onOpen: (id: number) => void })
     sort,
   )
   return (
-    <>
+    <div className={styles.queueArea}>
       <ReportListControls
         query={query}
         onQuery={setQuery}
@@ -251,18 +321,44 @@ function Queue({ api, onOpen }: { api: StaffApi; onOpen: (id: number) => void })
         {shown.map((item) => (
           <li key={item.id}>
             <button type="button" className={styles.item} onClick={() => onOpen(item.id)}>
-              <span className={styles.meta}>
-                #{item.id} · {shortDate(item.sent_at.slice(0, 10))} · {STATUS_LABELS[item.status]}
-                {item.photos > 0 && ` · ${item.photos} photo${item.photos > 1 ? 's' : ''}`}
+              <span className={styles.itemMain}>
+                <span className={styles.itemTop}>
+                  <span className={styles.number}>#{item.id}</span>
+                  <span className={styles.status} data-status={item.status}>
+                    {STATUS_LABELS[item.status]}
+                  </span>
+                  <time dateTime={item.sent_at}>{shortDate(item.sent_at.slice(0, 10))}</time>
+                </span>
+                <strong className={styles.place}>{item.place_name ?? 'Place not named'}</strong>
+                <span className={styles.excerpt}>{item.excerpt}…</span>
               </span>
-              <strong>{item.place_name ?? 'Place not named'}</strong>
-              {item.contract_id && <span className={styles.meta}>Project {item.contract_id}</span>}
-              <span>{item.excerpt}…</span>
+              <span className={styles.itemSide}>
+                {item.contract_id ? (
+                  <span className={styles.project}>{item.contract_id}</span>
+                ) : (
+                  <span className={styles.noProject}>No project named</span>
+                )}
+                <span className={styles.photoCount}>
+                  <svg viewBox="0 0 24 24" aria-hidden>
+                    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+                    <circle cx="12" cy="13" r="3.5" />
+                  </svg>
+                  {item.photos === 0
+                    ? 'No photos'
+                    : `${item.photos} photo${item.photos > 1 ? 's' : ''}`}
+                </span>
+                <span className={styles.go}>
+                  Review
+                  <svg viewBox="0 0 24 24" aria-hidden>
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
+                </span>
+              </span>
             </button>
           </li>
         ))}
       </ul>
-    </>
+    </div>
   )
 }
 
@@ -309,25 +405,43 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
     [onDone],
   )
 
+  const back = (
+    <button type="button" className={styles.back} onClick={onDone}>
+      <svg viewBox="0 0 24 24" aria-hidden>
+        <path d="M15 6l-6 6 6 6" />
+      </svg>
+      All reports
+    </button>
+  )
   if (!report) {
-    return problem ? (
-      <p className={form.problem}>{problem}</p>
-    ) : (
-      <p className={form.hint}>Opening…</p>
+    return (
+      <section className={styles.moderate} aria-label={`Report ${id}`}>
+        {back}
+        {problem ? (
+          <p className={form.problem}>{problem}</p>
+        ) : (
+          <Skeleton label="Opening the report" shape="columns" />
+        )}
+      </section>
     )
   }
   return (
     <section className={styles.moderate} aria-label={`Report ${id}`}>
-      <button type="button" className={page.secondary} onClick={onDone}>
-        Back to the list
-      </button>
+      <div className={styles.moderateHead}>
+        {back}
+        <p className={styles.itemTop}>
+          <span className={styles.number}>Report #{report.id}</span>
+          <span className={styles.status} data-status={report.status}>
+            {STATUS_LABELS[report.status]}
+          </span>
+          <time dateTime={report.sent_at}>Sent {shortDate(report.sent_at.slice(0, 10))}</time>
+          {report.contract_id && <span className={styles.project}>{report.contract_id}</span>}
+        </p>
+      </div>
       <div className={styles.columns}>
         <div className={styles.card}>
           <h2>As sent</h2>
-          <p className={form.hint}>
-            #{report.id} · {shortDate(report.sent_at.slice(0, 10))}
-            {report.contract_id && ` · Project ${report.contract_id}`}
-          </p>
+          <p className={form.hint}>Private: only watchers see the original.</p>
           <p className={styles.original}>{report.body}</p>
           <p className={form.hint}>
             {report.place_name ?? 'Place not named'} ({report.latitude.toFixed(5)},{' '}
@@ -394,7 +508,10 @@ function Moderate({ api, id, onDone }: { api: StaffApi; id: number; onDone: () =
                   onChange={() => setProject(c.contract_id)}
                 />
                 <span>
-                  <strong>{c.contract_id}</strong> · {c.distance_km.toFixed(2)} km · {c.status}
+                  <span>
+                    <strong>{c.contract_id}</strong> · {c.distance_km.toFixed(2)} km away ·{' '}
+                    {c.status}
+                  </span>
                   <span className={form.hint}>{c.description}</span>
                 </span>
               </label>

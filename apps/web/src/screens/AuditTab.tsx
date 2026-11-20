@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Skeleton } from '../components/Skeleton'
 import { StaffError, type AuditEntry, type Member, type StaffApi } from '../api/staff'
 import {
   AUDIT_KINDS,
@@ -32,7 +33,6 @@ const messageOf = (error: unknown) =>
   error instanceof StaffError ? error.message : 'Something went wrong. Please try again.'
 
 export function AuditTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
-  const ids = useId()
   const box = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState<number | null>(null)
   const [size, setSize] = useState<number | null>(null)
@@ -113,8 +113,7 @@ export function AuditTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
   const max = today()
 
   return (
-    <section className={styles.card} aria-labelledby={`${ids}-title`}>
-      <h2 id={`${ids}-title`}>Audit log</h2>
+    <section className={styles.card} aria-label="Audit log">
       <div className={styles.filters}>
         <div className={team.group} role="group" aria-label="Kind">
           {(Object.keys(AUDIT_KINDS) as AuditKind[]).map((kind) => (
@@ -187,7 +186,7 @@ export function AuditTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
         tabIndex={0}
       >
         {!entries ? (
-          <p className={styles.note}>Loading the log…</p>
+          <Skeleton label="Loading the log" shape="table" count={8} />
         ) : entries.length === 0 ? (
           <p className={styles.note}>
             {filtered ? 'Nothing in the log matches these filters.' : 'Nothing has happened yet.'}

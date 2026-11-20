@@ -30,7 +30,7 @@ function GhostIcon() {
   )
 }
 
-/** The round button that opens Ghost (bottom right of the map, above the legend). */
+/** The round button that opens Ghost (bottom right of the map). */
 export function GhostButton({ open, onClick }: { open: boolean; onClick: () => void }) {
   return (
     <button

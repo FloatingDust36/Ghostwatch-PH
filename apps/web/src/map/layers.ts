@@ -237,15 +237,28 @@ export function projectLayers(options: LayerOptions) {
   ]
 }
 
+function onePerProject(marks: ReportMark[], project: Uint32Array): ReportMark[] {
+  const seen = new Set<number>()
+  return marks.filter((mark) => {
+    const p = project[mark.row]
+    if (seen.has(p)) return false
+    seen.add(p)
+    return true
+  })
+}
+
 /**
  * Published citizen reports, marked where they are: a small disc with the project's count of
  * reports, on top of each of its columns (on the ground among hex-bins), drawn over everything so
  * a tall column in front never hides one.
  */
-function reportMarkLayers({ reportMarks = [], mapped, zoom, colors, handoff }: LayerOptions) {
-  if (reportMarks.length === 0) return []
+function reportMarkLayers({ reportMarks: all = [], mapped, zoom, colors, handoff }: LayerOptions) {
+  if (all.length === 0) return []
   const { sites, projects } = mapped
   const onColumns = zoom >= COLUMNS_FROM_ZOOM && !handoff
+  // Among hex-bins, one mark per project (at its first site), not a pile of them where its sites
+  // are close together; on single columns, one on each of its columns.
+  const reportMarks = onColumns ? all : onePerProject(all, sites.project)
   const position = (mark: ReportMark): [number, number, number] => [
     sites.lng[mark.row],
     sites.lat[mark.row],
@@ -346,7 +359,7 @@ const WARM_UP = [
     getFillColor: [0, 0, 0, 0],
     getElevation: 0,
     radius: 0,
-    diskResolution: 4,
+    diskResolution: 6,
     extruded: true,
     material: { ambient: 0.55, diffuse: 0.6, shininess: 24 },
   }),
@@ -517,8 +530,10 @@ function columnLayers(
         if (keepsColor(sites, row, focus, openProject)) return color
         return [color[0], color[1], color[2], Math.round(color[3] * FADED_OUTSIDE_FOCUS)]
       },
-      diskResolution: 4,
-      angle: 45, // squares, aligned with the screen when the map faces north
+      // Hexagons, point up like the hex-bins (deck.gl's hexbin), so a project looks the same shape
+      // grouped or single: six sides, turned 30 degrees from deck.gl's flat-topped default.
+      diskResolution: 6,
+      angle: 30,
       radius: columnRadiusMeters(zoom),
       extruded: true,
       pickable: opacity === 1,

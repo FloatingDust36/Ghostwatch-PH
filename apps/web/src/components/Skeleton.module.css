@@ -1,0 +1,92 @@
+/* Loading placeholders (design.md tokens): tiles in the content's shape, their lines shimmering
+   slowly from left to right. Still, with motion reduced. */
+.skeleton {
+  display: grid;
+  gap: var(--space-3);
+  animation: appear 240ms ease-out 120ms both; /* a fast answer never flashes them */
+}
+
+.skeleton[data-shape='columns'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: var(--space-5);
+}
+
+.card {
+  composes: tile from '../styles/tile.module.css';
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+}
+
+.card[data-tall] {
+  min-height: 280px;
+  align-content: start;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--edge);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.line,
+.block {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--edge) 70%, var(--surface)) 0%,
+    color-mix(in srgb, var(--edge) 25%, var(--surface)) 45%,
+    color-mix(in srgb, var(--edge) 70%, var(--surface)) 90%
+  );
+  background-size: 300% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+.line[data-size='lg'] {
+  height: 18px;
+}
+
+.block {
+  height: 140px;
+  border-radius: var(--radius-md);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .block,
+  .skeleton {
+    animation: none;
+  }
+}

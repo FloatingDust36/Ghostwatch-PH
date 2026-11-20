@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { Skeleton } from '../components/Skeleton'
 import type { DocumentFinding } from '../api/documents'
 import {
   StaffError,
@@ -159,7 +160,7 @@ export function ProjectsTab({
   }
 
   if (!set && problem) return <p className={form.problem}>{problem}</p>
-  if (!set) return <p className={form.hint}>Loading the projects…</p>
+  if (!set) return <Skeleton label="Loading the projects" shape="table" count={6} />
   const projects = set.value.projects
   const all = projects.length > 0 && projects.every((p) => ticked.has(p.contract_id))
   const toggle = (id: string) =>
@@ -493,7 +494,7 @@ export function ProjectRun({
   }
 
   if (!loaded && problem) return <p className={form.problem}>{problem}</p>
-  if (!loaded) return <p className={form.hint}>Loading the project…</p>
+  if (!loaded) return <Skeleton label="Loading the project" shape="columns" />
   const p = loaded.value
   const run = p.run
   const draft = p.draft

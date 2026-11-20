@@ -23,7 +23,7 @@
   opacity: 0.55;
 }
 
-/* MapLibre's credit line sits bottom-left, clear of the legend; it must stay visible. */
+/* MapLibre's credit line sits bottom-left, clear of Ghost's button; it must stay visible. */
 .screen :global(.maplibregl-ctrl-bottom-right) {
   left: 0;
   right: auto;
@@ -79,10 +79,7 @@
   background-size: 34px;
 }
 
-/* The bottom-right corner: Ghost's button above the legend (A18). On phones, where the legend is
-   hidden, the button sits above the area summary. */
-/* Ghost's button beside the visual key (not above it), so on a short screen it never climbs into
-   the map controls above. */
+/* The bottom-right corner: Ghost's button (A18). On phones it sits above the place card. */
 .corner {
   position: absolute;
   right: var(--gutter);
@@ -99,7 +96,7 @@
   pointer-events: auto;
 }
 
-/* Phones: the key is hidden, so Ghost's button stands alone, above the place card. */
+/* Phones: above the place card. */
 @media (max-width: 720px) {
   .corner {
     right: 8px;

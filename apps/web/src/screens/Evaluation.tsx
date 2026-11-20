@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Skeleton } from '../components/Skeleton'
 import { StaffError, type StaffApi } from '../api/staff'
 import type { RedFlagCode } from '../data'
 import { DOCUMENT_FLAG_LABELS } from '../format/documentFlags'
@@ -33,7 +34,7 @@ export function EvaluationTab({ api }: { api: StaffApi }) {
   }, [api])
 
   if (problem) return <p className={form.problem}>{problem}</p>
-  if (!result) return <p className={form.hint}>Counting…</p>
+  if (!result) return <Skeleton label="Counting" shape="columns" />
   const flagName = (code: string) =>
     RED_FLAG_LABELS[code as RedFlagCode] ??
     DOCUMENT_FLAG_LABELS[code as keyof typeof DOCUMENT_FLAG_LABELS] ??

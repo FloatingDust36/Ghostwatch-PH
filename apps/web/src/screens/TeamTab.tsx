@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import { Skeleton } from '../components/Skeleton'
 import { StaffError, type Invited, type Member, type Role, type StaffApi } from '../api/staff'
 import page from '../components/Page.module.css'
 import { ALL_MEMBERS, filterMembers, teamCounts, type TeamFilter } from '../state/team'
@@ -373,7 +374,7 @@ export function TeamTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
           </p>
         )}
         {!members ? (
-          <p className={form.hint}>Loading the members…</p>
+          <Skeleton label="Loading the members" shape="table" count={3} />
         ) : shown.length === 0 ? (
           <p className={form.hint}>No members match these filters.</p>
         ) : (
