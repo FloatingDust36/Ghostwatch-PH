@@ -474,27 +474,3 @@ form.card {
 .candidate > span {
   display: grid;
 }
-
-/* The Evaluation tab's figures: a label and its share, one per line. */
-.figures {
-  margin: 0;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.figures > div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--edge);
-}
-
-.figures dt {
-  color: var(--muted);
-}
-
-.figures dd {
-  margin: 0;
-  font-weight: var(--weight-strong);
-}

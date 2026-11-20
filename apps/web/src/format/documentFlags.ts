@@ -69,7 +69,7 @@ export function readerName(reader: string | null): string {
   return reader ? (reader.split('/').at(-1) ?? reader).replace(/:free$/, '') : 'a free AI model'
 }
 
-/** Short names for the document red flags (the Evaluation tab's rows). */
+/** Short names for the document red flags. */
 export const DOCUMENT_FLAG_LABELS: Record<DocumentFlag['code'], string> = {
   doc_contractor_mismatch: 'A different contractor',
   doc_amount_mismatch: 'A different contract amount',

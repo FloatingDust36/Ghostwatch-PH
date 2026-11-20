@@ -75,7 +75,7 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
   const account = await throwawayAdmin()
   try {
     await signIn(page, account.email, account.password)
-    await page.getByRole('tab', { name: 'Projects' }).click()
+    await page.getByRole('tab', { name: 'Import Project' }).click()
     await expect(page.getByLabel('Saved files')).toBeAttached({ timeout: 20_000 })
 
     // Importing: DPWH's real response for 24MC0100, under a contract ID the data doesn't have.
@@ -99,7 +99,7 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
       body: JSON.stringify({ p_actor: account.id, p_ids: ['21MD0026'] }),
     })
     await page.reload()
-    await page.getByRole('tab', { name: 'Projects' }).click()
+    await page.getByRole('tab', { name: 'Import Project' }).click()
     await page.getByLabel('Tick 21MD0026').check()
     await page.getByRole('button', { name: /Run the ticked projects/ }).click()
     await page.getByRole('button', { name: '21MD0026' }).click()
@@ -110,7 +110,7 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     await expect(trail).toContainText('Prepare the card', { timeout: 300_000 })
     await expect(page.getByRole('region', { name: 'Draft card' })).toContainText('LLABAN')
 
-    // A fact the AI read, checked by a person: it counts on the Evaluation tab.
+    // A fact the AI read, checked by a person.
     const facts = page.getByRole('region', { name: 'Check the facts' })
     const right = facts.getByRole('button', { name: /is right$/ }).first()
     await right.click()
@@ -118,11 +118,6 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
 
     await page.getByRole('button', { name: 'Publish to the map' }).click()
     await expect(page.getByText('This draft is on the public map')).toBeVisible()
-
-    await page.getByRole('tab', { name: 'Evaluation' }).click()
-    const evaluation = page.getByRole('region', { name: 'Facts read from documents' })
-    await expect(evaluation.getByRole('row').nth(1)).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Red flags' })).toContainText('held up')
 
     await page.goto('/map?project=21MD0026')
     const card = page.getByRole('dialog').filter({ hasText: 'not findings of wrongdoing' })

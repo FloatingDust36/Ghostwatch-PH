@@ -22,7 +22,6 @@ import { shortDate } from '../format/timeline'
 import { searchAndSort, type ReportSort } from '../state/reportList'
 import { useTheme } from '../theme/useTheme'
 import { ProjectRun, ProjectsArea, ProjectsTab } from './AdminProjects'
-import { EvaluationTab } from './Evaluation'
 import { AuditTab } from './AuditTab'
 import { TeamTab } from './TeamTab'
 import form from './ReportScreen.module.css'
@@ -100,26 +99,21 @@ function useSession() {
   return state
 }
 
-type Tab = 'queue' | 'projects' | 'evaluation' | 'team' | 'audit'
+type Tab = 'queue' | 'projects' | 'team' | 'audit'
 const TAB_LABELS: Record<Tab, string> = {
   queue: 'Review reports',
-  projects: 'Projects',
-  evaluation: 'Evaluation',
+  projects: 'Import Project',
   team: 'Team',
   audit: 'Audit log',
 }
 
-/** What each tab is for, under its title; reviewers see what they can do there. */
-function tabLead(tab: Tab, admin: boolean): string {
+/** What each tab is for, under its title. */
+function tabLead(tab: Tab): string {
   switch (tab) {
     case 'queue':
       return 'Citizen reports waiting for a reviewer. Remove anything that could identify someone, then publish it or say why not.'
     case 'projects':
-      return admin
-        ? 'Import projects from DPWH, run them, check what was found, and publish them to the map.'
-        : 'Check the drafts an administrator has run: mark the facts the AI read, and review the red flags.'
-    case 'evaluation':
-      return 'How often what the AI read, and the red flags, held up when watchers checked them.'
+      return 'Import projects from DPWH, run them, check what was found, and publish them to the map.'
     case 'team':
       return 'Who can review and publish: invite people, change their role, or remove their access.'
     case 'audit':
@@ -192,12 +186,8 @@ function StaffHome({
   }
   if (!me) return <Skeleton label="Loading your account" shape="list" count={2} />
   const admin = me.role === 'administrator'
-  const tabs: Tab[] = [
-    'queue',
-    'projects',
-    'evaluation',
-    ...(admin ? (['team', 'audit'] as Tab[]) : []),
-  ]
+  // Reviewers review reports; administrators also run projects and manage the team.
+  const tabs: Tab[] = ['queue', ...(admin ? (['projects', 'team', 'audit'] as Tab[]) : [])]
   const waiting = queue?.length ?? null
   return (
     <div className={styles.home}>
@@ -209,7 +199,7 @@ function StaffHome({
           Watchers
         </p>
         <h1>{TAB_LABELS[tab]}</h1>
-        <p className={styles.lead}>{tabLead(tab, admin)}</p>
+        <p className={styles.lead}>{tabLead(tab)}</p>
       </header>
       <div className={styles.tabs} role="tablist" aria-label="Watcher work">
         {tabs.map((name) => (
@@ -262,7 +252,6 @@ function StaffHome({
             )}
           </ProjectsArea>
         )}
-        {tab === 'evaluation' && <EvaluationTab api={api} />}
         {tab === 'team' && <TeamTab api={api} meEmail={me.email} />}
         {tab === 'audit' && <AuditTab api={api} meEmail={me.email} />}
       </div>

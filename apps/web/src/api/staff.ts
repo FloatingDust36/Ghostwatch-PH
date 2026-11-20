@@ -175,19 +175,6 @@ export interface WorkingProject {
 
 export type FactVerdict = 'right' | 'wrong'
 
-/** The counts behind the Evaluation tab (A11 part): over every draft, published or not. */
-export interface EvaluationCounts {
-  documents: Partial<Record<'read' | 'unreadable' | 'abstained' | 'not_fetched', number>>
-  flags: {
-    source: 'ledger' | 'rules' | 'ai'
-    code: string
-    raised: number
-    held: number
-    not_held: number
-  }[]
-  facts: { fact: string; read: number; right: number; wrong: number }[]
-}
-
 /** What a run does next (the API decides; the page only follows). */
 export type RunNext =
   | { step: 'record' | 'finish' | 'done' | 'stopped' }
@@ -304,7 +291,6 @@ export function staffApi(token: string, fetcher = fetch) {
         `/staff/projects/${encodeURIComponent(id)}/facts`,
         { doc_type: docType, fact, verdict },
       ),
-    evaluation: () => call<EvaluationCounts>('GET', '/staff/evaluation'),
     // Runs, driven by this page (ADR 0031).
     takeRun: () =>
       call<{ run: { run_id: number; contract_id: string } | null }>('POST', '/staff/runs/take'),

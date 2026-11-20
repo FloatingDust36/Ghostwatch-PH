@@ -81,10 +81,6 @@ export function ReportsView({
 
   return (
     <section className={styles.panel} data-beside={beside} aria-label="Published citizen reports">
-      <p className={styles.note}>
-        Citizens’ accounts of what they saw, checked by a reviewer who removed names, faces, and
-        plate numbers. A report is not a finding of wrongdoing.
-      </p>
       {problem ? (
         <p className={styles.problem} role="alert">
           {problem}

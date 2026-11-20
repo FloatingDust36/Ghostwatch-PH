@@ -8,7 +8,6 @@ import {
   type TrackedReport,
 } from '../api/reports'
 import { Backdrop } from '../components/Backdrop'
-import { Busy } from '../components/Busy'
 import { Kicker } from '../components/Kicker'
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
@@ -17,15 +16,6 @@ import { forgetReport, myReports, type MyReport } from '../state/myReports'
 import { useTheme } from '../theme/useTheme'
 import styles from './ReportScreen.module.css'
 import track from './TrackScreen.module.css'
-
-/** What each status means to the person who sent the report. */
-const MEANING = {
-  received: 'Your report arrived. A reviewer will read it.',
-  under_review: 'A reviewer is reading your report.',
-  published: 'Your report is public, after names and faces were removed.',
-  not_published: 'Your report wasn’t published.',
-  closed: 'Your report is closed.',
-} as const
 
 /** Statuses still waiting for a reviewer. */
 const OPEN: ReportStatus[] = ['received', 'under_review']
@@ -126,8 +116,14 @@ export function TrackScreen() {
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
             />
-            <button type="submit" className={track.check} disabled={loading || !typed.trim()}>
-              {loading ? <Busy>Checking…</Busy> : 'Check'}
+            <button
+              type="submit"
+              className={track.check}
+              disabled={loading || !typed.trim()}
+              aria-label={loading ? 'Checking…' : 'Check'}
+              title="Check"
+            >
+              <span className={loading ? track.spinning : track.searchIcon} aria-hidden />
             </button>
           </div>
         </form>
@@ -138,19 +134,21 @@ export function TrackScreen() {
           </p>
         )}
 
-        <MyReports
-          saved={saved}
-          lookup={lookup}
-          current={linked}
-          onForget={(code) => setSaved(forgetReport(code))}
-        />
-
-        {linked && opened === null && (
-          <p className={styles.problem} role="alert">
-            No report has the code {linked}. Check it and try again.
-          </p>
-        )}
-        {linked && opened && <Result report={opened} />}
+        {/* My reports, and beside it the one opened (under it on narrow screens). */}
+        <div className={track.layout}>
+          <MyReports
+            saved={saved}
+            lookup={lookup}
+            current={linked}
+            onForget={(code) => setSaved(forgetReport(code))}
+          />
+          {linked && opened === null && (
+            <p className={styles.problem} role="alert">
+              No report has the code {linked}. Check it and try again.
+            </p>
+          )}
+          {linked && opened && <Result code={linked} report={opened} />}
+        </div>
       </main>
     </div>
   )
@@ -178,12 +176,7 @@ function MyReports({
   return (
     <section className={track.mine} aria-labelledby="my-reports">
       <div className={track.mineHead}>
-        <div>
-          <h2 id="my-reports">My reports</h2>
-          <p className={styles.hint}>
-            Sent from this browser, kept only on this device. Checked again every 15 seconds.
-          </p>
-        </div>
+        <h2 id="my-reports">My reports</h2>
         <Link to="/report" className={page.primary}>
           Send another report
         </Link>
@@ -193,7 +186,7 @@ function MyReports({
           <thead>
             <tr>
               <th scope="col">Code</th>
-              <th scope="col" className={track.wide}>
+              <th scope="col" className={`${track.wide} ${track.sent}`}>
                 Sent
               </th>
               <th scope="col">Status</th>
@@ -223,7 +216,9 @@ function MyReports({
                       {r.code}
                     </Link>
                   </td>
-                  <td className={track.wide}>{shortDate(r.sentAt.slice(0, 10))}</td>
+                  <td className={`${track.wide} ${track.sent}`}>
+                    {shortDate(r.sentAt.slice(0, 10))}
+                  </td>
                   <td>
                     {report ? (
                       <span className={track.status} data-status={report.status}>
@@ -267,16 +262,13 @@ function MyReports({
   )
 }
 
-/** One report: where it is, what that means, its history, and the published version. */
-function Result({ report }: { report: TrackedReport }) {
+/** One report: its project, its history, and the published version. */
+function Result({ code, report }: { code: string; report: TrackedReport }) {
   const last = report.history.at(-1)
   const published = report.published
   return (
     <section className={track.result} aria-label="Your report" data-testid="track-result">
-      <p className={track.status} data-status={report.status}>
-        {STATUS_LABELS[report.status]}
-      </p>
-      <p>{MEANING[report.status]}</p>
+      <h2 className={track.resultCode}>{code.trim().toUpperCase()}</h2>
       <p data-testid="track-match">
         {report.matched_contract_id
           ? `Project ${report.matched_contract_id}${OPEN.includes(report.status) ? ', to be confirmed by a reviewer' : ''}.`
@@ -305,10 +297,6 @@ function Result({ report }: { report: TrackedReport }) {
             {[published.place_name, published.contract_id && `Project ${published.contract_id}`]
               .filter(Boolean)
               .join(' · ')}
-          </p>
-          <p className={styles.hint}>
-            One citizen’s account, checked by a reviewer before publishing. Not a finding of
-            wrongdoing.
           </p>
           <Link
             to="/map"

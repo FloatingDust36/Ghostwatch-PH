@@ -20,7 +20,7 @@ import { explainDocumentFlag } from '../format/documentFlags'
 import { contractorName, pesoShort, statusText } from '../format/record'
 import { documentName, RED_FLAG_LABELS } from '../format/redFlags'
 import { shortDate } from '../format/timeline'
-import { FACT_LABELS } from '../state/evaluation'
+import { FACT_LABELS } from '../format/facts'
 import { useRunner } from '../state/runner'
 import { CardDetails } from './CardDetails'
 import page from '../components/Page.module.css'
@@ -604,8 +604,7 @@ function Draft({
           <section className={staff.card} aria-label="Check the facts">
             <h2>Check the facts the AI read</h2>
             <p className={form.hint}>
-              Each with the passage it was read from. Mark it right when the document says it; these
-              checks make the Evaluation tab’s numbers.
+              Each with the passage it was read from. Mark it right when the document says it.
             </p>
             {documents
               .filter((d) => d.status === 'read' && Object.keys(d.facts ?? {}).length)

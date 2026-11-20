@@ -1,7 +1,7 @@
 import { REJECT_REASONS, type AuditEntry, type RejectReason } from '../api/staff'
 import { DOCUMENT_FLAG_LABELS } from '../format/documentFlags'
 import { documentName, RED_FLAG_LABELS } from '../format/redFlags'
-import { FACT_LABELS } from './evaluation'
+import { FACT_LABELS } from '../format/facts'
 
 /**
  * The audit log, readable (A12-B8 spec item 7): each entry as one sentence, grouped by day, and

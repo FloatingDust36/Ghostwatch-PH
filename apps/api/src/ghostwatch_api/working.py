@@ -50,7 +50,7 @@ def _ids(body: ContractIds) -> list[str]:
 def add_working_routes(app: FastAPI, db: Supabase) -> None:
     @app.get("/staff/projects")
     def working_set(request: Request) -> dict:
-        staff_member(db, request)
+        staff_member(db, request, need="administrator")
         return db.rpc("working_set", {})
 
     @app.post("/staff/projects/import")
@@ -110,7 +110,7 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
     @app.get("/staff/projects/{contract_id}")
     def working_project(contract_id: str, request: Request) -> dict:
         """The project's latest run with its trail, its draft, and the red flags' reviews."""
-        staff_member(db, request)
+        staff_member(db, request, need="administrator")
         found = db.rpc("working_project", {"p_contract_id": contract_id.upper()})
         if not found:
             raise HTTPException(404, "This project isn’t in the working set.")
@@ -151,7 +151,7 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
     @app.post("/staff/projects/{contract_id}/reviews")
     def review(contract_id: str, body: Review, request: Request) -> dict:
         """A red flag's status, set by any staff member (spec 6)."""
-        me = staff_member(db, request)
+        me = staff_member(db, request, need="administrator")
         db.rpc(
             "review_flag",
             {
@@ -167,7 +167,7 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
     @app.post("/staff/projects/{contract_id}/facts")
     def check_fact(contract_id: str, body: FactCheck, request: Request) -> dict:
         """A fact the AI read, marked right or wrong by any staff member (A11 part)."""
-        me = staff_member(db, request)
+        me = staff_member(db, request, need="administrator")
         db.rpc(
             "check_fact",
             {
@@ -179,12 +179,6 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
             },
         )
         return {"fact": body.fact, "verdict": body.verdict}
-
-    @app.get("/staff/evaluation")
-    def evaluation(request: Request) -> dict:
-        """The counts behind the Evaluation tab: facts checked, red flags reviewed, documents."""
-        staff_member(db, request)
-        return db.rpc("evaluation_summary", {})
 
     @app.post("/staff/projects/{contract_id}/publish")
     def publish(contract_id: str, request: Request) -> dict:
