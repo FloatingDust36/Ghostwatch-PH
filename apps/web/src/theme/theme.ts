@@ -2,10 +2,10 @@ export type Theme = 'light' | 'dark'
 
 export const THEME_STORAGE_KEY = 'gw-theme'
 
-/** A remembered choice wins; otherwise follow the system setting. Mirrored by the inline script in index.html. */
-export function resolveTheme(stored: string | null, systemPrefersDark: boolean): Theme {
-  if (stored === 'light' || stored === 'dark') return stored
-  return systemPrefersDark ? 'dark' : 'light'
+/** A remembered choice wins; otherwise the night look, GhostWatch's own (ADR 0044). Mirrored by the
+ * inline script in index.html. */
+export function resolveTheme(stored: string | null): Theme {
+  return stored === 'light' ? 'light' : 'dark'
 }
 
 // Storage can be unavailable (private windows, blocked site data); the app must work without it.
@@ -27,8 +27,4 @@ export function storeTheme(theme: Theme): void {
 
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme
-}
-
-export function systemPrefersDark(): boolean {
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
 }

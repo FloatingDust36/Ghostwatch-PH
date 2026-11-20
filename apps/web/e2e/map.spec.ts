@@ -73,13 +73,12 @@ test('a hex-bin is the same wherever the map is, at the same zoom', async ({ pag
 })
 
 test('columns stay after switching the theme', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' })
   await page.goto(MALOLOS)
   await waitForMap(page)
   await expect.poll(() => visibleColumns(page)).toBeGreaterThan(0)
 
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.getByRole('button', { name: 'Switch to light mode' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await page.waitForTimeout(1500) // let the new basemap style load
   await expect.poll(() => visibleColumns(page)).toBeGreaterThan(0)
 })

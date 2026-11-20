@@ -4,6 +4,7 @@
   color-scheme: light;
 
   /* Color: light */
+  --bg: #f9f4e8; /* behind the pages' tiles */
   --text: #1f2633;
   --muted: #5f6878;
   --faint: #6c7482;
@@ -19,6 +20,17 @@
   /* The veil over the map outside the place in focus: washes out in light, darkens in dark. */
   --veil: #f2f0eb;
   --veil-opacity: 0.4;
+  /* The main button: sea blue by day, the searchlight's gold by night. */
+  --cta: #1d4ea3;
+  --cta-edge: #133a7d;
+  --on-cta: #ffffff;
+  /* The night watch, behind the pages (Backdrop): a glow, the beam, the flag's sun, hexagons. */
+  --glow: rgb(255 214 110 / 0.38);
+  --beam: rgb(242 183 5 / 0.14);
+  --sun-mark: rgb(242 183 5 / 0.13);
+  --hex-line: rgb(190 172 132 / 0.5);
+  /* Section words over titles, Filipino first (as in the deck). */
+  --kicker: #c4321b;
 
   /* Map colors: calm (nothing unusual), amber (a place higher than usual), red (worth a closer
      look, or a place much higher than usual) */
@@ -78,12 +90,13 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
+  --bg: #071024;
   --text: #eef1f6;
-  --muted: #a9b2c2;
+  --muted: #aab4c8;
   --faint: #8592a6;
-  --surface: #121b2b;
-  --raised: #1b2638;
-  --edge: #2a3750;
+  --surface: #0f1d3b;
+  --raised: #172a52;
+  --edge: #253c6a;
   --accent: #6f9eff;
   --accent-edge: #4170cc;
   --on-accent: #0b1424;
@@ -91,6 +104,14 @@
   --sun-ink: #2a1f00;
   --veil: #030812;
   --veil-opacity: 0.5;
+  --cta: #ffc93c;
+  --cta-edge: #b8870f;
+  --on-cta: #1a1300;
+  --glow: rgb(43 82 168 / 0.5);
+  --beam: rgb(255 201 60 / 0.11);
+  --sun-mark: rgb(255 201 60 / 0.07);
+  --hex-line: rgb(111 158 255 / 0.14);
+  --kicker: #ffc93c;
 
   --b0: #2b3f6b;
   --b1: #ffc93c;

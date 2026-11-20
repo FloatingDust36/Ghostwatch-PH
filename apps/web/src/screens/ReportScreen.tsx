@@ -12,6 +12,8 @@ import {
 } from 'react'
 import { MapProvider, useMap } from 'react-map-gl/maplibre'
 import { ReportError, sendReport, type Sent as SentReport } from '../api/reports'
+import { Backdrop } from '../components/Backdrop'
+import { Kicker } from '../components/Kicker'
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
 import { StatusPanel } from '../components/StatusPanel'
@@ -47,12 +49,14 @@ export function ReportScreen() {
   const { theme, toggle } = useTheme()
   return (
     <div className={page.page}>
+      <Backdrop />
       <PageBar theme={theme} onToggleTheme={toggle}>
         <Link to="/track" className={page.secondary}>
           Track a report
         </Link>
       </PageBar>
       <main className={styles.main}>
+        <Kicker fil="Mag-ulat" eng="Report" />
         <h1 className={styles.title}>Report a project</h1>
         <p className={styles.lead}>
           Tell us what you see at a public works project. You don’t need an account, nothing you

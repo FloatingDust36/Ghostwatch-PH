@@ -1,10 +1,12 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { ReportError, STATUS_LABELS, trackReport, type TrackedReport } from '../api/reports'
+import { Backdrop } from '../components/Backdrop'
+import { Kicker } from '../components/Kicker'
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
 import { shortDate } from '../format/timeline'
-import { myReports } from '../state/myReports'
+import { forgetReport, myReports } from '../state/myReports'
 import { useTheme } from '../theme/useTheme'
 import styles from './ReportScreen.module.css'
 import track from './TrackScreen.module.css'
@@ -65,12 +67,14 @@ export function TrackScreen() {
 
   return (
     <div className={page.page}>
+      <Backdrop />
       <PageBar theme={theme} onToggleTheme={toggle}>
         <Link to="/report" className={page.secondary}>
           Report a project
         </Link>
       </PageBar>
       <main className={styles.main}>
+        <Kicker fil="Subaybayan" eng="Track" />
         <h1 className={styles.title}>Track a report</h1>
         <p className={styles.lead}>Enter the code you got when you sent your report.</p>
 
@@ -97,7 +101,10 @@ export function TrackScreen() {
         {result && !loading && (
           <Result code={result.code} report={result.report} error={result.error} />
         )}
-        <MyReports current={result?.code} />
+        <MyReports
+          current={result?.code}
+          gone={result && !loading && !result.report && !result.error ? result.code : undefined}
+        />
       </main>
     </div>
   )
@@ -175,9 +182,15 @@ function Result({
   )
 }
 
-/** The codes sent from this browser, newest first. */
-function MyReports({ current }: { current?: string }) {
-  const [list] = useState(myReports)
+/** The codes sent from this browser, newest first. A code no report has any more (it was taken
+ * down) drops off the list once it is checked; any code can be forgotten by hand. */
+function MyReports({ current, gone }: { current?: string; gone?: string }) {
+  const [all, setList] = useState(myReports)
+  // Kept in step with the browser's storage; the list shown leaves it out at once.
+  useEffect(() => {
+    if (gone) forgetReport(gone)
+  }, [gone])
+  const list = gone ? all.filter((r) => r.code.toUpperCase() !== gone.trim().toUpperCase()) : all
   if (list.length === 0) return null
   return (
     <section className={track.mine} aria-labelledby="my-reports">
@@ -194,6 +207,17 @@ function MyReports({ current }: { current?: string }) {
               {r.code}
             </Link>
             <span>sent {shortDate(r.sentAt.slice(0, 10))}</span>
+            <button
+              type="button"
+              className={track.forget}
+              aria-label={`Forget ${r.code}`}
+              title="Forget this code"
+              onClick={() => setList(forgetReport(r.code))}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden>
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
+            </button>
           </li>
         ))}
       </ul>

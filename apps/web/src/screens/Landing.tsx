@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { Suspense, use, useEffect, useState } from 'react'
 import { latestReports, photoUrl, type PublishedReport } from '../api/feed'
+import { Backdrop } from '../components/Backdrop'
 import { CountryOfSites } from '../components/CountryOfSites'
+import { Kicker } from '../components/Kicker'
 import { PageBar } from '../components/PageBar'
 import page from '../components/Page.module.css'
 import { loadPublicData, type Project, type PublicData } from '../data'
@@ -18,16 +20,17 @@ const CONTEXT_SOURCE =
   'https://gulfnews.com/world/asia/philippines/philippines-flood-control-scam-by-the-numbers-421-of-8000-are-ghost-projects-1.500300111'
 
 /**
- * The home page (ADR 0039, design.md "Home page"): loud and civic, Filipino first. The question,
- * beside the country drawn from the records; what the records say; what people see (the newest
- * published citizen reports); the evidence at night; how it
- * works; what a red flag is and isn't; the call to watch over it together; the sources. Every
- * number is counted from the data. Nothing here accuses anyone: a red flag is a reason to look.
+ * The home page (ADR 0039, ADR 0044, design.md "Home page"): the deck's night watch, Filipino first.
+ * The question, beside the country drawn from the records; what the records say; what people see
+ * (the newest published citizen reports); the evidence at night; how it works; what a red flag is
+ * and isn't; the call to watch over it together; the sources. Every number is counted from the
+ * data. Nothing here accuses anyone: a red flag is a reason to look.
  */
 export function Landing() {
   const { theme, toggle } = useTheme()
   return (
     <div className={page.page}>
+      <Backdrop />
       <PageBar theme={theme} onToggleTheme={toggle}>
         <Link to="/map" className={page.secondary}>
           Open the map
@@ -37,6 +40,7 @@ export function Landing() {
       <main>
         <section className={styles.hero} aria-labelledby="question">
           <div className={styles.say}>
+            <Kicker fil="Bawat piso, kita ng bayan" eng="Every peso, in plain sight" />
             <h1 id="question" lang="fil">
               Nasaan ang <span className={styles.mark}>proyekto?</span>
             </h1>
@@ -47,20 +51,13 @@ export function Landing() {
               and see where the records don’t add up.
             </p>
             <div className={styles.ctas}>
-              <Link to="/map" className={page.primary}>
+              <Link to="/map" className={`${page.primary} ${styles.big}`}>
                 Explore the map
               </Link>
-              <Link to="/report" className={page.secondary}>
+              <Link to="/report" className={`${page.secondary} ${styles.big}`}>
                 Report a project
               </Link>
             </div>
-            <p className={styles.also}>
-              Or{' '}
-              <Link to="/map" search={{ view: 'table' }}>
-                browse as a table
-              </Link>
-              : every project, sortable and searchable.
-            </p>
           </div>
           <figure className={styles.country}>
             <Suspense fallback={<div className={styles.countryWaiting} />}>
@@ -102,60 +99,129 @@ export function Landing() {
           </div>
         </section>
 
-        <div className={styles.inner}>
-          <section className={styles.section} aria-labelledby="how">
-            <h2 id="how">How it works</h2>
-            <ol className={styles.steps}>
+        <section className={styles.how} aria-labelledby="how">
+          <div className={styles.inner}>
+            <Kicker fil="Paano ito gumagana" eng="How it works" />
+            <h2 id="how">From a public record to a reason to look</h2>
+            <ol className={styles.flow}>
               <li className={styles.step}>
+                <span className={styles.number} aria-hidden>
+                  01
+                </span>
+                <span className={styles.icon} aria-hidden>
+                  <svg viewBox="0 0 24 24">
+                    <ellipse cx="12" cy="5.5" rx="7.5" ry="2.8" />
+                    <path d="M4.5 5.5v6.5c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8V5.5" />
+                    <path d="M4.5 12v6.5c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8V12" />
+                  </svg>
+                </span>
                 <h3>The records</h3>
                 <p>
                   Every project DPWH has published: where it is, who won it, how much, and when. The
                   same open data anyone can download.
                 </p>
+                <div className={styles.links}>
+                  <Link to="/map" className={styles.go}>
+                    Open the map <Arrow />
+                  </Link>
+                </div>
               </li>
               <li className={styles.step}>
+                <span className={styles.number} aria-hidden>
+                  02
+                </span>
+                <span className={styles.icon} data-tone="red" aria-hidden>
+                  <svg viewBox="0 0 24 24">
+                    <path d="M5 21V4" />
+                    <path d="M5 4h11l-2 4 2 4H5" />
+                  </svg>
+                </span>
                 <h3>The red flags</h3>
                 <p>
                   Simple checks on each record: coordinates in another province than its labels, no
-                  location at all, a zero budget, dates in an impossible order. Each one is shown
-                  with the numbers behind it.
+                  location at all, a zero budget, dates in an impossible order. Each one shown with
+                  the numbers behind it.
                 </p>
+                <div className={styles.links}>
+                  <Link to="/map" search={{ view: 'table' }} className={styles.go}>
+                    Every project, in a table <Arrow />
+                  </Link>
+                </div>
               </li>
               <li className={styles.step}>
+                <span className={styles.number} aria-hidden>
+                  03
+                </span>
+                <span className={styles.icon} aria-hidden>
+                  <svg viewBox="0 0 24 24">
+                    <circle cx="9" cy="8" r="3.2" />
+                    <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+                    <circle cx="17" cy="9" r="2.4" />
+                    <path d="M15.5 14.3c3 .1 5.5 2.4 5.5 5.7" />
+                  </svg>
+                </span>
                 <h3>People</h3>
                 <p>
                   Anyone can report what they see on the ground, without an account, and follow it
                   with a tracking code. Reviewers remove names, faces, and plate numbers before
-                  anything is published.{' '}
-                  <Link to="/map" search={{ view: 'reports' }}>
-                    Read the reports
-                  </Link>{' '}
-                  · <Link to="/track">Track yours</Link>
+                  anything is published.
                 </p>
+                <div className={styles.links}>
+                  <Link to="/map" search={{ view: 'reports' }} className={styles.go}>
+                    Read the reports <Arrow />
+                  </Link>
+                  <Link to="/track" className={styles.go}>
+                    Track yours <Arrow />
+                  </Link>
+                </div>
               </li>
             </ol>
-          </section>
+          </div>
+        </section>
 
-          <section className={styles.section} aria-labelledby="flag">
-            <h2 id="flag">What a red flag is, and isn’t</h2>
-            <div className={styles.pair}>
-              <div className={styles.fact}>
-                <h3>It is</h3>
+        <section className={styles.flag} aria-labelledby="flag">
+          <div className={styles.inner}>
+            <Kicker fil="Ano ang red flag" eng="What a red flag is, and isn’t" />
+            <h2 id="flag">A reason to look, never a verdict</h2>
+            <div className={styles.verdict}>
+              <div className={styles.side} data-side="is">
+                <span className={styles.badge} aria-hidden>
+                  <svg viewBox="0 0 24 24">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                </span>
+                <p className={styles.sideLabel}>
+                  <span lang="fil">Ito ay</span> · It is
+                </p>
+                <h3>A gap or a contradiction in a public record</h3>
                 <p>
-                  A gap or a contradiction in a public record, such as a project marked finished
-                  whose record doesn’t say where it is. It says where a closer look is warranted.
+                  Such as a project marked finished whose record doesn’t say where it is. It says
+                  where a closer look is warranted.
                 </p>
               </div>
-              <div className={styles.fact}>
-                <h3>It isn’t</h3>
+              <div className={styles.side} data-side="isnt">
+                <span className={styles.badge} aria-hidden>
+                  <svg viewBox="0 0 24 24">
+                    <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+                  </svg>
+                </span>
+                <p className={styles.sideLabel}>
+                  <span lang="fil">Hindi ito</span> · It isn’t
+                </p>
+                <h3>Proof of fraud, or a judgment about anyone</h3>
                 <p>
-                  Proof of fraud, or a judgment about any person or company. Many red flags have
-                  ordinary explanations, such as a typing error in the record.
+                  Not about any person or company. Many red flags have ordinary explanations, such
+                  as a typing error in the record.
                 </p>
               </div>
             </div>
-          </section>
-        </div>
+            <p className={styles.example}>
+              <strong>For example:</strong> one school in project 17DE0045 is pinned 54 km out at
+              sea. Change one digit of its latitude, 19 to 13, and it lands on the school. A red
+              flag is where a closer look starts.
+            </p>
+          </div>
+        </section>
 
         <section className={styles.call} aria-labelledby="watch">
           <div className={styles.callInner}>
@@ -171,10 +237,14 @@ export function Landing() {
                 record, tell us. No account, no name needed.
               </p>
               <div className={styles.ctas}>
-                <Link to="/report" className={styles.onBlue}>
+                <Link to="/report" className={`${page.primary} ${styles.big}`}>
                   Report a project
                 </Link>
-                <Link to="/map" search={{ view: 'reports' }} className={styles.onBlueLine}>
+                <Link
+                  to="/map"
+                  search={{ view: 'reports' }}
+                  className={`${styles.onNight} ${styles.big}`}
+                >
                   Read citizen reports
                 </Link>
               </div>
@@ -187,6 +257,15 @@ export function Landing() {
         <Sources />
       </Suspense>
     </div>
+  )
+}
+
+/** The arrow at the end of a link that goes somewhere. */
+function Arrow() {
+  return (
+    <svg className={styles.arrow} viewBox="0 0 24 24" aria-hidden>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
   )
 }
 
@@ -208,12 +287,8 @@ function WhatTheRecordsSay() {
   return (
     <section className={styles.records} aria-label="What the records say">
       <div className={styles.inner}>
-        <h2>
-          <span lang="fil">Ang sinasabi ng mga record</span>
-          <small>
-            What the records say, from all {number.format(facts.projects)} DPWH projects
-          </small>
-        </h2>
+        <Kicker fil="Ang sinasabi ng mga record" eng="What the records say" />
+        <h2>From all {number.format(facts.projects)} DPWH projects</h2>
         <div className={styles.placards}>
           <article className={styles.placard}>
             <strong>{number.format(facts.completedNoLocation.count)}</strong>
@@ -272,13 +347,11 @@ function LatestReports() {
     <section className={styles.seen} aria-labelledby="seen">
       <div className={styles.inner}>
         <div className={styles.seenHead}>
-          <h2 id="seen">
-            <span lang="fil">Ang nakikita ng mga tao</span>
-            <small>
-              What people see on the ground: the newest citizen reports, each checked by a reviewer
-              before it was published
-            </small>
-          </h2>
+          <div>
+            <Kicker fil="Ang nakikita ng mga tao" eng="What people see" />
+            <h2 id="seen">The newest citizen reports</h2>
+            <p className={styles.sub}>Each one checked by a reviewer before it was published.</p>
+          </div>
           <Link to="/map" search={{ view: 'reports' }} className={page.secondary}>
             All citizen reports
           </Link>
@@ -387,9 +460,6 @@ function Sources() {
         ))}
       </ul>
       <p>Red flags show where a closer look is warranted. They are not findings of wrongdoing.</p>
-      <p>
-        <Link to="/watchers">Watcher sign-in</Link>
-      </p>
     </footer>
   )
 }

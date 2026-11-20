@@ -1,20 +1,45 @@
-/* Pages outside the map (home, report, track): the scrolling page, its top bar, and its buttons. */
+/* Pages outside the map (home, report, track, watchers): the scrolling page over the night-watch
+   backdrop, its top bar, and its buttons. */
 .page {
+  position: relative;
   height: 100%;
   overflow-y: auto;
-  background: var(--surface);
+  background: var(--bg);
+}
+
+/* Everything on the page sits over the backdrop. */
+.page > :not([data-backdrop]) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Section words over a title, Filipino first, as in the deck. */
+.kicker {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.kicker [lang='fil'] {
+  color: var(--kicker);
+}
+
+.page > .bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
 }
 
 .bar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--gutter);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--edge);
 }
@@ -58,13 +83,13 @@
 }
 
 .primary {
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: var(--ledge-accent);
+  background: var(--cta);
+  color: var(--on-cta);
+  box-shadow: 0 4px 0 var(--cta-edge);
 }
 
 .primary:active {
-  box-shadow: var(--ledge-accent-pressed);
+  box-shadow: 0 1px 0 var(--cta-edge);
 }
 
 .secondary {

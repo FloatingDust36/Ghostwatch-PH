@@ -114,9 +114,9 @@
 
 .primary {
   border: 0;
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: var(--ledge-accent);
+  background: var(--cta);
+  color: var(--on-cta);
+  box-shadow: 0 4px 0 var(--cta-edge);
 }
 
 .secondary {

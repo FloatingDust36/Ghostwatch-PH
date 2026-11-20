@@ -71,8 +71,39 @@
 
 .mine li {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--space-3);
+}
+
+.mine li a {
+  margin-right: auto;
+}
+
+/* Forget a code: quiet until pointed at. */
+.forget {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+}
+
+.forget:hover {
+  background: var(--raised);
+  color: var(--b2);
+}
+
+.forget svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
 }
 
 .mine a {

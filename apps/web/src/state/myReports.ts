@@ -33,3 +33,15 @@ export function rememberReport(code: string, storage: Storage = localStorage): v
     // Storage full or blocked: the code is still shown to save by hand.
   }
 }
+
+/** Take a code off the list: the reporter forgot it, or no report has it any more. */
+export function forgetReport(code: string, storage: Storage = localStorage): MyReport[] {
+  const key = code.trim().toUpperCase()
+  const list = myReports(storage).filter((r) => r.code.toUpperCase() !== key)
+  try {
+    storage.setItem(KEY, JSON.stringify(list))
+  } catch {
+    // Blocked storage: the list stays as it was.
+  }
+  return list
+}

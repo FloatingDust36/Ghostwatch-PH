@@ -2,18 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readStoredTheme, resolveTheme, storeTheme, THEME_STORAGE_KEY } from './theme'
 
 describe('resolveTheme', () => {
-  it('uses a remembered choice over the system setting', () => {
-    expect(resolveTheme('light', true)).toBe('light')
-    expect(resolveTheme('dark', false)).toBe('dark')
+  it('uses a remembered choice', () => {
+    expect(resolveTheme('light')).toBe('light')
+    expect(resolveTheme('dark')).toBe('dark')
   })
 
-  it('follows the system setting when nothing is remembered', () => {
-    expect(resolveTheme(null, true)).toBe('dark')
-    expect(resolveTheme(null, false)).toBe('light')
-  })
-
-  it('ignores a corrupted stored value', () => {
-    expect(resolveTheme('purple', true)).toBe('dark')
+  it('opens in the night look when nothing is remembered, or the value is corrupted', () => {
+    expect(resolveTheme(null)).toBe('dark')
+    expect(resolveTheme('purple')).toBe('dark')
   })
 })
 

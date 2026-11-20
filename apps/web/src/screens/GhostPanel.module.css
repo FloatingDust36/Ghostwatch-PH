@@ -258,10 +258,10 @@
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-lg);
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--cta);
+  color: var(--on-cta);
   font-weight: var(--weight-strong);
-  box-shadow: var(--ledge-accent);
+  box-shadow: 0 4px 0 var(--cta-edge);
 }
 
 .send:disabled {

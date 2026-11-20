@@ -35,14 +35,14 @@
   padding: var(--space-3) var(--space-5);
   border: 0;
   border-radius: var(--radius-lg);
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--cta);
+  color: var(--on-cta);
   font-weight: var(--weight-strong);
-  box-shadow: var(--ledge-accent);
+  box-shadow: 0 4px 0 var(--cta-edge);
 }
 
 .action:active {
-  box-shadow: var(--ledge-accent-pressed);
+  box-shadow: 0 1px 0 var(--cta-edge);
 }
 
 .pulse {

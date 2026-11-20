@@ -1,0 +1,77 @@
+/* The night watch behind the pages (design.md tokens): fixed while the page scrolls over it. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(55% 45% at 88% 0%, var(--glow), transparent 72%),
+    radial-gradient(
+      40% 35% at 0% 100%,
+      color-mix(in srgb, var(--glow) 50%, transparent),
+      transparent 70%
+    );
+}
+
+/* The logo's beam, from above the top right, sweeping slowly. */
+.beam {
+  position: absolute;
+  top: -35%;
+  right: 12%;
+  width: 30vw;
+  min-width: 260px;
+  height: 170%;
+  transform-origin: 50% 0;
+  rotate: 30deg;
+  background: linear-gradient(90deg, transparent, var(--beam) 35%, var(--beam) 65%, transparent);
+  filter: blur(22px);
+  animation: search 22s ease-in-out infinite alternate;
+}
+
+@keyframes search {
+  from {
+    rotate: 36deg;
+  }
+  to {
+    rotate: 22deg;
+  }
+}
+
+.sun {
+  position: absolute;
+  right: -7vw;
+  bottom: -9vw;
+  width: min(40vw, 560px);
+  fill: var(--sun-mark);
+}
+
+.hexes {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 70%;
+  height: 260px;
+  fill: none;
+  stroke: var(--hex-line);
+  stroke-width: 1.5;
+  mask-image:
+    linear-gradient(to top, #000, transparent), linear-gradient(to right, #000 20%, transparent);
+  mask-composite: intersect;
+}
+
+/* At night the beam adds light, as a searchlight does, rather than tinting the navy grey. */
+:global(:root[data-theme='dark']) .beam {
+  mix-blend-mode: screen;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beam {
+    animation: none;
+  }
+}

@@ -12,9 +12,11 @@ for (const path of ['/', '/map', '/map?view=table', '/map?view=reports', '/repor
     const overflow = await page.evaluate(() => {
       const wide = [...document.querySelectorAll('body *')].filter((e) => {
         const box = e.getBoundingClientRect()
-        // Contents of a box that scrolls on its own (the table) don't count.
+        // Contents of a box that scrolls on its own (the table) don't count, nor the backdrop's
+        // beam and sun, which it clips.
         const scroller = e.parentElement?.closest('[class*="scroll"], [class*="table"]')
-        return box.width > 0 && box.right > innerWidth + 1 && !scroller
+        const clipped = e.closest('[data-backdrop]')
+        return box.width > 0 && box.right > innerWidth + 1 && !scroller && !clipped
       })
       return {
         page: document.documentElement.scrollWidth,

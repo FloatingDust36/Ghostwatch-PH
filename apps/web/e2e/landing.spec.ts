@@ -42,7 +42,7 @@ test('the home page asks where the projects are, with the records’ own numbers
 
 test('the home page opens the table too', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'browse as a table' }).click()
+  await page.getByRole('link', { name: 'Every project, in a table' }).click()
   await expect(page).toHaveURL(/\/map\?view=table/)
   await expect(page.getByTestId('table-count')).toContainText(
     new RegExp(`${ALL_PROJECTS.source} projects`),

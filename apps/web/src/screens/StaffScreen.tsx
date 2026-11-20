@@ -12,6 +12,7 @@ import {
   type StaffApi,
 } from '../api/staff'
 import { arrivedFor, arrivedToSetPassword, linkFailed, supabase } from '../api/supabase'
+import { Backdrop } from '../components/Backdrop'
 import page from '../components/Page.module.css'
 import { ReportListControls } from '../components/ReportListControls'
 import { AccountMenu } from '../components/AccountMenu'
@@ -46,6 +47,7 @@ export function StaffScreen() {
   }
   return (
     <div className={page.page}>
+      <Backdrop />
       <PageBar theme={theme} onToggleTheme={toggle}>
         {session && (
           <AccountMenu

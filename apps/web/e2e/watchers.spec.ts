@@ -23,8 +23,10 @@ test('the old /staff address forwards to /watchers, keeping what follows (ADR 00
   await expect(page).toHaveURL(/\/watchers\?from=old#type=nothing$/)
 })
 
-test('the home page links to the watcher sign-in', async ({ page }) => {
+test('the public pages don’t link to the watcher sign-in (watchers open /watchers)', async ({
+  page,
+}) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'Watcher sign-in' }).click()
-  await expect(page).toHaveURL(/\/watchers$/)
+  await expect(page.getByRole('heading', { name: /Bantayan natin/ })).toBeVisible()
+  await expect(page.locator('a[href="/watchers"]')).toHaveCount(0)
 })
