@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { hasRealData, realJson, realSource } from '../test/realData'
 import { FAR_OFFSHORE, NO_PIN, RED_FLAG_CODES, type Manifest } from './format'
@@ -194,6 +195,27 @@ describe.skipIf(!hasRealData)('openPublicData, on the real snapshot', () => {
     source.text.mockRejectedValueOnce(new Error('offline'))
     await expect(data.project(0)).rejects.toThrow('offline')
     expect((await data.project(0)).contract_id).toBe((await data.ids())[0])
+  })
+
+  it('reads the gzip copies of the tables when the site has them', async () => {
+    const zipped: Record<string, ArrayBuffer> = {}
+    for (const file of ['projects.bin', 'sites.bin']) {
+      const raw = await realSource().bytes(file)
+      const packed = gzipSync(new Uint8Array(raw))
+      zipped[`${file}.gz`] = packed.buffer.slice(
+        packed.byteOffset,
+        packed.byteOffset + packed.byteLength,
+      ) as ArrayBuffer
+    }
+    const source = realSource(zipped)
+    const data = await openPublicData(source)
+    const plain = await openPublicData(realSource())
+    expect(source.bytes).toHaveBeenCalledWith('sites.bin.gz')
+    expect(source.bytes).not.toHaveBeenCalledWith('sites.bin')
+    expect(Array.from(data.sites.lat.slice(0, 50))).toEqual(
+      Array.from(plain.sites.lat.slice(0, 50)),
+    )
+    expect(data.projects.count).toBe(plain.projects.count)
   })
 
   it('refuses a truncated projects or sites file', async () => {

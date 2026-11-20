@@ -3,7 +3,9 @@ import { expect, test, type Page } from '@playwright/test'
 const MALOLOS = '/map?lat=14.835&lng=120.815&zoom=8&pitch=55&bearing=-18'
 
 // A returning visitor: the welcome has been answered (it has its own tests).
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
+)
 
 async function waitForMap(page: Page) {
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })

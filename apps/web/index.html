@@ -21,6 +21,22 @@
         document.documentElement.dataset.theme = stored === 'light' ? 'light' : 'dark'
       })()
     </script>
+    <script>
+      // Start the map's data at once, while the app's code is still loading (ADR 0046). The
+      // app takes these over (src/data/publicData.ts); one it doesn't need is simply dropped.
+      ;(function () {
+        var path = location.pathname
+        if (path !== '/' && path !== '/map' && path !== '/report') return
+        var early = {}
+        ;['manifest.json', 'projects.bin.gz', 'sites.bin.gz', 'places.json'].forEach(function (f) {
+          var url = '/data/latest/' + f
+          early[url] = fetch(url, { cache: 'no-cache' }).catch(function () {
+            return null
+          })
+        })
+        window.__gwEarly = early
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

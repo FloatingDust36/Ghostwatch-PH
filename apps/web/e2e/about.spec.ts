@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
 
 // A returning visitor: the welcome has been answered (it has its own tests).
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
+)
 
 test('"About this map" opens from the top bar and closes with Escape', async ({ page }) => {
   await page.goto('/map')

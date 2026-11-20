@@ -4,10 +4,10 @@ import { markWelcomeDone, shouldShowWelcome } from './welcome'
 describe('shouldShowWelcome', () => {
   afterEach(() => {
     vi.restoreAllMocks()
-    localStorage.clear()
+    sessionStorage.clear()
   })
 
-  it('shows on a first visit, then not again', () => {
+  it('shows once a visit: not again once answered in it', () => {
     expect(shouldShowWelcome(false)).toBe(true)
     markWelcomeDone()
     expect(shouldShowWelcome(false)).toBe(false)

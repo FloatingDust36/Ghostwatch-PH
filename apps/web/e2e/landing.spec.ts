@@ -8,7 +8,9 @@ const FLAGGED = /38,[89]\d{2}/
 // The snapshot's projects marked completed with no location in their record (25,5xx).
 const COMPLETED_NO_LOCATION = /25,[56]\d{2}/
 
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
+)
 
 test('the home page asks where the projects are, with the records’ own numbers, and opens the map', async ({
   page,

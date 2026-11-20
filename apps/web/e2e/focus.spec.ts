@@ -5,7 +5,9 @@ import { expect, test, type Page } from '@playwright/test'
 // and while no card is open. The map draws the borders of the level it is on.
 const CEBU = '/map?lat=10.3&lng=123.9&zoom=4&pitch=55&bearing=-18'
 
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
+)
 
 async function waitForMap(page: Page) {
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })

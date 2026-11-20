@@ -3,7 +3,9 @@ import { expect, test, type Page } from '@playwright/test'
 // Published reports are the third view beside the map and the table. They are read straight from
 // Supabase (locally, the test schema: the API's tests publish one about 24MC0100 each run).
 // Moderation itself is tested in apps/api.
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
+)
 
 const reports = (page: Page) => page.getByRole('region', { name: 'Published citizen reports' })
 

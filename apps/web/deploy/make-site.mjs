@@ -21,6 +21,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -83,6 +84,14 @@ if (!manifest.descriptions && existsSync(join(data, 'descriptions.txt'))) {
   rmSync(join(data, 'descriptions.txt'))
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
   console.log(`  descriptions split into ${manifest.descriptions.length} parts`)
+}
+
+// The two tables the map draws from are binary, which Cloudflare sends uncompressed: a gzip copy
+// beside each (the app reads it first) cuts them from about 8 MB to 3.5 MB.
+for (const table of [manifest.projects.file, manifest.sites.file]) {
+  const raw = readFileSync(join(data, table))
+  writeFileSync(join(data, `${table}.gz`), gzipSync(raw, { level: 9 }))
+  console.log(`  ${table}.gz written`)
 }
 
 // 3. Cache rules: the app's hashed files and the models never change. The data keeps one address

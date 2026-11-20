@@ -21,9 +21,14 @@ test('a first visit asks where you live, then flies to the city or municipality 
     'Malolos City',
   )
 
-  await page.goto('/map') // a returning visitor is not asked again
+  await page.goto('/map') // not asked again in the same visit
   await waitForMap(page)
   await expect(welcome(page)).toBeHidden()
+
+  const next = await page.context().newPage() // a new visit (a new tab) asks again
+  await next.goto('/map')
+  await waitForMap(next)
+  await expect(welcome(next)).toBeVisible()
 })
 
 test('a city picked before the map finishes loading stays picked', async ({ page }) => {

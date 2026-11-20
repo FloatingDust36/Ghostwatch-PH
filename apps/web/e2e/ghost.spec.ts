@@ -2,7 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 // Ghost's panel on the real map (A18). The gateway's answers are scripted here (no AI request);
 // the tools and the map's actions are the real ones. The evaluation runs the real models.
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
+)
 
 const CEBU = '0702200000'
 

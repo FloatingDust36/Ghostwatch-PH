@@ -63,9 +63,18 @@ async function gunzipJson<T>(bytes: ArrayBuffer): Promise<T> {
 export function httpSource(baseUrl: string): DataSource {
   const base = baseUrl.replace(/\/$/, '')
   const get = async (path: string) => {
+    // Started by index.html as the page opened, before this code had loaded: used once.
+    const url = `${base}/${path}`
+    const early = (globalThis as { __gwEarly?: Record<string, Promise<Response | null>> }).__gwEarly
+    const ahead = early?.[url]
+    if (ahead) {
+      delete early[url]
+      const response = await ahead
+      if (response?.ok) return response
+    }
     // Checked with the server every time (an unchanged file answers "not modified"), whatever a
     // browser kept: the data keeps one address and changes with each snapshot.
-    const response = await fetch(`${base}/${path}`, { cache: 'no-cache' })
+    const response = await fetch(url, { cache: 'no-cache' })
     if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`)
     return response
   }
@@ -73,6 +82,21 @@ export function httpSource(baseUrl: string): DataSource {
     text: async (path) => (await get(path)).text(),
     bytes: async (path) => (await get(path)).arrayBuffer(),
   }
+}
+
+/**
+ * A table file, from its gzip copy when there is one (the deployed site has them, as binary
+ * files travel uncompressed), else as is (the dev server).
+ */
+async function tableBytes(source: DataSource, file: string): Promise<ArrayBuffer> {
+  let zipped: ArrayBuffer
+  try {
+    zipped = await source.bytes(`${file}.gz`)
+  } catch {
+    return source.bytes(file)
+  }
+  const stream = new Response(zipped).body!.pipeThrough(new DecompressionStream('gzip'))
+  return new Response(stream).arrayBuffer()
 }
 
 const ARRAYS = {
@@ -164,8 +188,8 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
     throw new DataFormatError('This device stores numbers big-endian; the map data cannot load.')
   }
   const [projectBytes, siteBytes, placesText] = await Promise.all([
-    source.bytes(manifest.projects.file),
-    source.bytes(manifest.sites.file),
+    tableBytes(source, manifest.projects.file),
+    tableBytes(source, manifest.sites.file),
     source.text('places.json'),
   ])
   const { counts } = manifest

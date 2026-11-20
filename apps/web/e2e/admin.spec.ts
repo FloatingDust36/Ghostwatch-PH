@@ -28,7 +28,9 @@ const admin = {
 // DPWH's real response for 24MC0100, saved from DPWH's site in a browser (not committed).
 const RESPONSE = `${ROOT}data/raw/dpwh-api/2026-11-09/24MC0100.json`
 
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('gw-welcome', 'done')))
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => sessionStorage.setItem('gw-welcome', 'done')),
+)
 
 async function throwawayAdmin(): Promise<{ id: string; email: string; password: string }> {
   const email = `gw-e2e-admin-${randomBytes(4).toString('hex')}@example.com`
