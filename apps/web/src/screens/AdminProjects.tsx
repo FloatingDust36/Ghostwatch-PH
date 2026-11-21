@@ -178,80 +178,82 @@ export function ProjectsTab({
     })
 
   return (
-    <div className={styles.projects}>
-      {!admin && <RunnerSeen running={set.runner} />}
-      {admin && (
-        <div className={staff.columns}>
-          <FetchFromDpwh api={api} />
-        </div>
-      )}
-      {problem && (
-        <p className={form.problem} role="alert">
-          {problem}
-        </p>
-      )}
-      {notice && (
-        <p className={form.hint} role="status">
-          {notice}
-        </p>
-      )}
-      {projects.length === 0 ? (
-        <p className={form.hint}>
-          Nothing yet. New and changed projects appear here as the fetch finds them.
-        </p>
-      ) : (
-        <>
-          {admin && (
-            <div className={staff.actions}>
-              <button
-                type="button"
-                className={page.primary}
-                disabled={ticked.size === 0}
-                onClick={() => void run([...ticked])}
-              >
-                Run the ticked projects{ticked.size > 0 ? ` (${ticked.size})` : ''}
-              </button>
+    <div className={styles.workspace} data-solo={!admin}>
+      <div className={styles.projects}>
+        {!admin && <RunnerSeen running={set.runner} />}
+        {problem && (
+          <p className={form.problem} role="alert">
+            {problem}
+          </p>
+        )}
+        {notice && (
+          <p className={form.hint} role="status">
+            {notice}
+          </p>
+        )}
+        {projects.length === 0 ? (
+          <p className={styles.empty}>
+            Nothing yet. New and changed projects appear here as the fetch finds them.
+          </p>
+        ) : (
+          <>
+            {admin && (
+              <div className={staff.actions}>
+                <button
+                  type="button"
+                  className={page.primary}
+                  disabled={ticked.size === 0}
+                  onClick={() => void run([...ticked])}
+                >
+                  Run the ticked projects{ticked.size > 0 ? ` (${ticked.size})` : ''}
+                </button>
+              </div>
+            )}
+            <div className={staff.scroll}>
+              <table className={staff.table} aria-label="Projects in the working set">
+                <thead>
+                  <tr>
+                    {admin && (
+                      <th>
+                        <input
+                          type="checkbox"
+                          aria-label="Tick every project"
+                          checked={all}
+                          onChange={() =>
+                            setTicked(all ? new Set() : new Set(projects.map((p) => p.contract_id)))
+                          }
+                        />
+                      </th>
+                    )}
+                    <th>Contract ID</th>
+                    <th>Description</th>
+                    <th>What changed</th>
+                    <th>State</th>
+                    <th>Red flags</th>
+                    <th>Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {projects.map((p) => (
+                    <ProjectRow
+                      key={p.contract_id}
+                      project={p}
+                      admin={admin}
+                      ticked={ticked.has(p.contract_id)}
+                      onTick={() => toggle(p.contract_id)}
+                      onOpen={() => onOpen(p.contract_id)}
+                    />
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
-          <div className={staff.scroll}>
-            <table className={staff.table} aria-label="Projects in the working set">
-              <thead>
-                <tr>
-                  {admin && (
-                    <th>
-                      <input
-                        type="checkbox"
-                        aria-label="Tick every project"
-                        checked={all}
-                        onChange={() =>
-                          setTicked(all ? new Set() : new Set(projects.map((p) => p.contract_id)))
-                        }
-                      />
-                    </th>
-                  )}
-                  <th>Contract ID</th>
-                  <th>Description</th>
-                  <th>What changed</th>
-                  <th>State</th>
-                  <th>Red flags</th>
-                  <th>Updated</th>
-                </tr>
-              </thead>
-              <tbody>
-                {projects.map((p) => (
-                  <ProjectRow
-                    key={p.contract_id}
-                    project={p}
-                    admin={admin}
-                    ticked={ticked.has(p.contract_id)}
-                    onTick={() => toggle(p.contract_id)}
-                    onOpen={() => onOpen(p.contract_id)}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+          </>
+        )}
+      </div>
+      {admin && (
+        <aside className={styles.side}>
+          <FetchFromDpwh api={api} />
+        </aside>
       )}
     </div>
   )
@@ -352,22 +354,32 @@ function FetchFromDpwh({ api }: { api: StaffApi }) {
     ? false
     : mine.stopped !== null || (saved !== null && !(saved.stopped ?? '').startsWith('Done'))
 
+  const news =
+    mine.running || mine.finished
+      ? mine.doing
+      : mine.stopped
+        ? `Stopped: ${mine.stopped}`
+        : saved?.stopped
+          ? `Stopped: ${saved.stopped}`
+          : saved?.last_at
+            ? `Last news ${ago(saved.last_at)}.`
+            : ''
+  const stats: [string, string][] = [
+    ['Page', pages ? `${number.format(at)} of ${number.format(pages)}` : number.format(at)],
+    ['Read', number.format(read)],
+    ['Checked', number.format(checked)],
+    ['New', number.format(fresh)],
+    ['Changed', number.format(changed)],
+  ]
+
   return (
-    <section className={staff.card} aria-label="Fetch from DPWH">
+    <section className={styles.fetchCard} aria-label="Fetch from DPWH">
       <h2>Fetch from DPWH</h2>
-      <p className={form.hint}>
-        Reads DPWH’s project list and checks every project’s record against the map’s, one request
-        every 2 seconds, stopping at any check DPWH shows. Only the new and changed projects are
-        added below, with what changed, as they are found. Checking all of them takes days: stop any
-        time and carry on later. Keep this page open while it runs.
-      </p>
       <div className={styles.fetchActions}>
         {!mine.running ? (
-          <>
-            <button type="button" className={page.primary} onClick={() => void startFetch(api)}>
-              {carryOn ? 'Carry on' : 'Fetch from DPWH'}
-            </button>
-          </>
+          <button type="button" className={page.primary} onClick={() => void startFetch(api)}>
+            {carryOn ? 'Carry on' : 'Fetch from DPWH'}
+          </button>
         ) : (
           <>
             <button
@@ -385,26 +397,18 @@ function FetchFromDpwh({ api }: { api: StaffApi }) {
       </div>
       {has && (
         <div className={styles.fetchState} role="status" aria-label="The latest fetch">
-          <div className={styles.fetchBar}>
+          <div className={styles.fetchBar} aria-hidden="true">
             <span style={{ width: `${share * 100}%` }} />
           </div>
-          <p>
-            Page {number.format(at)}
-            {pages ? ` of ${number.format(pages)}` : ''} · {number.format(read)} read ·{' '}
-            {number.format(checked)} checked · new {number.format(fresh)} · changed{' '}
-            {number.format(changed)}
-          </p>
-          <p className={form.hint}>
-            {mine.running || mine.finished
-              ? mine.doing
-              : mine.stopped
-                ? `Stopped: ${mine.stopped}`
-                : saved?.stopped
-                  ? `Stopped: ${saved.stopped}`
-                  : saved?.last_at
-                    ? `Last news ${ago(saved.last_at)}.`
-                    : ''}
-          </p>
+          <dl className={styles.fetchStats}>
+            {stats.map(([label, value]) => (
+              <div key={label} data-wide={label === 'Page'}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {news && <p className={styles.fetchNews}>{news}</p>}
         </div>
       )}
     </section>

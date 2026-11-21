@@ -247,7 +247,61 @@
   color: var(--on-accent);
 }
 
-/* Fetch from DPWH: the button and the fetch's progress. */
+/* The Import Project tab: the working set on the left, the fetch beside it. */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.workspace[data-solo='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.side {
+  position: sticky;
+  top: 5.5rem;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-7) var(--space-4);
+  border: 1px dashed var(--edge);
+  border-radius: var(--radius-lg);
+  color: var(--muted);
+  text-align: center;
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 960px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On a narrow screen the button comes first, then the list. */
+  .side {
+    position: static;
+    order: -1;
+  }
+}
+
+/* Fetch from DPWH: the button, the progress as tiles, and what it is doing. */
+.fetchCard {
+  composes: tile from '../styles/tile.module.css';
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.fetchCard h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
 .fetchActions {
   display: flex;
   flex-wrap: wrap;
@@ -257,14 +311,9 @@
 
 .fetchState {
   display: grid;
-  gap: var(--space-1);
-  padding-top: var(--space-3);
+  gap: var(--space-3);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--edge);
-}
-
-.fetchState p {
-  margin: 0;
-  font-size: var(--text-sm);
 }
 
 .fetchBar {
@@ -280,4 +329,40 @@
   border-radius: inherit;
   background: var(--cta);
   transition: width 300ms ease-out;
+}
+
+.fetchStats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.fetchStats > div {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+}
+
+.fetchStats > div[data-wide='true'] {
+  grid-column: 1 / -1;
+}
+
+.fetchStats dt {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.fetchStats dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.fetchNews {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }

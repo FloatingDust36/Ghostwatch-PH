@@ -107,8 +107,8 @@ test('one button fetches new projects from DPWH into the Import Project tab', as
       'New to the map',
     )
     await expect(card.getByRole('status')).toContainText('Done', { timeout: 30_000 })
-    await expect(card.getByRole('status')).toContainText('2 checked')
-    await expect(card.getByRole('status')).toContainText('new 2')
+    await expect(card.getByRole('status')).toContainText(/Checked\s*2/)
+    await expect(card.getByRole('status')).toContainText(/New\s*2/)
     // A finished fetch starts again from the button, it doesn't offer to carry on.
     await expect(card.getByRole('button', { name: 'Fetch from DPWH' })).toBeVisible()
 
