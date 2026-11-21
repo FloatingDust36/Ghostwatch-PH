@@ -118,6 +118,8 @@ export interface WorkingItem {
   state: WorkingState
   updated_at: string
   red_flags: number
+  /** What changed against the map's data, in words (fetched projects). */
+  changes?: string[]
 }
 
 export interface WorkingSet {
@@ -135,19 +137,14 @@ export interface FetchState {
   total_pages: number | null
   total_projects: number | null
   read: number
+  /** Records checked against the map's data. */
+  checked: number
   new: number
   changed: number
   unchanged: number
   imported: number
   last_at: string | null
   stopped: string | null
-}
-
-export interface ImportResult {
-  file: string
-  contract_id?: string
-  comparison?: Comparison
-  error?: string
 }
 
 export interface RunStep {
@@ -299,11 +296,6 @@ export function staffApi(token: string, fetcher = fetch) {
     startFetch: () =>
       call<{ fetch_id: number; key: string; expires_at: string }>('POST', '/staff/dpwh/fetches'),
     latestFetch: () => call<FetchState | null>('GET', '/staff/dpwh/fetches/latest'),
-    importFiles: (files: File[]) => {
-      const form = new FormData()
-      for (const file of files) form.append('file', file)
-      return call<ImportResult[]>('POST', '/staff/projects/import', form)
-    },
     run: (ids: string[]) =>
       call<{ queued: number }>('POST', '/staff/projects/run', { contract_ids: ids }),
     project: (id: string) =>

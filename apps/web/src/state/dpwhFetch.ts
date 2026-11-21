@@ -1,0 +1,260 @@
+import { useSyncExternalStore } from 'react'
+import { API_URL } from '../api/reports'
+import type { StaffApi } from '../api/staff'
+
+/**
+ * Fetching from DPWH, behind one button on the Import Project tab (ADR 0054). The page runs the
+ * loop; GhostWatch's own Worker (/dpwh/*) asks DPWH, politely: one request every 2 seconds in all,
+ * an honest name, and a full stop at the first answer that isn't DPWH's data.
+ *
+ *   - read a list page (500 projects), and send it to the API, which says which projects' records
+ *     to fetch (never checked, or whose summary has moved) and which of those are likely to differ
+ *     from the map's data (not on it, or another status);
+ *   - fetch every one of those records, one after another (the likely ones first), and send each
+ *     to the API, which keeps it only if it is new or changed (with what changed): it then appears
+ *     in the Import Project list;
+ *   - read the next list page whenever fewer than KEEP_AHEAD records wait.
+ * A full pass is every project's record at one request every 2 seconds (days); it can be stopped
+ * and carried on at any time.
+ */
+
+export interface FetchProgress {
+  running: boolean
+  paused: boolean
+  /** What it is doing now, in plain words. */
+  doing: string
+  /** Why it stopped (a check, an error, the end), or null while it goes. */
+  stopped: string | null
+  /** Stopped at the end of the list, not by a problem. */
+  finished: boolean
+  page: number
+  pages: number
+  read: number
+  checked: number
+  fresh: number
+  changed: number
+  waiting: number
+}
+
+const PAGE_SIZE = 500
+const PACE_MS = 2000
+const KEEP_AHEAD = 20
+
+const IDLE: FetchProgress = {
+  running: false,
+  paused: false,
+  doing: '',
+  stopped: null,
+  finished: false,
+  page: 0,
+  pages: 0,
+  read: 0,
+  checked: 0,
+  fresh: 0,
+  changed: 0,
+  waiting: 0,
+}
+
+let current: FetchProgress = IDLE
+const listeners = new Set<() => void>()
+let run = 0 // which run is current: an older one stops when this moves on
+let pausedNow = false
+
+function show(change: Partial<FetchProgress>) {
+  current = { ...current, ...change }
+  for (const listener of listeners) listener()
+}
+
+export const subscribeFetch = (listener: () => void) => {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+export const fetchSnapshot = (): FetchProgress => current
+
+export function pauseFetch(paused: boolean) {
+  pausedNow = paused
+  show({ paused, doing: paused ? 'Paused.' : current.doing })
+}
+
+export function stopFetch() {
+  run++
+  pausedNow = false
+  show({ running: false, paused: false, doing: '', stopped: 'Stopped by you.' })
+}
+
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
+
+class Stop extends Error {}
+
+type Summary = Record<string, unknown> & { contractId?: string }
+interface DpwhList {
+  data?: {
+    data?: Summary[]
+    pagination?: { totalPages?: number; totalCount?: number; hasNext?: boolean }
+  }
+}
+
+/** Start a fetch, or carry on from where the last one stopped. */
+export async function startFetch(api: StaffApi): Promise<void> {
+  const mine = ++run
+  pausedNow = false
+  current = { ...IDLE, running: true, doing: 'Starting…' }
+  show({})
+  const live = () => run === mine
+
+  let key: string
+  const gw = async <T>(path: string, body?: unknown): Promise<T> => {
+    const response = await fetch(`${API_URL}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-GhostWatch-Fetch-Key': key },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (!response.ok) {
+      let detail: unknown
+      try {
+        detail = ((await response.json()) as { detail?: unknown }).detail
+      } catch {
+        detail = undefined
+      }
+      throw new Stop(
+        typeof detail === 'string' && detail ? detail : `GhostWatch answered ${response.status}.`,
+      )
+    }
+    return (await response.json()) as T
+  }
+
+  // One request to DPWH (through our Worker), 2 seconds after the last: its answer, or a stop.
+  let last = 0
+  const dpwh = async (path: string): Promise<{ text: string; json: unknown }> => {
+    while (pausedNow && live()) await sleep(300)
+    if (!live()) throw new Stop('Stopped by you.')
+    const wait = last + PACE_MS - Date.now()
+    if (wait > 0) await sleep(wait)
+    last = Date.now()
+    let response: Response
+    try {
+      response = await fetch(path, { headers: { 'X-GhostWatch-Fetch-Key': key } })
+    } catch {
+      throw new Stop('The connection failed. Check it and carry on.')
+    }
+    const text = await response.text()
+    if (!response.ok) {
+      let stop = ''
+      try {
+        stop = (JSON.parse(text) as { stop?: string }).stop ?? ''
+      } catch {
+        // not ours: below
+      }
+      throw new Stop(stop || `The fetch stopped (${response.status}).`)
+    }
+    return { text, json: JSON.parse(text) as unknown }
+  }
+
+  try {
+    const started = await api.startFetch()
+    key = started.key
+    const state = await gw<{
+      last_page: number
+      total_pages: number | null
+      read: number
+      checked: number
+      new: number
+      changed: number
+    }>('/dpwh/fetch')
+    // A page that was only partly worked is read again; one already worked is not.
+    let page = Math.max(1, state.last_page || 1)
+    show({
+      page: Math.max(0, page - 1),
+      pages: state.total_pages ?? 0,
+      read: state.read,
+      checked: state.checked,
+      fresh: state.new,
+      changed: state.changed,
+      doing: 'Reading the list…',
+    })
+
+    const queue: { id: string; summary: Summary }[] = []
+    let hasNext = true
+    while (live()) {
+      if (queue.length < KEEP_AHEAD && hasNext) {
+        show({ doing: `Reading page ${page.toLocaleString('en-PH')} of the list…` })
+        const listed = (await dpwh(`/dpwh/list?page=${page}&limit=${PAGE_SIZE}`)).json as DpwhList
+        const summaries = listed.data?.data ?? []
+        const pagination = listed.data?.pagination ?? {}
+        const answer = await gw<{ fetch: string[]; likely: string[] }>('/dpwh/fetch/page', {
+          page,
+          total_pages: pagination.totalPages ?? 0,
+          total_projects: pagination.totalCount ?? 0,
+          projects: summaries,
+        })
+        const byId = new Map(summaries.map((s) => [String(s.contractId).toUpperCase(), s]))
+        // The likely ones first, then the rest of the page.
+        const ordered = [
+          ...answer.likely,
+          ...answer.fetch.filter((id) => !answer.likely.includes(id)),
+        ]
+        for (const id of ordered) {
+          const summary = byId.get(id)
+          if (summary) queue.push({ id, summary })
+        }
+        hasNext = Boolean(pagination.hasNext)
+        show({
+          page,
+          pages: pagination.totalPages ?? current.pages,
+          // A page seen again isn't counted twice (the API counts each page once).
+          read: page > state.last_page ? current.read + summaries.length : current.read,
+          waiting: queue.length,
+        })
+        page += 1
+        continue
+      }
+      const next = queue.shift()
+      if (!next) break
+      show({ doing: `Checking ${next.id}…`, waiting: queue.length })
+      const whole = await dpwh(`/dpwh/record/${encodeURIComponent(next.id)}`)
+      try {
+        const result = await gw<{ comparison: string }>('/dpwh/fetch/record', {
+          summary: next.summary,
+          answer: whole.text,
+        })
+        show({
+          checked: current.checked + 1,
+          fresh: current.fresh + (result.comparison === 'new' ? 1 : 0),
+          changed: current.changed + (result.comparison === 'changed' ? 1 : 0),
+        })
+      } catch (error) {
+        if (error instanceof Stop && /key|401/i.test(error.message)) throw error
+        show({ doing: `${next.id}: ${error instanceof Error ? error.message : 'not kept'}` })
+        await sleep(1500)
+      }
+    }
+    if (live()) {
+      try {
+        await gw('/dpwh/fetch/stop', { reason: 'Done: the list has been read.' })
+      } catch {
+        // the finish is shown here either way
+      }
+      show({
+        running: false,
+        finished: true,
+        stopped: null,
+        doing: `Done: ${current.checked.toLocaleString('en-PH')} checked, ${current.fresh.toLocaleString('en-PH')} new and ${current.changed.toLocaleString('en-PH')} changed are in the list.`,
+      })
+    }
+  } catch (error) {
+    if (!live()) return
+    const reason = error instanceof Error ? error.message : 'Something went wrong.'
+    try {
+      if (key!) await gw('/dpwh/fetch/stop', { reason: reason.slice(0, 300) })
+    } catch {
+      // best effort
+    }
+    show({ running: false, paused: false, doing: '', stopped: reason })
+  }
+}
+
+/** The fetch's progress, for whatever shows it. */
+export const useFetchProgress = (): FetchProgress =>
+  useSyncExternalStore(subscribeFetch, fetchSnapshot)

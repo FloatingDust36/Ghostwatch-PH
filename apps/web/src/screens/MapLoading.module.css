@@ -25,15 +25,15 @@
 /* Sizes not known yet, or received and being drawn: a short band sweeps across. */
 .fill[data-sweep='true'] {
   width: 35%;
-  animation: sweep 1.3s ease-in-out infinite;
+  animation: sweep 1.1s ease-in-out infinite alternate;
 }
 
 @keyframes sweep {
   from {
-    transform: translateX(-100%);
+    left: 0;
   }
   to {
-    transform: translateX(290%);
+    left: 65%;
   }
 }
 

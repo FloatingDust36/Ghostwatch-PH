@@ -1,6 +1,6 @@
 """Admin screen endpoints for importing, running, reviewing, and publishing projects (A17,
-docs/specs/A17-import-run-publish.md). Administrators import, run, upload documents, review,
-and publish. Every action is audited by the
+docs/specs/A17-import-run-publish.md). Administrators run, upload documents, review,
+and publish projects (fetched by the browser tool: fetching.py). Every action is audited by the
 database function that performs it. Runs are driven by an administrator's open page (runs.py,
 ADR 0031).
 """
@@ -47,7 +47,9 @@ def _ids(body: ContractIds) -> list[str]:
     return sorted({i.upper() for i in body.contract_ids})
 
 
-def import_answer(db: Supabase, actor: str, name: str, data: bytes) -> dict:
+def import_answer(
+    db: Supabase, actor: str, name: str, data: bytes, changes: list[str] | None = None
+) -> dict:
     """One project as DPWH's API answered it (a saved file, or fetched in an administrator's
     browser): kept unchanged, flattened, compared, and in the working set. A file that isn't one
     project comes back with the reason, under "error"."""
@@ -74,6 +76,7 @@ def import_answer(db: Supabase, actor: str, name: str, data: bytes) -> dict:
             "p_sha256": sha256,
             "p_record": record,
             "p_fingerprint": fingerprint(record),
+            "p_changes": changes or [],
         },
     )
     return {"file": name, **found}
@@ -84,19 +87,6 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
     def working_set(request: Request) -> dict:
         staff_member(db, request, need="administrator")
         return db.rpc("working_set", {})
-
-    @app.post("/staff/projects/import")
-    def import_files(request: Request, file: Annotated[list[UploadFile], File()]) -> list:
-        """Each file saved from DPWH's API: kept unchanged, flattened, compared (spec 1)."""
-        me = staff_member(db, request, need="administrator")
-        if len(file) > MAX_IMPORT_FILES:
-            raise HTTPException(422, f"Import at most {MAX_IMPORT_FILES} files at a time.")
-        return [
-            import_answer(
-                db, me.user_id, upload.filename or "file", upload.file.read(MAX_IMPORT_BYTES + 1)
-            )
-            for upload in file
-        ]
 
     @app.post("/staff/projects/run")
     def run(body: ContractIds, request: Request) -> dict:

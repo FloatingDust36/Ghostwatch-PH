@@ -1,27 +1,37 @@
-"""Fetching from DPWH in an administrator's own browser (ADR 0050; A17 spec item 1).
+"""Fetching from DPWH, one button (ADRs 0053, 0054; A17 spec item 1).
 
-The administrator starts a fetch here and gets a key; a tool on DPWH's API page (a bookmark,
-`apps/web/public/tools/dpwh-fetch.js`) reads the project list politely, sends each page's summaries,
-fetches whole the projects this says are new or changed, and sends each in. The key is the only
-way in for the tool: it works for one fetch, for 12 hours, and only here. GhostWatch's server never
-asks DPWH for anything.
+The administrator's open page reads the project list through the site's Worker
+(`apps/web/worker/index.js`, which asks DPWH politely and stops at any check) and sends each page's
+contract IDs; it fetches each project's record the same way and sends it here, where it is compared
+with the map's data: only a record that is new or changed joins the Import Project list, with what
+changed. The page gets a fetch key when the fetch starts; the key works for one fetch, for 12
+hours, and only on these endpoints and the Worker. This server never asks DPWH for anything.
 """
 
 import datetime as dt
 import hashlib
+import json
 import secrets
 from typing import Annotated, Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from ghostwatch_core.dpwh import CONTRACT_ID, summary_fingerprint
+from ghostwatch_core.dpwh import (
+    CONTRACT_ID,
+    NotAProject,
+    fingerprint,
+    flatten,
+    summary_fingerprint,
+)
 from pydantic import BaseModel, Field
 
 from ghostwatch_api.auth import staff_member
+from ghostwatch_api.projects import projects
+from ghostwatch_api.runs import map_record
 from ghostwatch_api.supabase import Supabase
 from ghostwatch_api.working import MAX_IMPORT_BYTES, import_answer
 
 KEY_LIFE = dt.timedelta(hours=12)
-MAX_PAGE = 500  # summaries in one list page
+MAX_PAGE = 1000  # summaries in one list page
 
 
 class Page(BaseModel):
@@ -35,6 +45,44 @@ class Record(BaseModel):
     summary: dict[str, Any]
     # DPWH's answer as received, unchanged (its `{"status", "code", "data"}` envelope).
     answer: str = Field(max_length=MAX_IMPORT_BYTES)
+
+
+# What a record is compared on, against the map's data: (the raw column, the map's field, words).
+COMPARED = (
+    ("status", "status", "status"),
+    ("progress", "progress", "progress"),
+    ("budget", "budget", "budget"),
+    ("awardAmount", "award_amount", "contract amount"),
+    ("contractor", "contractor_raw", "contractor"),
+    ("startDate", "start_date", "start date"),
+    ("completionDate", "completion_date", "completion date"),
+    ("contractEffectivityDate", "contract_effectivity_date", "effectivity date"),
+    ("dateOfAward", "date_of_award", "award date"),
+)  # fmt: skip
+
+
+def _same(a: Any, b: Any) -> bool:
+    if a in (None, "") and b in (None, ""):
+        return True
+    try:
+        return abs(float(a) - float(b)) < 0.005
+    except (TypeError, ValueError):
+        return str(a)[:10].strip().lower() == str(b)[:10].strip().lower() or (
+            str(a).strip().lower() == str(b).strip().lower()
+        )
+
+
+def what_changed(record: dict, comparison: str) -> list[str]:
+    """In words, how a fetched record differs from the map's data."""
+    if comparison == "new":
+        return ["New to the map"]
+    on_map = map_record(record["contractId"].upper())
+    if on_map is None:
+        return ["New to the map"]
+    named = [
+        label for raw, field, label in COMPARED if not _same(record.get(raw), on_map.get(field))
+    ]
+    return named or ["Documents, bidders, or places"]
 
 
 class Stop(BaseModel):
@@ -80,15 +128,18 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
 
     @app.post("/dpwh/fetch/page")
     def page(body: Page, key: Key = None) -> dict:
-        """One list page: the contract IDs to fetch whole (new or changed)."""
+        """One list page: the contract IDs whose records to fetch (never checked, or whose list
+        summary has moved since the last check), and of those the ones likely to differ from the
+        map's data (not in it, or with another status) to fetch first."""
         fetch = fetch_of(key)
-        rows = []
+        rows, summaries = [], {}
         for summary in body.projects:
             contract_id = str(summary.get("contractId") or "").upper()
             if CONTRACT_ID.match(contract_id):
                 rows.append(
                     {"contract_id": contract_id, "fingerprint": summary_fingerprint(summary)}
                 )
+                summaries[contract_id] = summary
         found = db.rpc(
             "fetch_page",
             {
@@ -99,28 +150,47 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
                 "p_rows": rows,
             },
         )
-        return {"fetch": [*found["new"], *found["changed"]], **found}
+        on_map = projects()
+        likely = []
+        for contract_id in found["fetch"]:
+            index = on_map.index.get(contract_id)
+            status = str(summaries[contract_id].get("status") or "")
+            if index is None or on_map.statuses[index].lower() != status.lower():
+                likely.append(contract_id)
+        return {"fetch": found["fetch"], "likely": likely}
 
     @app.post("/dpwh/fetch/record")
     def record(body: Record, key: Key = None) -> dict:
-        """One project fetched whole: imported as a saved file would be."""
+        """One project's record, as DPWH answered: only a new or changed one joins the list."""
         fetch = fetch_of(key)
         contract_id = str(body.summary.get("contractId") or "").upper()
         if not CONTRACT_ID.match(contract_id):
             raise HTTPException(422, "The summary has no contract ID.")
-        result = import_answer(
-            db, fetch["started_by"], f"{contract_id}.json", body.answer.encode("utf-8")
-        )
-        if "error" in result:
-            raise HTTPException(422, result["error"])
-        if result["contract_id"] != contract_id:
+        try:
+            flat = flatten(json.loads(body.answer))
+        except (ValueError, NotAProject) as error:
+            raise HTTPException(422, f"Not a DPWH project answer: {error}") from error
+        if str(flat["contractId"]).upper() != contract_id:
             raise HTTPException(422, "The record is for another project than its summary.")
+        flat["contractId"] = contract_id
+        verdict = db.rpc(
+            "judge_record", {"p_contract_id": contract_id, "p_fingerprint": fingerprint(flat)}
+        )
+        result: dict = {"contract_id": contract_id, "comparison": verdict}
+        if verdict != "unchanged":
+            result = import_answer(
+                db, fetch["started_by"], f"{contract_id}.json", body.answer.encode("utf-8"),
+                changes=what_changed(flat, verdict),
+            )  # fmt: skip
+            if "error" in result:
+                raise HTTPException(422, result["error"])
         db.rpc(
-            "fetch_imported",
+            "fetch_checked",
             {
                 "p_fetch": fetch["id"],
                 "p_contract_id": contract_id,
                 "p_fingerprint": summary_fingerprint(body.summary),
+                "p_comparison": verdict,
             },
         )
         return result

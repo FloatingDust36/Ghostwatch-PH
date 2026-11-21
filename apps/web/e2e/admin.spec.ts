@@ -76,23 +76,13 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
   try {
     await signIn(page, account.email, account.password)
     await page.getByRole('tab', { name: 'Import Project' }).click()
-    await expect(page.getByLabel('Saved files')).toBeAttached({ timeout: 20_000 })
-
-    // Importing: DPWH's real response for 24MC0100, under a contract ID the data doesn't have.
-    const fresh = `TE2E${randomBytes(2).toString('hex').toUpperCase()}`
-    const response = JSON.parse(readFileSync(RESPONSE, 'utf8'))
-    response.data.contractId = fresh
-    await page.getByLabel('Saved files').setInputFiles({
-      name: `${fresh}.json`,
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(response)),
+    await expect(page.getByRole('region', { name: 'Fetch from DPWH' })).toBeVisible({
+      timeout: 20_000,
     })
-    await page.getByRole('button', { name: 'Import', exact: true }).click()
-    await expect(page.getByRole('list', { name: 'Import results' })).toContainText(`${fresh}: new`)
 
     // Running a real project already on the map: 21MD0026, whose documents are scans on
-    // dcs.infrawatch.ph. It joins the working set straight in the database (the screen only
-    // imports files), then the tab is reloaded to list it.
+    // dcs.infrawatch.ph. It joins the working set straight in the database (the screen lists what
+    // the fetch tool finds: tested in fetch.spec.ts), then the tab is reloaded to list it.
     await fetch(`${SUPABASE}/rest/v1/rpc/add_current_projects`, {
       method: 'POST',
       headers: { ...admin, 'Content-Profile': 'test' },

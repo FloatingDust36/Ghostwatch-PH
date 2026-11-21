@@ -3,6 +3,7 @@ criteria 1, 2, 6, 7), with DPWH's real response for 24MC0100 and a real run (con
 driven step by step are tested in test_runs.py.
 """
 
+import hashlib
 import json
 import secrets
 
@@ -20,16 +21,6 @@ def new_id() -> str:
     return f"T{secrets.token_hex(3).upper()}"
 
 
-def import_(client, accounts, *files: tuple[str, bytes]) -> list:
-    response = client.post(
-        "/staff/projects/import",
-        headers=as_(accounts, "administrator"),
-        files=[("file", (name, data, "application/json")) for name, data in files],
-    )
-    assert response.status_code == 200, response.text
-    return response.json()
-
-
 def test_only_administrators_see_import_run_review_and_publish(client, accounts, response_for):
     assert client.get("/staff/projects").status_code == 401
     assert client.get("/staff/projects", headers=as_(accounts, "outsider")).status_code == 403
@@ -45,15 +36,13 @@ def test_only_administrators_see_import_run_review_and_publish(client, accounts,
     assert (
         client.post("/staff/projects/24MC0100/facts", headers=staff, json=fact).status_code == 403
     )
-    files = [("file", ("a.json", response_for(new_id()), "application/json"))]
-    assert client.post("/staff/projects/import", headers=staff, files=files).status_code == 403
     ids = {"contract_ids": ["24MC0100"]}
     assert client.post("/staff/projects/run", headers=staff, json=ids).status_code == 403
     assert client.post("/staff/projects/24MC0100/publish", headers=staff).status_code == 403
 
 
-def test_imports_are_kept_compared_and_refused_with_a_reason(
-    client, accounts, db, rows, dpwh_response, response_for
+def test_a_fetched_record_joins_the_list_only_if_new_or_changed_and_says_what(
+    client, accounts, db, rows, dpwh_response, response_for, fetch_in
 ):
     # The current data knows 24MC0100 as DPWH's response has it.
     db.rpc(
@@ -62,30 +51,38 @@ def test_imports_are_kept_compared_and_refused_with_a_reason(
          "p_snapshot_id": "test"},
     )  # fmt: skip
     fresh = new_id()
-    results = import_(
-        client,
-        accounts,
-        ("same.json", json.dumps(dpwh_response).encode()),
-        ("moved.json", response_for("24MC0100", status="On-Going", progress=80)),
-        ("new.json", response_for(fresh)),
-        ("list.json", json.dumps({"code": "SUCCESS", "data": [dpwh_response["data"]]}).encode()),
-        ("photo.json", b"\x89PNG not json"),
-    )
-    assert [r.get("comparison") or r["error"] for r in results] == [
-        "unchanged",
-        "changed",
-        "new",
-        "Not a DPWH project: its data is a list: save one project's page, not a list page.",
-        "Not a JSON file.",
-    ]
-    kept = rows("imports", f"select=storage_path,sha256&contract_id=eq.{fresh}")
-    assert len(kept) == 1 and kept[0]["storage_path"].startswith("test/")
-    stored = db.client.get(f"{db.url}/storage/v1/object/imports/{kept[0]['storage_path']}")
-    assert stored.content == response_for(fresh)  # byte for byte
+    sha = hashlib.sha256(json.dumps(dpwh_response).encode()).hexdigest()
+    before = len(rows("imports", f"select=id&sha256=eq.{sha}"))
+    same = fetch_in("24MC0100", json.dumps(dpwh_response).encode())
+    moved = fetch_in("24MC0100", response_for("24MC0100", status="On-Going", progress=80))
+    new = fetch_in(fresh, response_for(fresh))
+    assert same.json()["comparison"] == "unchanged"
+    assert moved.json()["comparison"] == "changed" and new.json()["comparison"] == "new"
+    for answer in (
+        fetch_in(fresh, json.dumps({"code": "SUCCESS", "data": [dpwh_response["data"]]}).encode()),
+        fetch_in(fresh, b"PNG not json"),
+        fetch_in("OTHER1", response_for(fresh)),  # another project than its summary says
+    ):
+        assert answer.status_code == 422
 
     listed = client.get("/staff/projects", headers=as_(accounts, "administrator")).json()
-    mine = next(p for p in listed["projects"] if p["contract_id"] == fresh)
-    assert mine["state"] == "ready" and mine["comparison"] == "new"
+    by_id = {p["contract_id"]: p for p in listed["projects"]}
+    assert by_id[fresh]["comparison"] == "new" and by_id[fresh]["changes"] == ["New to the map"]
+    assert by_id[fresh]["state"] == "ready"
+    assert {"status", "progress"} <= set(by_id["24MC0100"]["changes"])
+    # The unchanged answer was only counted: it is kept nowhere.
+    assert len(rows("imports", f"select=id&sha256=eq.{sha}")) == before  # the unchanged one: none
+    stored = rows("imports", f"select=storage_path&contract_id=eq.{fresh}")[0]["storage_path"]
+    assert stored.startswith("test/")
+    body = db.client.get(f"{db.url}/storage/v1/object/imports/{stored}")
+    assert body.content == response_for(fresh)  # byte for byte
+    latest = client.get("/staff/dpwh/fetches/latest", headers=as_(accounts, "administrator")).json()
+    assert (latest["checked"], latest["new"], latest["changed"], latest["unchanged"]) == (
+        3,
+        1,
+        1,
+        1,
+    )
 
 
 def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_project):
@@ -142,10 +139,12 @@ def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_pr
     assert "publish_project" in actions and "review_flag" in actions
 
 
-def test_a_document_can_be_uploaded_for_a_blocked_link(client, accounts, response_for, notice):
+def test_a_document_can_be_uploaded_for_a_blocked_link(
+    client, accounts, response_for, notice, fetch_in
+):
     admin = as_(accounts, "administrator")
     fresh = new_id()
-    import_(client, accounts, ("new.json", response_for(fresh)))
+    assert fetch_in(fresh, response_for(fresh)).status_code == 200
     url = f"/staff/projects/{fresh}/documents/notice_of_award"
     not_pdf = {"file": ("x.pdf", b"hello", "application/pdf")}
     assert client.post(url, headers=admin, files=not_pdf).status_code == 422

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Skeleton } from '../components/Skeleton'
 import type { DocumentFinding } from '../api/documents'
 import {
@@ -8,7 +8,6 @@ import {
   type FetchState,
   type DraftDocument,
   type FactVerdict,
-  type ImportResult,
   type ReviewStatus,
   type RunStep,
   type StaffApi,
@@ -28,8 +27,7 @@ import page from '../components/Page.module.css'
 import form from './ReportScreen.module.css'
 import styles from './AdminProjects.module.css'
 import staff from './StaffScreen.module.css'
-import { Busy } from '../components/Busy'
-import { API_URL } from '../api/reports'
+import { pauseFetch, startFetch, stopFetch, useFetchProgress } from '../state/dpwhFetch'
 
 /**
  * The admin screen's projects (A17, docs/specs/A17-import-run-publish.md): import records saved
@@ -185,7 +183,6 @@ export function ProjectsTab({
       {admin && (
         <div className={staff.columns}>
           <FetchFromDpwh api={api} />
-          <ImportFiles api={api} onDone={refresh} />
         </div>
       )}
       {problem && (
@@ -199,7 +196,9 @@ export function ProjectsTab({
         </p>
       )}
       {projects.length === 0 ? (
-        <p className={form.hint}>No projects yet. Import records saved from DPWH’s API.</p>
+        <p className={form.hint}>
+          Nothing yet. New and changed projects appear here as the fetch finds them.
+        </p>
       ) : (
         <>
           {admin && (
@@ -232,7 +231,7 @@ export function ProjectsTab({
                   )}
                   <th>Contract ID</th>
                   <th>Description</th>
-                  <th>Compared with the map</th>
+                  <th>What changed</th>
                   <th>State</th>
                   <th>Red flags</th>
                   <th>Updated</th>
@@ -290,7 +289,7 @@ function ProjectRow({
         </button>
       </td>
       <td className={styles.description}>{p.description ?? 'Shown after its first run'}</td>
-      <td>{COMPARISON_LABELS[p.comparison]}</td>
+      <td>{p.changes?.length ? p.changes.join(', ') : COMPARISON_LABELS[p.comparison]}</td>
       <td>
         <span className={styles.state} data-state={p.state}>
           {STATE_LABELS[p.state]}
@@ -302,19 +301,7 @@ function ProjectRow({
   )
 }
 
-const DPWH_LIST = 'https://api.transparency.dpwh.gov.ph/projects?page=1&limit=1'
 const number = new Intl.NumberFormat('en-PH')
-
-/** The bookmark that runs the fetch tool on DPWH's page (ADR 0050): it loads the tool from this
- * site and tells it where GhostWatch's API is. */
-function bookmarkCode(): string {
-  const tool = `${window.location.origin}/tools/dpwh-fetch.js`
-  return (
-    `javascript:(()=>{window.__gwFetch={api:${JSON.stringify(API_URL)}};` +
-    `var s=document.createElement('script');s.src=${JSON.stringify(tool)}+'?t='+Date.now();` +
-    `document.body.appendChild(s)})()`
-  )
-}
 
 /** "How long ago" for the fetch's last news. */
 function ago(at: string | null): string {
@@ -326,27 +313,22 @@ function ago(at: string | null): string {
 }
 
 /**
- * Fetching from DPWH in the administrator's own browser (ADR 0050): the bookmark to drag once, a
- * fetch key, DPWH's list to open, and how far the fetch has got (checked every 5 seconds).
+ * Fetching from DPWH, one button (ADR 0054): the page reads the list through GhostWatch's own
+ * Worker, checks each project's record (one request every 2 seconds, stopping at any check DPWH
+ * shows), and the new and changed ones appear in the list below, with what changed, as they are
+ * found. The progress shown is the running fetch's own, or the latest one's (checked every 5
+ * seconds) after a reload.
  */
 function FetchFromDpwh({ api }: { api: StaffApi }) {
-  const bookmark = useRef<HTMLAnchorElement>(null)
-  const [key, setKey] = useState<{ key: string; expires_at: string } | null>(null)
-  const [copied, setCopied] = useState(false)
-  const [state, setState] = useState<FetchState | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  const mine = useFetchProgress()
+  const [saved, setSaved] = useState<FetchState | null>(null)
 
-  // React keeps javascript: addresses out of what it renders; the bookmark's is set directly.
-  useEffect(() => {
-    bookmark.current?.setAttribute('href', bookmarkCode())
-  }, [])
   useEffect(() => {
     let live = true
     const load = () =>
       api
         .latestFetch()
-        .then((s) => live && setState(s))
+        .then((s) => live && setSaved(s))
         .catch(() => {})
     void load()
     const timer = window.setInterval(() => void load(), 5000)
@@ -356,200 +338,76 @@ function FetchFromDpwh({ api }: { api: StaffApi }) {
     }
   }, [api])
 
-  const start = async () => {
-    setBusy(true)
-    setProblem(null)
-    try {
-      const started = await api.startFetch()
-      setKey(started)
-      setCopied(false)
-      setState(await api.latestFetch())
-    } catch (error) {
-      setProblem(messageOf(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const share = state?.total_pages ? Math.min(1, state.last_page / state.total_pages) : 0
-  const until = key
-    ? new Date(key.expires_at).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
-    : ''
+  const started = mine.running || mine.stopped !== null || mine.finished
+  const at = started ? mine.page : (saved?.last_page ?? 0)
+  const pages = started ? mine.pages : (saved?.total_pages ?? 0)
+  const read = started ? mine.read : (saved?.read ?? 0)
+  const checked = started ? mine.checked : (saved?.checked ?? 0)
+  const fresh = started ? mine.fresh : (saved?.new ?? 0)
+  const changed = started ? mine.changed : (saved?.changed ?? 0)
+  const share = pages ? Math.min(1, at / pages) : 0
+  const has = started || saved !== null
+  // After a stop (or a reload mid-way) a new fetch carries on; after a finished one it starts again.
+  const carryOn = mine.finished
+    ? false
+    : mine.stopped !== null || (saved !== null && !(saved.stopped ?? '').startsWith('Done'))
 
   return (
     <section className={staff.card} aria-label="Fetch from DPWH">
       <h2>Fetch from DPWH</h2>
       <p className={form.hint}>
-        Runs in your own browser, on DPWH’s site: politely (one request every 2 seconds), stopping
-        at any check DPWH shows. Only new and changed projects are fetched whole and added here.
+        Reads DPWH’s project list and checks every project’s record against the map’s, one request
+        every 2 seconds, stopping at any check DPWH shows. Only the new and changed projects are
+        added below, with what changed, as they are found. Checking all of them takes days: stop any
+        time and carry on later. Keep this page open while it runs.
       </p>
-      <ol className={styles.fetchSteps}>
-        <li>
-          <span>Drag this to your bookmarks bar (once):</span>
-          <a
-            ref={bookmark}
-            className={styles.bookmark}
-            onClick={(event) => event.preventDefault()}
-            title="Drag me to your bookmarks bar"
-          >
-            GhostWatch: fetch from DPWH
-          </a>
-        </li>
-        <li>
-          <span>Get a fetch key:</span>
-          <button
-            type="button"
-            className={page.secondary}
-            disabled={busy}
-            onClick={() => void start()}
-          >
-            {busy ? <Busy>Starting…</Busy> : key ? 'Start another fetch' : 'Start a fetch'}
-          </button>
-          {key && (
-            <span className={styles.key}>
-              <code>{key.key}</code>
-              <button
-                type="button"
-                className={styles.copy}
-                onClick={() =>
-                  void navigator.clipboard.writeText(key.key).then(() => setCopied(true))
-                }
-              >
-                {copied ? 'Copied' : 'Copy'}
-              </button>
-              <span className={form.hint}>Works until {until}. Shown only now.</span>
-            </span>
-          )}
-        </li>
-        <li>
-          <span>
-            Open DPWH’s list, pass any check it shows, click the bookmark, and paste the key:
-          </span>
-          <a className={page.secondary} href={DPWH_LIST} target="_blank" rel="noreferrer">
-            Open DPWH’s list
-          </a>
-        </li>
-      </ol>
-      {problem && <p className={form.problem}>{problem}</p>}
-      {state && (
+      <div className={styles.fetchActions}>
+        {!mine.running ? (
+          <>
+            <button type="button" className={page.primary} onClick={() => void startFetch(api)}>
+              {carryOn ? 'Carry on' : 'Fetch from DPWH'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={page.secondary}
+              onClick={() => pauseFetch(!mine.paused)}
+            >
+              {mine.paused ? 'Resume' : 'Pause'}
+            </button>
+            <button type="button" className={page.secondary} onClick={stopFetch}>
+              Stop
+            </button>
+          </>
+        )}
+      </div>
+      {has && (
         <div className={styles.fetchState} role="status" aria-label="The latest fetch">
           <div className={styles.fetchBar}>
             <span style={{ width: `${share * 100}%` }} />
           </div>
           <p>
-            Page {number.format(state.last_page)}
-            {state.total_pages ? ` of ${number.format(state.total_pages)}` : ''} ·{' '}
-            {number.format(state.read)} read · new {number.format(state.new)} · changed{' '}
-            {number.format(state.changed)} · added {number.format(state.imported)}
+            Page {number.format(at)}
+            {pages ? ` of ${number.format(pages)}` : ''} · {number.format(read)} read ·{' '}
+            {number.format(checked)} checked · new {number.format(fresh)} · changed{' '}
+            {number.format(changed)}
           </p>
           <p className={form.hint}>
-            {state.stopped
-              ? `Stopped: ${state.stopped}`
-              : state.last_at
-                ? `Last news ${ago(state.last_at)}.`
-                : 'Waiting for the bookmark on DPWH’s page.'}
+            {mine.running || mine.finished
+              ? mine.doing
+              : mine.stopped
+                ? `Stopped: ${mine.stopped}`
+                : saved?.stopped
+                  ? `Stopped: ${saved.stopped}`
+                  : saved?.last_at
+                    ? `Last news ${ago(saved.last_at)}.`
+                    : ''}
           </p>
         </div>
       )}
     </section>
-  )
-}
-
-/** Files saved from DPWH's site, many at once: dropped here or chosen. */
-function ImportFiles({ api, onDone }: { api: StaffApi; onDone: () => void }) {
-  const id = useId()
-  const [files, setFiles] = useState<File[]>([])
-  const [over, setOver] = useState(false)
-  const [results, setResults] = useState<ImportResult[] | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (files.length === 0) return
-    setBusy(true)
-    setProblem(null)
-    try {
-      setResults(await api.importFiles(files))
-      setFiles([])
-      onDone()
-    } catch (error) {
-      setProblem(messageOf(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const choose = (list: FileList | null) =>
-    setFiles([...(list ?? [])].filter((f) => f.name.toLowerCase().endsWith('.json')))
-  return (
-    <form className={staff.card} onSubmit={submit}>
-      <h2>Import saved files</h2>
-      <p className={form.hint}>
-        Projects saved from DPWH’s site as .json files (
-        <code>https://api.transparency.dpwh.gov.ph/projects/</code> and a contract ID), up to 50 at
-        once.
-      </p>
-      <label
-        className={styles.dropzone}
-        data-over={over}
-        htmlFor={id}
-        onDragOver={(event) => {
-          event.preventDefault()
-          setOver(true)
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(event) => {
-          event.preventDefault()
-          setOver(false)
-          choose(event.dataTransfer.files)
-        }}
-      >
-        <strong>Drop the files here</strong>
-        <span>or choose them</span>
-        <input
-          id={id}
-          type="file"
-          multiple
-          accept=".json,application/json"
-          aria-label="Saved files"
-          onChange={(event) => choose(event.target.files)}
-        />
-      </label>
-      {files.length > 0 && (
-        <p className={form.hint}>
-          {files.length} file{files.length === 1 ? '' : 's'}:{' '}
-          {files
-            .slice(0, 6)
-            .map((f) => f.name)
-            .join(', ')}
-          {files.length > 6 ? `, and ${files.length - 6} more` : ''}
-        </p>
-      )}
-      <button type="submit" className={page.primary} disabled={busy || files.length === 0}>
-        {busy ? (
-          <Busy>Importing…</Busy>
-        ) : files.length > 1 ? (
-          `Import ${files.length} files`
-        ) : (
-          'Import'
-        )}
-      </button>
-      {problem && <p className={form.problem}>{problem}</p>}
-      {results && (
-        <ul className={styles.results} aria-label="Import results">
-          {results.map((r, k) => (
-            <li key={`${r.file}-${k}`} data-ok={!r.error}>
-              <strong>{r.file}</strong>
-              {r.error ? (
-                <span>{r.error}</span>
-              ) : (
-                <span>
-                  {r.contract_id}: {COMPARISON_LABELS[r.comparison!].toLowerCase()}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </form>
   )
 }
 

@@ -173,14 +173,46 @@ def offline(app, notice):
 
 
 @pytest.fixture
-def run_project(client, accounts, offline, response_for, notice, drive):
+def new_fetches(db):
+    """Earlier fetches are finished, so the next one starts from none (a fetch carries on from an
+    unfinished one)."""
+    db.client.patch(
+        f"{db.url}/rest/v1/fetches?id=gt.0",
+        json={"stopped": "Done: a test"},
+        headers={"Content-Profile": "test"},
+    ).raise_for_status()
+
+
+@pytest.fixture
+def fetch_in(client, accounts, new_fetches):
+    """What the browser tool does with a project's record: start a fetch (once), then send each
+    record DPWH answered, as received. Returns the API's response."""
+    key: dict = {}
+
+    def send(contract_id: str, answer: bytes, **summary):
+        admin = {"Authorization": f"Bearer {accounts['tokens']['administrator']}"}
+        if not key:
+            started = client.post("/staff/dpwh/fetches", headers=admin).json()
+            key["X-GhostWatch-Fetch-Key"] = started["key"]
+        body = {"summary": {"contractId": contract_id, **summary}, "answer": answer.decode()}
+        return client.post("/dpwh/fetch/record", headers=key, json=body)
+
+    return send
+
+
+@pytest.fixture
+def run_project(client, accounts, offline, response_for, notice, drive, fetch_in, db):
     """Import the real 24MC0100 under `contract_id`, upload its real notice of award, run it the
     way the admin's page does (the real OCR text, the AI's real answer), and return the steps."""
 
     def run(contract_id: str) -> list[dict]:
         admin = {"Authorization": f"Bearer {accounts['tokens']['administrator']}"}
-        files = [("file", ("x.json", response_for(contract_id), "application/json"))]
-        assert client.post("/staff/projects/import", headers=admin, files=files).status_code == 200
+        # The map's data has the project, unlike this record: it is fetched as a changed one.
+        db.rpc(
+            "load_known_projects",
+            {"p_rows": [{"contract_id": contract_id, "fingerprint": "x"}], "p_snapshot_id": "test"},
+        )
+        assert fetch_in(contract_id, response_for(contract_id)).status_code == 200
         pdf = {"file": ("noa.pdf", notice["pdf"], "application/pdf")}
         url = f"/staff/projects/{contract_id}/documents/notice_of_award"
         assert client.post(url, headers=admin, files=pdf).status_code == 200

@@ -1,9 +1,12 @@
-"""Fetching from DPWH in an administrator's own browser (ADR 0050; A17 spec item 1). The tool on
-DPWH's page is played here: it sends a list page's summaries, then the whole records it is told
-to fetch. GhostWatch itself never asks DPWH for anything."""
+"""Fetching from DPWH, one button (ADRs 0053, 0054; A17 spec item 1). The page's loop is played
+here: it sends a list page's contract IDs, then each record DPWH answered through the site's
+Worker. The API itself never asks DPWH for anything."""
 
+import hashlib
 import json
 import secrets
+
+from ghostwatch_core.dpwh import fingerprint, flatten
 
 
 def as_(accounts, name: str) -> dict:
@@ -31,8 +34,8 @@ def test_only_administrators_start_a_fetch_and_only_its_key_works(client, accoun
     assert mine["id"] == started["fetch_id"] and "key_hash" not in mine
 
 
-def test_a_fetch_asks_only_for_new_and_changed_projects_and_imports_them(
-    client, accounts, db, rows, response_for
+def test_a_fetch_reads_ids_and_the_records_decide_what_joins_the_list(
+    client, accounts, db, rows, dpwh_response, response_for, new_fetches
 ):
     admin = as_(accounts, "administrator")
     key = {
@@ -41,45 +44,54 @@ def test_a_fetch_asks_only_for_new_and_changed_projects_and_imports_them(
     known, fresh = "24MC0100", f"T{secrets.token_hex(3).upper()}"
     db.rpc(
         "load_known_projects",
-        {"p_rows": [{"contract_id": known, "fingerprint": "x"}], "p_snapshot_id": "test"},
-    )
+        {"p_rows": [{"contract_id": known, "fingerprint": fingerprint(flatten(dpwh_response))}],
+         "p_snapshot_id": "test"},
+    )  # fmt: skip
     page = {"page": 1, "total_pages": 2, "total_projects": 3,
             "projects": [summary(known), summary(fresh)]}  # fmt: skip
+    # Every ID not checked before is to be fetched (order is not guaranteed).
     first = client.post("/dpwh/fetch/page", headers=key, json=page).json()
-    # The map knows 24MC0100: its summary becomes the baseline. The other is new.
-    assert first["fetch"] == [fresh]
+    assert set(first["fetch"]) == {known, fresh}
+    # The one the map hasn't got is likely to differ: fetched first.
+    assert first["likely"] == [fresh]
 
-    # Fetched whole and sent in: imported like a saved file, and its summary remembered.
+    # The records decide: the map's own record is unchanged (counted, not listed); the other is new.
+    sha = hashlib.sha256(json.dumps(dpwh_response).encode()).hexdigest()
+    before = len(rows("imports", f"select=id&sha256=eq.{sha}"))
+    sent = client.post("/dpwh/fetch/record", headers=key,
+                       json={"summary": summary(known), "answer": json.dumps(dpwh_response)})  # fmt: skip
+    assert sent.json()["comparison"] == "unchanged"
+    assert len(rows("imports", f"select=id&sha256=eq.{sha}")) == before  # kept nowhere
     answer = response_for(fresh).decode()
-    imported = client.post(
+    new = client.post(
         "/dpwh/fetch/record", headers=key, json={"summary": summary(fresh), "answer": answer}
     )
-    assert imported.status_code == 200 and imported.json()["comparison"] == "new"
+    assert new.status_code == 200 and new.json()["comparison"] == "new"
     listed = client.get("/staff/projects", headers=admin).json()["projects"]
     assert fresh in [p["contract_id"] for p in listed]
 
-    # The next fetch: nothing new; the known one changed its progress; a livestream is no change.
+    # Page 2: only an ID not checked, or whose list summary moved, is to be fetched; a livestream
+    # starting is no move.
     again = {
         **page,
         "page": 2,
         "projects": [summary(known, progress=90), summary(fresh, isLive=True)],
     }
     assert client.post("/dpwh/fetch/page", headers=key, json=again).json()["fetch"] == [known]
-
     # Page 2 seen again (carrying on after a stop) isn't counted twice.
     client.post("/dpwh/fetch/page", headers=key, json=again)
-
-    # A record for another project than its summary is refused.
-    wrong = {"summary": summary(known), "answer": answer}
-    assert client.post("/dpwh/fetch/record", headers=key, json=wrong).status_code == 422
 
     stopped = client.post("/dpwh/fetch/stop", headers=key, json={"reason": "End of the list"})
     assert stopped.status_code == 200
     latest = client.get("/staff/dpwh/fetches/latest", headers=admin).json()
-    assert latest["read"] == 4 and latest["new"] == 1 and latest["changed"] == 1
-    assert latest["imported"] == 1 and latest["last_page"] == 2
-    assert latest["stopped"] == "End of the list"
-    assert json.loads(json.dumps(latest))  # nothing secret in it
+    assert latest["read"] == 4 and latest["checked"] == 2
+    assert (latest["new"], latest["changed"], latest["unchanged"], latest["imported"]) == (
+        1,
+        0,
+        1,
+        1,
+    )
+    assert latest["last_page"] == 2 and latest["stopped"] == "End of the list"
     assert "key_hash" not in latest
     started = [a for a in rows("audit_log", "select=action") if a["action"] == "start_fetch"]
     assert started
