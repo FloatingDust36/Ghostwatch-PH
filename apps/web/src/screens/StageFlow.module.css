@@ -1,0 +1,206 @@
+/* The stages of a project as steps joined by arrows. */
+
+/* The stages shrink to fit when the list is narrow (a drawer open beside it). */
+.nav {
+  container-type: inline-size;
+}
+
+.flow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Each stage wears the colour of its step: Fetch blue, Process violet, Review amber, Publish green
+   (the same as its button in the list, in both themes). */
+.stage {
+  --tone: var(--step-fetch);
+  --on: var(--step-fetch-on);
+  --ink: var(--step-fetch-ink);
+  composes: press from '../styles/tile.module.css';
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border: var(--border) solid var(--tone);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface));
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--tone) 55%, var(--edge));
+  cursor: pointer;
+}
+
+.stage[data-stage='process'] {
+  --tone: var(--step-process);
+  --on: var(--step-process-on);
+  --ink: var(--step-process-ink);
+}
+
+.stage[data-stage='review'] {
+  --tone: var(--step-review);
+  --on: var(--step-review-on);
+  --ink: var(--step-review-ink);
+}
+
+.stage[data-stage='publish'] {
+  --tone: var(--step-publish);
+  --on: var(--step-publish-on);
+  --ink: var(--step-publish-ink);
+}
+
+.stage:hover {
+  background: color-mix(in srgb, var(--tone) 24%, var(--surface));
+}
+
+/* The stage the list is narrowed to: solid. */
+.stage[aria-pressed='true'] {
+  background: var(--tone);
+  color: var(--on);
+}
+
+/* A stage that work is going through right now. */
+.stage[data-busy='true'] {
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--tone) 55%, var(--edge)),
+    0 0 0 4px color-mix(in srgb, var(--tone) 28%, transparent);
+}
+
+.number {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: var(--on);
+  font-size: var(--text-xs);
+  font-weight: 800;
+}
+
+.stage[aria-pressed='true'] .number {
+  background: color-mix(in srgb, var(--on) 22%, transparent);
+  color: inherit;
+}
+
+.stage[data-busy='true'] .number {
+  animation: beat 1.2s ease-in-out infinite;
+}
+
+@keyframes beat {
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+.name {
+  font-size: var(--text-md);
+}
+
+.count {
+  min-width: 26px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--tone) 18%, var(--surface));
+  color: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  animation: count-pop 320ms ease-out;
+}
+
+@keyframes count-pop {
+  0% {
+    transform: scale(1.25);
+    color: var(--accent);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* The arrow between two stages; its dashes run along it while work goes through. */
+.arrow {
+  flex: none;
+  color: var(--faint);
+}
+
+.line,
+.head {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.arrow[data-moving='true'][data-from='fetch'] {
+  color: var(--step-fetch);
+}
+
+.arrow[data-moving='true'][data-from='process'] {
+  color: var(--step-process);
+}
+
+.arrow[data-moving='true'] .line {
+  stroke-dasharray: 6 6;
+  animation: run 0.8s linear infinite;
+}
+
+@keyframes run {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+@media (max-width: 700px) {
+  .stage {
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .arrow {
+    width: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-busy='true'] .number,
+  .count,
+  .arrow[data-moving='true'] .line {
+    animation: none;
+  }
+}
+
+@container (max-width: 760px) {
+  .stage {
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .name {
+    font-size: var(--text-sm);
+  }
+
+  .number {
+    display: none;
+  }
+
+  .arrow {
+    width: 22px;
+  }
+
+  .item {
+    gap: var(--space-1);
+  }
+}

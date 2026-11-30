@@ -110,12 +110,22 @@ def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_pr
     fresh = new_id()
     run_project(fresh)
     staff = admin
+
+    def pending() -> int:
+        listed = client.get("/staff/projects", headers=admin).json()["projects"]
+        return next(p["pending"] for p in listed if p["contract_id"] == fresh)
+
+    # The draft lists what is still to be marked: the red flags, the AI's finding, the satellite
+    # check (each marked one is no longer pending; a project with none left is ready to publish).
+    to_mark = pending()
+    assert to_mark >= 3
     key = "location_mismatch:6:components[].province"  # labelled CAPIZ, in Cotabato
     reviewed = client.post(
         f"/staff/projects/{fresh}/reviews", headers=staff,
         json={"flag_key": key, "status": "reviewed", "note": "Labelled CAPIZ; it is in Cotabato."},
     )  # fmt: skip
     assert reviewed.status_code == 200
+    assert pending() == to_mark - 1
     opened = client.get(f"/staff/projects/{fresh}", headers=staff).json()
     assert opened["state"] == "draft"
     assert opened["reviews"][key]["status"] == "reviewed"
@@ -131,6 +141,7 @@ def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_pr
         json={"flag_key": "ai:1", "status": "reviewed", "note": "Checked: nothing paid yet."},
     )  # fmt: skip
     assert reviewed_ai.status_code == 200
+    assert pending() == to_mark - 2
     satellite = opened["draft"]["entry"]["record"]["satellite"]
     assert satellite["key"] == "sat:1" and satellite["change"] == "visible"
     assert satellite["before"]["date"] < satellite["after"]["date"]

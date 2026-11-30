@@ -1,0 +1,356 @@
+/* The steps of one project: a drawer that slides in from the right over the page, dimmed behind it
+   (the changes do the same). */
+
+.layer {
+  position: fixed;
+  /* Below the page's top bar (it stays in view and in use), down to the window's bottom. */
+  inset: 73px 0 0;
+  z-index: 60;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: rgb(4 10 28 / 0.5);
+  cursor: pointer;
+  animation: fade-in 220ms ease-out both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.panel {
+  composes: tile from '../styles/tile.module.css';
+  --tone: var(--step-process);
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(26rem, 100vw);
+  overflow-y: auto;
+  padding: var(--space-5);
+  border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+  box-shadow: -16px 0 48px rgb(0 0 0 / 0.4);
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  animation: slide-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes slide-in {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .panel {
+    border-radius: 0;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.kicker {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tone-ink, var(--muted));
+}
+
+.head h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 1000;
+  line-height: 1.1;
+}
+
+.close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: var(--border) solid var(--edge);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-md);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.close:hover {
+  background: var(--edge);
+}
+
+/* What is happening this moment. */
+.line {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.line[data-live='true'] {
+  color: var(--text);
+  font-weight: var(--weight-strong);
+}
+
+.ring {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid var(--edge);
+  border-top-color: var(--step-process);
+  animation: turn 0.8s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.problem {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  border-left: 4px solid var(--step-retry);
+}
+
+/* A band that sweeps along while this project is processed (slower while it waits). */
+.sweep {
+  position: relative;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, var(--step-process), transparent);
+  animation: sweep 1.4s ease-in-out infinite;
+}
+
+.sweep[data-waiting='true']::after {
+  animation-duration: 3s;
+  opacity: 0.5;
+}
+
+@keyframes sweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 340% 0;
+  }
+}
+
+.count {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.steps > li {
+  display: grid;
+  border-radius: var(--radius-md);
+  animation: step-in 260ms ease-out both;
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    translate: -8px 0;
+  }
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.step {
+  cursor: pointer;
+}
+
+button.step:disabled {
+  cursor: default;
+}
+
+button.step:not(:disabled):hover {
+  background: var(--edge);
+}
+
+.stepText {
+  display: grid;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.stepText > span {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--step-process);
+  color: var(--step-process-on);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+li[data-status='warning'] .mark {
+  background: var(--step-review);
+  color: var(--step-review-on);
+}
+
+li[data-status='failed'] .mark {
+  background: var(--step-retry);
+  color: var(--step-retry-on);
+}
+
+li[data-status='skipped'] .mark {
+  background: var(--edge);
+  color: var(--muted);
+}
+
+.chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: -45deg;
+  color: var(--muted);
+  transition: rotate 180ms;
+}
+
+.chevron[data-open='true'] {
+  rotate: 45deg;
+}
+
+/* The step in progress: a turning ring and a band of light across it. */
+.working .step {
+  position: relative;
+  overflow: hidden;
+}
+
+.working .step::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--step-process) 16%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  animation: shine 1.6s linear infinite;
+}
+
+@keyframes shine {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+
+.working .mark {
+  background: transparent;
+  border: 3px solid var(--edge);
+  border-top-color: var(--step-process);
+  animation: turn 0.8s linear infinite;
+}
+
+.detail {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-3);
+  max-height: 16rem;
+  overflow: auto;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border: var(--border) solid var(--step-review);
+  border-radius: var(--radius-lg);
+  background: var(--step-review);
+  color: var(--step-review-on);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .backdrop,
+  .ring,
+  .sweep::after,
+  .steps > li,
+  .working .step::after,
+  .working .mark {
+    animation: none;
+  }
+}

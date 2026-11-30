@@ -71,12 +71,12 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     !SECRET || !OCR_READY || !existsSync(RESPONSE),
     'needs .env, the OCR models (pnpm ocr-models), and the saved DPWH response',
   )
-  test.setTimeout(420_000)
+  test.setTimeout(600_000)
   const account = await throwawayAdmin()
   try {
     await signIn(page, account.email, account.password)
     await page.getByRole('tab', { name: 'Import Project' }).click()
-    await expect(page.getByRole('region', { name: 'Fetch from DPWH' })).toBeVisible({
+    await expect(page.getByRole('region', { name: 'Fetch from DPWH API' })).toBeVisible({
       timeout: 20_000,
     })
 
@@ -94,14 +94,18 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     })
     await page.reload()
     await page.getByRole('tab', { name: 'Import Project' }).click()
-    await page.getByLabel('Tick 21MD0026').check()
-    await page.getByRole('button', { name: /^Run( \(\d+\))?$/ }).click()
-    // The project being run shows on the list as a line that opens to its steps.
-    const running = page.getByRole('region', { name: 'The project being run' })
-    await expect(running).toContainText('Running 21MD0026', { timeout: 60_000 })
-    await running.getByRole('button', { name: /Running 21MD0026/ }).click()
-    await expect(running.getByRole('listitem').first()).toBeVisible({ timeout: 60_000 })
-    await page.getByRole('button', { name: '21MD0026', exact: true }).click()
+    await page.getByRole('button', { name: 'Process 21MD0026' }).click()
+    // The steps slide in from the right as the project is processed.
+    const steps = page.getByRole('dialog', { name: 'Steps of 21MD0026' })
+    await expect(steps).toContainText('Processing', { timeout: 60_000 })
+    await expect(steps.getByRole('listitem').first()).toBeVisible({ timeout: 60_000 })
+    await page.keyboard.press('Escape')
+    await expect(steps).toBeHidden()
+    // The row says Processing meanwhile; when it is done the button says Review: it opens the
+    // project's page.
+    const review = page.getByRole('button', { name: 'Review 21MD0026' })
+    await expect(review).toBeVisible({ timeout: 360_000 })
+    await review.click()
     const trail = page.getByRole('region', { name: 'Run trail' })
     await expect(trail).toContainText('Read the record', { timeout: 60_000 })
     // A scan, read in this browser.

@@ -282,54 +282,6 @@
   }
 }
 
-/* The tiles across the top: counts that move as projects arrive, and press to filter. */
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
-  gap: var(--space-3);
-}
-
-.kpi {
-  composes: tile press from '../styles/tile.module.css';
-  display: grid;
-  gap: 2px;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-lg);
-  text-align: left;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.kpi[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
-}
-
-.kpiNumber {
-  font-size: var(--text-2xl);
-  font-weight: 1000;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  animation: kpi-pop 360ms ease-out;
-}
-
-.kpiLabel {
-  font-size: var(--text-xs);
-  color: var(--muted);
-  font-weight: var(--weight-label);
-}
-
-@keyframes kpi-pop {
-  0% {
-    transform: translateY(-6px) scale(1.15);
-    color: var(--accent);
-    opacity: 0.4;
-  }
-  100% {
-    transform: none;
-  }
-}
-
 .empty {
   margin: 0;
   padding: var(--space-7) var(--space-4);
@@ -389,10 +341,6 @@
   background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
-.row[data-ticked='true'] {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
 .row[data-fresh='true'] {
   animation: found 1.6s ease-out 2;
 }
@@ -418,43 +366,6 @@
   font-weight: var(--weight-strong);
 }
 
-.toggle {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-  cursor: pointer;
-}
-
-.toggle:hover {
-  color: var(--accent);
-}
-
-/* An arrow that points to the changes opening on the right. */
-.chevron {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  rotate: -45deg;
-  transition: translate 180ms;
-}
-
-.toggle:hover .chevron {
-  translate: 3px 0;
-}
-
-.toggle[aria-pressed='true'] {
-  color: var(--accent);
-  font-weight: var(--weight-strong);
-}
-
 .row[data-comparing='true'] {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
@@ -467,6 +378,132 @@
 @media (prefers-reduced-motion: reduce) {
   .kpiNumber,
   .row[data-fresh='true'] {
+    animation: none;
+  }
+}
+
+/* A plain contract ID (it is a label now; the buttons are Compare and the action). */
+.id {
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What changed, in words, with the button that opens the comparison. */
+.changes {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.compare {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px var(--space-3);
+  border: var(--border) solid var(--accent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    translate 150ms;
+}
+
+.compare:hover {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+}
+
+.compare[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The button for a project's next step: solid in the colour of its stage (Process violet, Review
+   amber, Publish green; Retry red); Waiting and Processing are the Process colour, tinted. */
+.act {
+  composes: press from '../styles/tile.module.css';
+  --tone: var(--step-process);
+  --on: var(--step-process-on);
+  --ink: var(--step-process-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 7.5rem;
+  justify-content: center;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border) solid var(--tone);
+  border-radius: var(--radius-lg);
+  background: var(--tone);
+  color: var(--on);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--tone) 60%, black);
+  cursor: pointer;
+}
+
+.act:hover {
+  background: color-mix(in srgb, var(--tone) 88%, white);
+}
+
+.act[data-tone='review'] {
+  --tone: var(--step-review);
+  --on: var(--step-review-on);
+}
+
+.act[data-tone='publish'] {
+  --tone: var(--step-publish);
+  --on: var(--step-publish-on);
+}
+
+.act[data-tone='publish'][data-confirming='true'] {
+  outline: 3px solid color-mix(in srgb, var(--step-publish) 40%, transparent);
+  outline-offset: 2px;
+}
+
+.act[data-tone='retry'] {
+  --tone: var(--step-retry);
+  --on: var(--step-retry-on);
+}
+
+/* In progress or waiting: the Process colour as a tint, with a turning ring. */
+.act[data-tone='busy'],
+.act[data-tone='wait'] {
+  background: color-mix(in srgb, var(--tone) 16%, var(--surface));
+  color: var(--ink);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--tone) 55%, var(--edge));
+}
+
+.act[data-tone='busy']:hover,
+.act[data-tone='wait']:hover {
+  background: color-mix(in srgb, var(--tone) 26%, var(--surface));
+}
+
+.act[data-tone='wait'] {
+  opacity: 0.8;
+}
+
+.spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--step-process) 30%, transparent);
+  border-top-color: var(--step-process);
+  animation: act-turn 0.8s linear infinite;
+}
+
+@keyframes act-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
     animation: none;
   }
 }

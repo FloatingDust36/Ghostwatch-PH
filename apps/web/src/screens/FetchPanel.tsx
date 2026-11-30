@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import type { FetchState, StaffApi } from '../api/staff'
-import page from '../components/Page.module.css'
 import { shortDate } from '../format/timeline'
 import {
   pauseFetch,
@@ -156,9 +155,9 @@ export function FetchPanel({ api }: { api: StaffApi }) {
   ]
 
   return (
-    <section className={styles.panel} aria-label="Fetch from DPWH">
+    <section className={styles.panel} aria-label="Fetch from DPWH API">
       <header className={styles.head}>
-        <h2>Fetch from DPWH</h2>
+        <h2>Fetch from DPWH API</h2>
       </header>
 
       <div className={styles.actions}>
@@ -166,11 +165,11 @@ export function FetchPanel({ api }: { api: StaffApi }) {
           <>
             <button
               type="button"
-              className={`${page.primary} ${styles.control}`}
+              className={`${styles.control} ${styles.go}`}
               onClick={() => void startFetch(api)}
             >
               <Icon kind="play" />
-              {carryOn ? 'Resume' : 'Fetch from DPWH'}
+              {carryOn ? 'Resume' : 'Fetch'}
             </button>
             <button type="button" className={`${styles.control} ${styles.stop}`} disabled>
               <Icon kind="stop" />
@@ -181,7 +180,7 @@ export function FetchPanel({ api }: { api: StaffApi }) {
           <>
             <button
               type="button"
-              className={`${styles.control} ${mine.paused ? page.primary : styles.pause}`}
+              className={`${styles.control} ${mine.paused ? styles.go : styles.pause}`}
               onClick={() => pauseFetch(!mine.paused)}
             >
               <Icon kind={mine.paused ? 'play' : 'pause'} />

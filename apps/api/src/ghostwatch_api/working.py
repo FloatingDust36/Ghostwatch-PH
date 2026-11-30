@@ -43,6 +43,53 @@ class Review(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
 
 
+def _review_keys(draft: dict | None) -> list[str]:
+    """What a person marks in a draft, keyed as the review screen keys it: the red flags, the
+    document flags, the satellite check, and the AI's findings."""
+    draft = draft or {}
+    record = (draft.get("entry") or {}).get("record") or {}
+
+    def part(value) -> str:
+        return "" if value is None else str(value)
+
+    keys = [
+        f"{f.get('code')}:{part(f.get('component'))}:{part(f.get('field'))}"
+        for f in record.get("red_flags") or []
+    ]
+    for document in draft.get("documents") or []:
+        if document.get("status") == "not_fetched":
+            continue
+        for k, flag in enumerate(document.get("red_flags") or []):
+            keys.append(f"{document.get('doc_type')}:{flag.get('code')}:{k}")
+    satellite = record.get("satellite")
+    if isinstance(satellite, dict) and satellite.get("key"):
+        keys.append(satellite["key"])
+    keys.extend(f["key"] for f in record.get("ai_review") or [] if f.get("key"))
+    return keys
+
+
+def pending_reviews(db: Supabase, contract_ids: list[str]) -> dict[str, int]:
+    """For drafts: how many of the things a person marks are still unmarked (a draft with none
+    left is ready to publish)."""
+    if not contract_ids:
+        return {}
+    listed = ",".join(contract_ids)  # contract IDs are letters, digits and dashes only
+    drafts = db.select(
+        "working_projects", {"contract_id": f"in.({listed})", "select": "contract_id,draft"}
+    )
+    marked = db.select(
+        "flag_reviews",
+        {"contract_id": f"in.({listed})", "select": "contract_id,flag_key,status"},
+    )
+    done = {(r["contract_id"], r["flag_key"]) for r in marked if r["status"] != "new"}
+    return {
+        d["contract_id"]: sum(
+            1 for key in _review_keys(d["draft"]) if (d["contract_id"], key) not in done
+        )
+        for d in drafts
+    }
+
+
 def _ids(body: ContractIds) -> list[str]:
     return sorted({i.upper() for i in body.contract_ids})
 
@@ -86,7 +133,13 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
     @app.get("/staff/projects")
     def working_set(request: Request) -> dict:
         staff_member(db, request, need="administrator")
-        return db.rpc("working_set", {})
+        found = db.rpc("working_set", {})
+        drafts = [p["contract_id"] for p in found["projects"] if p["state"] == "draft"]
+        pending = pending_reviews(db, drafts)
+        for p in found["projects"]:
+            if p["state"] == "draft":
+                p["pending"] = pending.get(p["contract_id"], 0)
+        return found
 
     @app.post("/staff/projects/run")
     def run(body: ContractIds, request: Request) -> dict:

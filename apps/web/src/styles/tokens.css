@@ -39,6 +39,24 @@
   --b2: #cf2e18;
   /* The project under the pointer, or whose card is open */
   --b-hover: #1d4ea3;
+  /* The steps a project goes through (the stages, and the buttons in the list and the panel):
+     Fetch blue, Process violet, Review amber, Publish green, and red for a step that failed.
+     Each hue keeps the same meaning in both themes. -on is the ink on the solid colour, -ink on its tint. */
+  --step-fetch: #1d4ea3;
+  --step-fetch-on: #ffffff;
+  --step-fetch-ink: #1d4ea3;
+  --step-process: #7a3fd0;
+  --step-process-on: #ffffff;
+  --step-process-ink: #5b2aa8;
+  --step-review: #f29d0c;
+  --step-review-on: #1a1300;
+  --step-review-ink: #7a4a00;
+  --step-publish: #1f9d57;
+  --step-publish-on: #ffffff;
+  --step-publish-ink: #14663a;
+  --step-retry: #cf2e18;
+  --step-retry-on: #ffffff;
+  --step-retry-ink: #a3200e;
 
   /* Type */
   --font: 'Nunito Variable', system-ui, sans-serif;
@@ -120,4 +138,19 @@
   --b1: #ffc93c;
   --b2: #ff5a45;
   --b-hover: #9fc1ff; /* lighter than the calm blue columns */
+  --step-fetch: #6f9eff;
+  --step-fetch-on: #0b1424;
+  --step-fetch-ink: #9fc1ff;
+  --step-process: #b99bff;
+  --step-process-on: #1b0f36;
+  --step-process-ink: #d6c4ff;
+  --step-review: #ffc93c;
+  --step-review-on: #1a1300;
+  --step-review-ink: #ffd466;
+  --step-publish: #3fcf86;
+  --step-publish-on: #06210f;
+  --step-publish-ink: #7fe3ae;
+  --step-retry: #ff5a45;
+  --step-retry-on: #2a0a05;
+  --step-retry-ink: #ff8a73;
 }

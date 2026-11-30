@@ -98,13 +98,13 @@ export function ComparePanel({
   api,
   contractId,
   onClose,
-  onOpenProject,
+  onViewJson,
 }: {
   api: StaffApi
   contractId: string
   onClose: () => void
-  /** Go to the project's own page: its run, its draft, its reviews. */
-  onOpenProject: () => void
+  /** Open the record DPWH answered, as JSON, in a new tab. */
+  onViewJson: () => void
 }) {
   const [data, setData] = useState<RecordComparison | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -168,9 +168,9 @@ export function ComparePanel({
           </button>
         </header>
 
-        <button type="button" className={styles.openProject} onClick={onOpenProject}>
-          Open the project page
-          <span aria-hidden="true">→</span>
+        <button type="button" className={styles.openProject} onClick={onViewJson}>
+          View DPWH’s JSON
+          <span aria-hidden="true">↗</span>
         </button>
 
         {problem && <p className={styles.problem}>{problem}</p>}

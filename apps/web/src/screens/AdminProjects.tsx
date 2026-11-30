@@ -20,6 +20,7 @@ import { contractorName, pesoShort, statusText } from '../format/record'
 import { documentName, RED_FLAG_LABELS } from '../format/redFlags'
 import { shortDate } from '../format/timeline'
 import { FACT_LABELS } from '../format/facts'
+import { useFetchProgress } from '../state/dpwhFetch'
 import { useRunner } from '../state/runner'
 import { CardDetails } from './CardDetails'
 import page from '../components/Page.module.css'
@@ -28,7 +29,8 @@ import styles from './AdminProjects.module.css'
 import staff from './StaffScreen.module.css'
 import { ComparePanel } from './ComparePanel'
 import { FetchPanel } from './FetchPanel'
-import { RunCard } from './RunCard'
+import { StepsDrawer } from './StepsDrawer'
+import { StageFlow, type Stage } from './StageFlow'
 
 /**
  * The admin screen's projects (A17, docs/specs/A17-import-run-publish.md): import records saved
@@ -103,30 +105,26 @@ function RunnerSeen({ running }: { running: boolean }) {
   )
 }
 
-type Filter = 'all' | 'ready' | 'working' | 'draft' | 'failed'
+/** The stage a project's next action belongs to (every project has been fetched). */
+function stageOf(p: WorkingItem): Exclude<Stage, 'fetch'> {
+  if (p.state === 'draft') return (p.pending ?? 1) === 0 ? 'publish' : 'review'
+  return 'process'
+}
 
-/** The tiles across the top: each counts a kind of project and, pressed, shows only those. */
-const FILTERS: { key: Filter; label: string; match: (state: WorkingState) => boolean }[] = [
-  { key: 'all', label: 'All', match: () => true },
-  { key: 'ready', label: 'Ready to run', match: (s) => s === 'ready' },
-  { key: 'working', label: 'Running', match: (s) => s === 'queued' || s === 'running' },
-  { key: 'draft', label: 'To review', match: (s) => s === 'draft' },
-  { key: 'failed', label: 'Failed', match: (s) => s === 'failed' },
-]
-
-type SortKey = 'contract_id' | 'state' | 'updated_at'
-const STATE_ORDER: WorkingState[] = ['ready', 'queued', 'running', 'draft', 'failed', 'published']
+type SortKey = 'contract_id' | 'updated_at'
 
 /** A change as the API words it: "status: Ongoing → Completed", or just "New to the map". */
 const changeLabel = (change: string) => change.split(': ')[0]
 
 /** How long a newly found project keeps its highlight. */
 const FRESH_MS = 6000
+/** How long Publish waits for its second press. */
+const CONFIRM_MS = 4000
 
 /**
- * The Import Project dashboard: the fetch beside the list, tiles that count and filter it, a
- * search, sortable columns, and a row that opens to show exactly what differs. The list is read
- * again every few seconds, so runs move along on their own and new finds appear (highlighted).
+ * The Import Project dashboard: the stages (Fetch, Process, Review, Publish) across the top, the
+ * fetch beside the list, and in each row the button for its next step. The list is read again
+ * every few seconds, so runs move along on their own and new finds appear (highlighted).
  */
 export function ProjectsTab({
   api,
@@ -139,10 +137,9 @@ export function ProjectsTab({
 }) {
   const [set, setSet] = useState<{ value: WorkingSet; runner: boolean } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const [ticked, setTicked] = useState<Set<string>>(new Set())
   const [version, setVersion] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
-  const [filter, setFilter] = useState<Filter>('all')
+  const [picked, setPicked] = useState<Stage | null>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({
     key: 'updated_at',
@@ -150,8 +147,11 @@ export function ProjectsTab({
   })
   const [comparing, setComparing] = useState<string | null>(null)
   const [fresh, setFresh] = useState<Set<string>>(new Set())
+  const [stepsFor, setStepsFor] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<string | null>(null)
   const known = useRef<Set<string> | null>(null)
   const runner = useRunner(api, admin)
+  const fetching = useFetchProgress().running
 
   useEffect(() => {
     let live = true
@@ -207,16 +207,30 @@ export function ProjectsTab({
         setProblem(messageOf(error))
       })
   }
-  const run = async (ids: string[]) => {
+  // Process: queue the project; its steps slide in from the right as it runs.
+  const process = async (id: string) => {
+    setProblem(null)
+    setNotice(null)
+    setStepsFor(id)
+    try {
+      await api.run([id])
+      refresh()
+    } catch (error) {
+      setProblem(messageOf(error))
+    }
+  }
+  // Publish: the first press asks, the second (within a few seconds) publishes.
+  const publish = async (id: string) => {
+    if (confirming !== id) {
+      setConfirming(id)
+      window.setTimeout(() => setConfirming((now) => (now === id ? null : now)), CONFIRM_MS)
+      return
+    }
+    setConfirming(null)
     setProblem(null)
     try {
-      const { queued } = await api.run(ids)
-      setNotice(
-        queued === 0
-          ? 'Those projects are already queued or running.'
-          : `${queued} project${queued === 1 ? '' : 's'} queued.`,
-      )
-      setTicked(new Set())
+      await api.publishProject(id)
+      setNotice(`${id} is on the map.`)
       refresh()
     } catch (error) {
       setProblem(messageOf(error))
@@ -228,43 +242,36 @@ export function ProjectsTab({
     () => (set?.value.projects ?? []).filter((p) => p.state !== 'published'),
     [set],
   )
-  const counts = useMemo(
-    () =>
-      Object.fromEntries(
-        FILTERS.map((f) => [f.key, projects.filter((p) => f.match(p.state)).length]),
-      ) as Record<Filter, number>,
-    [projects],
-  )
+  const counts = useMemo(() => {
+    const found: Record<Stage, number> = {
+      fetch: projects.length,
+      process: 0,
+      review: 0,
+      publish: 0,
+    }
+    for (const p of projects) found[stageOf(p)]++
+    return found
+  }, [projects])
   const shown = useMemo(() => {
     const words = query.trim().toLowerCase()
-    const match = FILTERS.find((f) => f.key === filter)!.match
     const list = projects.filter(
       (p) =>
-        match(p.state) &&
+        (picked === null || stageOf(p) === picked) &&
         (!words ||
           p.contract_id.toLowerCase().includes(words) ||
           (p.description ?? '').toLowerCase().includes(words)),
     )
     const sign = sort.down ? -1 : 1
-    return list.sort((x, y) => {
-      if (sort.key === 'contract_id') return sign * x.contract_id.localeCompare(y.contract_id)
-      if (sort.key === 'state')
-        return sign * (STATE_ORDER.indexOf(x.state) - STATE_ORDER.indexOf(y.state))
-      return sign * x.updated_at.localeCompare(y.updated_at)
-    })
-  }, [projects, filter, query, sort])
+    return list.sort((x, y) =>
+      sort.key === 'contract_id'
+        ? sign * x.contract_id.localeCompare(y.contract_id)
+        : sign * x.updated_at.localeCompare(y.updated_at),
+    )
+  }, [projects, picked, query, sort])
 
   if (!set && problem) return <p className={form.problem}>{problem}</p>
   if (!set) return <Skeleton label="Loading the projects" shape="table" count={6} />
 
-  const all = shown.length > 0 && shown.every((p) => ticked.has(p.contract_id))
-  const toggle = (id: string) =>
-    setTicked((old) => {
-      const next = new Set(old)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
   const sortBy = (key: SortKey) =>
     setSort((old) => ({ key, down: old.key === key ? !old.down : key === 'updated_at' }))
   const heading = (key: SortKey, label: string) => (
@@ -284,33 +291,33 @@ export function ProjectsTab({
           api={api}
           contractId={comparing}
           onClose={() => setComparing(null)}
-          onOpenProject={() => onOpen(comparing)}
+          onViewJson={() => openRecord(comparing)}
+        />
+      )}
+      {stepsFor && (
+        <StepsDrawer
+          key={stepsFor}
+          api={api}
+          contractId={stepsFor}
+          runner={runner}
+          onClose={() => setStepsFor(null)}
+          onReview={() => onOpen(stepsFor)}
         />
       )}
       {admin && (
         <aside className={styles.side}>
           <FetchPanel api={api} />
-          <RunCard api={api} runner={runner} />
         </aside>
       )}
       <div className={styles.projects}>
         {!admin && <RunnerSeen running={set.runner} />}
-        <div className={styles.tiles} role="group" aria-label="Show projects">
-          {FILTERS.filter((f) => f.key !== 'all').map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              className={styles.kpi}
-              aria-pressed={filter === f.key}
-              onClick={() => setFilter(filter === f.key ? 'all' : f.key)}
-            >
-              <span key={counts[f.key]} className={styles.kpiNumber}>
-                {counts[f.key]}
-              </span>
-              <span className={styles.kpiLabel}>{f.label}</span>
-            </button>
-          ))}
-        </div>
+        <StageFlow
+          counts={counts}
+          picked={picked}
+          onPick={setPicked}
+          fetching={fetching}
+          processing={runner.contractId !== null}
+        />
         {problem && (
           <p className={form.problem} role="alert">
             {problem}
@@ -336,20 +343,10 @@ export function ProjectsTab({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
-              {(filter !== 'all' || query.trim() !== '') && (
+              {(picked !== null || query.trim() !== '') && (
                 <span className={styles.showing} role="status">
                   Showing {shown.length} of {projects.length}
                 </span>
-              )}
-              {admin && (
-                <button
-                  type="button"
-                  className={page.primary}
-                  disabled={ticked.size === 0}
-                  onClick={() => void run([...ticked])}
-                >
-                  Run{ticked.size > 0 ? ` (${ticked.size})` : ''}
-                </button>
               )}
             </div>
             {shown.length === 0 ? (
@@ -359,7 +356,7 @@ export function ProjectsTab({
                   type="button"
                   className={styles.open}
                   onClick={() => {
-                    setFilter('all')
+                    setPicked(null)
                     setQuery('')
                   }}
                 >
@@ -371,23 +368,10 @@ export function ProjectsTab({
                 <table className={staff.table} aria-label="Projects in the working set">
                   <thead>
                     <tr>
-                      {admin && (
-                        <th>
-                          <input
-                            type="checkbox"
-                            aria-label="Tick every project"
-                            checked={all}
-                            onChange={() =>
-                              setTicked(all ? new Set() : new Set(shown.map((p) => p.contract_id)))
-                            }
-                          />
-                        </th>
-                      )}
                       {heading('contract_id', 'Contract ID')}
                       <th>Description</th>
                       <th>Changes</th>
-                      {heading('state', 'State')}
-                      <th>Red flags</th>
+                      <th>Action</th>
                       {heading('updated_at', 'Updated')}
                     </tr>
                   </thead>
@@ -397,13 +381,14 @@ export function ProjectsTab({
                         key={p.contract_id}
                         project={p}
                         admin={admin}
-                        ticked={ticked.has(p.contract_id)}
                         comparing={comparing === p.contract_id}
                         fresh={fresh.has(p.contract_id)}
-                        onTick={() => toggle(p.contract_id)}
+                        confirming={confirming === p.contract_id}
                         onCompare={() => setComparing(p.contract_id)}
-                        onRecord={() => openRecord(p.contract_id)}
-                        onOpen={() => onOpen(p.contract_id)}
+                        onProcess={() => void process(p.contract_id)}
+                        onSteps={() => setStepsFor(p.contract_id)}
+                        onReview={() => onOpen(p.contract_id)}
+                        onPublish={() => void publish(p.contract_id)}
                       />
                     ))}
                   </tbody>
@@ -417,78 +402,176 @@ export function ProjectsTab({
   )
 }
 
+/** The button for a project's next step: Process, then Review, then Publish. */
+function ActionButton({
+  project: p,
+  confirming,
+  onProcess,
+  onSteps,
+  onReview,
+  onPublish,
+}: {
+  project: WorkingItem
+  confirming: boolean
+  onProcess: () => void
+  onSteps: () => void
+  onReview: () => void
+  onPublish: () => void
+}) {
+  const label = (word: string) => `${word} ${p.contract_id}`
+  switch (p.state) {
+    case 'ready':
+      return (
+        <button
+          type="button"
+          className={styles.act}
+          data-tone="process"
+          aria-label={label('Process')}
+          onClick={onProcess}
+        >
+          Process
+        </button>
+      )
+    case 'failed':
+      return (
+        <button
+          type="button"
+          className={styles.act}
+          data-tone="retry"
+          aria-label={label('Retry')}
+          onClick={onProcess}
+        >
+          Retry
+        </button>
+      )
+    case 'queued':
+      return (
+        <button
+          type="button"
+          className={styles.act}
+          data-tone="wait"
+          aria-label={label('Waiting to process')}
+          onClick={onSteps}
+        >
+          <span className={styles.spinner} aria-hidden="true" />
+          Waiting
+        </button>
+      )
+    case 'running':
+      return (
+        <button
+          type="button"
+          className={styles.act}
+          data-tone="busy"
+          aria-label={label('Processing')}
+          onClick={onSteps}
+        >
+          <span className={styles.spinner} aria-hidden="true" />
+          Processing
+        </button>
+      )
+    case 'draft':
+      return (p.pending ?? 1) === 0 ? (
+        <button
+          type="button"
+          className={styles.act}
+          data-tone="publish"
+          data-confirming={confirming}
+          aria-label={label('Publish')}
+          onClick={onPublish}
+        >
+          {confirming ? 'Publish? Press again' : 'Publish'}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className={styles.act}
+          data-tone="review"
+          aria-label={label('Review')}
+          onClick={onReview}
+        >
+          Review
+        </button>
+      )
+    default:
+      return null
+  }
+}
+
 function ProjectRow({
   project: p,
   admin,
-  ticked,
   comparing,
   fresh,
-  onTick,
+  confirming,
   onCompare,
-  onRecord,
-  onOpen,
+  onProcess,
+  onSteps,
+  onReview,
+  onPublish,
 }: {
   project: WorkingItem
   admin: boolean
-  ticked: boolean
   comparing: boolean
   fresh: boolean
-  onTick: () => void
+  confirming: boolean
   onCompare: () => void
-  /** Open the project's fetched JSON in a new tab. */
-  onRecord: () => void
-  onOpen: () => void
+  onProcess: () => void
+  onSteps: () => void
+  onReview: () => void
+  onPublish: () => void
 }) {
-  const ran = ['draft', 'published'].includes(p.state)
   const changes = p.changes ?? []
   const summary = changes.length
     ? changes.map(changeLabel).join(', ')
     : COMPARISON_LABELS[p.comparison]
   return (
-    <tr className={styles.row} data-fresh={fresh} data-ticked={ticked} data-comparing={comparing}>
-      {admin && (
-        <td>
-          <input
-            type="checkbox"
-            aria-label={`Tick ${p.contract_id}`}
-            checked={ticked}
-            onChange={onTick}
-          />
-        </td>
-      )}
+    <tr className={styles.row} data-fresh={fresh} data-comparing={comparing}>
       <td>
-        <button
-          type="button"
-          className={styles.open}
-          onClick={admin && changes.length > 0 ? onRecord : onOpen}
-        >
-          {p.contract_id}
-        </button>
+        <span className={styles.id}>{p.contract_id}</span>
         {fresh && <span className={styles.found}>Just found</span>}
       </td>
       <td className={styles.description}>{p.description ?? 'Shown after its first run'}</td>
       <td>
-        {admin && changes.length > 0 ? (
-          <button
-            type="button"
-            className={styles.toggle}
-            aria-pressed={comparing}
-            aria-label={`Changes in ${p.contract_id}: ${summary}`}
-            onClick={onCompare}
-          >
-            {summary}
-            <span aria-hidden="true" className={styles.chevron} />
-          </button>
-        ) : (
-          summary
-        )}
+        <div className={styles.changes}>
+          <span>{summary}</span>
+          {admin && changes.length > 0 && (
+            <button
+              type="button"
+              className={styles.compare}
+              aria-pressed={comparing}
+              aria-label={`Changes in ${p.contract_id}: ${summary}`}
+              onClick={onCompare}
+            >
+              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                <path
+                  d="M2 5h10M9 2l3 3-3 3M14 11H4m3 3l-3-3 3-3"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              Compare
+            </button>
+          )}
+        </div>
       </td>
       <td>
-        <span className={styles.state} data-state={p.state}>
-          {STATE_LABELS[p.state]}
-        </span>
+        {admin ? (
+          <ActionButton
+            project={p}
+            confirming={confirming}
+            onProcess={onProcess}
+            onSteps={onSteps}
+            onReview={onReview}
+            onPublish={onPublish}
+          />
+        ) : (
+          STATE_LABELS[p.state]
+        )}
       </td>
-      <td>{ran ? p.red_flags : '—'}</td>
       <td>{shortDate(p.updated_at.slice(0, 10))}</td>
     </tr>
   )
