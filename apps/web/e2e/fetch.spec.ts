@@ -101,14 +101,18 @@ test('one button fetches new projects from DPWH into the Import Project tab', as
 
     // The two new projects appear in the list, with what changed, while the fetch goes on.
     for (const contractId of fresh) {
-      await expect(page.getByRole('button', { name: contractId })).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByRole('button', { name: contractId, exact: true })).toBeVisible({
+        timeout: 30_000,
+      })
     }
     await expect(page.getByRole('row').filter({ hasText: fresh[0] })).toContainText(
       'New to the map',
     )
-    await expect(card.getByRole('status')).toContainText('Done', { timeout: 30_000 })
-    await expect(card.getByRole('status')).toContainText(/Checked\s*2/)
-    await expect(card.getByRole('status')).toContainText(/New\s*2/)
+    await expect(card.getByRole('group', { name: 'The latest fetch' })).toContainText('Done', {
+      timeout: 30_000,
+    })
+    await expect(card.getByRole('group', { name: 'The latest fetch' })).toContainText(/Checked\s*2/)
+    await expect(card.getByRole('group', { name: 'The latest fetch' })).toContainText(/New\s*2/)
     // A finished fetch starts again from the button, it doesn't offer to carry on.
     await expect(card.getByRole('button', { name: 'Fetch from DPWH' })).toBeVisible()
 

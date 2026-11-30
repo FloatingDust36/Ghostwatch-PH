@@ -92,7 +92,7 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     await page.getByRole('tab', { name: 'Import Project' }).click()
     await page.getByLabel('Tick 21MD0026').check()
     await page.getByRole('button', { name: /Run the ticked projects/ }).click()
-    await page.getByRole('button', { name: '21MD0026' }).click()
+    await page.getByRole('button', { name: '21MD0026', exact: true }).click()
     const trail = page.getByRole('region', { name: 'Run trail' })
     await expect(trail).toContainText('Read the record', { timeout: 60_000 })
     // A scan, read in this browser.

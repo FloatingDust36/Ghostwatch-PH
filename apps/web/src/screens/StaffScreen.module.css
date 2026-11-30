@@ -20,61 +20,29 @@ form.card {
   font-weight: var(--weight-strong);
 }
 
+/* The Import Project dashboard uses the width of the screen. */
+main:has(> .home[data-wide='true']) {
+  max-width: 1680px;
+}
+
 .home {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 
-/* The page's head: who you are here, the tab's title, and what the tab is for. */
-.head {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-5) var(--space-5) var(--space-5) calc(var(--space-5) + 6px);
-  border-radius: var(--radius-xl);
-  /* Deep sea blue in both themes (the dark theme's accent is a light blue, for text on navy). */
-  --head-from: #1d4ea3;
-  --head-to: #102f68;
-  --head-ledge: #0b2250;
-  background:
-    radial-gradient(
-      circle at 100% 0%,
-      color-mix(in srgb, var(--sun) 22%, transparent),
-      transparent 42%
-    ),
-    linear-gradient(135deg, var(--head-from), var(--head-to));
-  color: #fff;
-  box-shadow: 0 4px 0 var(--head-ledge);
-  position: relative;
-  overflow: hidden;
-}
-
-:global(:root[data-theme='dark']) .head {
-  --head-from: #1e4a9c;
-  --head-to: #0f2557;
-  --head-ledge: #060f24;
-}
-
-/* A gold edge, the beam in the logo. */
-.head::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 6px;
-  background: var(--sun);
-}
-
-.kicker {
+/* The top bar: the tabs along a line, and who you are at the right. */
+.bar {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-label);
-  opacity: 0.9;
+  justify-content: space-between;
+  gap: var(--space-4);
+  border-bottom: var(--border) solid var(--edge);
 }
 
 .role {
-  padding: 2px var(--space-2);
+  flex: none;
+  padding: 2px var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--sun);
   color: var(--sun-ink);
@@ -82,26 +50,23 @@ form.card {
   font-weight: var(--weight-strong);
 }
 
-.head h1 {
-  margin: 0;
-  font-size: clamp(26px, 3vw, 34px);
-  font-weight: 1000;
-  line-height: var(--leading-title);
-}
-
-.lead {
-  max-width: 70ch;
-  margin: 0;
-  font-size: var(--text-md);
-  opacity: 0.92;
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The tabs: one row along a line, the open one underlined; it scrolls sideways on phones. */
 .tabs {
   display: flex;
+  min-width: 0;
   gap: var(--space-1);
   overflow-x: auto;
-  border-bottom: var(--border) solid var(--edge);
   scrollbar-width: none;
 }
 
@@ -137,7 +102,7 @@ form.card {
   position: absolute;
   left: var(--space-3);
   right: var(--space-3);
-  bottom: calc(-1 * var(--border));
+  bottom: 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
   background: var(--accent);

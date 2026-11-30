@@ -1,4 +1,4 @@
-"""Fetching documents politely (ADR 0003, hard rule 1): an honest User-Agent, at most one request
+"""Fetching documents politely (ADR 0003, ADR 0055): an honest User-Agent, at most one request
 every 2 seconds, a few retries with growing waits on temporary errors, and a full stop on anything
 that looks like a refusal. Each file is kept with a note of where and when it came from
 (hard rule 4) and never committed (hard rule 5)."""

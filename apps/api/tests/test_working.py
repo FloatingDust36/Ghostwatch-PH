@@ -58,6 +58,7 @@ def test_a_fetched_record_joins_the_list_only_if_new_or_changed_and_says_what(
     new = fetch_in(fresh, response_for(fresh))
     assert same.json()["comparison"] == "unchanged"
     assert moved.json()["comparison"] == "changed" and new.json()["comparison"] == "new"
+    assert moved.json()["changes"] and new.json()["changes"] == ["New to the map"]
     for answer in (
         fetch_in(fresh, json.dumps({"code": "SUCCESS", "data": [dpwh_response["data"]]}).encode()),
         fetch_in(fresh, b"PNG not json"),
@@ -69,7 +70,9 @@ def test_a_fetched_record_joins_the_list_only_if_new_or_changed_and_says_what(
     by_id = {p["contract_id"]: p for p in listed["projects"]}
     assert by_id[fresh]["comparison"] == "new" and by_id[fresh]["changes"] == ["New to the map"]
     assert by_id[fresh]["state"] == "ready"
-    assert {"status", "progress"} <= set(by_id["24MC0100"]["changes"])
+    moved_fields = {c.split(":")[0] for c in by_id["24MC0100"]["changes"]}
+    assert {"status", "progress"} <= moved_fields
+    assert all(" → " in c for c in by_id["24MC0100"]["changes"] if not c.startswith("Documents"))
     # The unchanged answer was only counted: it is kept nowhere.
     assert len(rows("imports", f"select=id&sha256=eq.{sha}")) == before  # the unchanged one: none
     stored = rows("imports", f"select=storage_path&contract_id=eq.{fresh}")[0]["storage_path"]

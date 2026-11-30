@@ -1,11 +1,10 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Skeleton } from '../components/Skeleton'
 import type { DocumentFinding } from '../api/documents'
 import {
   StaffError,
   type Comparison,
   type DocType,
-  type FetchState,
   type DraftDocument,
   type FactVerdict,
   type ReviewStatus,
@@ -27,7 +26,7 @@ import page from '../components/Page.module.css'
 import form from './ReportScreen.module.css'
 import styles from './AdminProjects.module.css'
 import staff from './StaffScreen.module.css'
-import { pauseFetch, startFetch, stopFetch, useFetchProgress } from '../state/dpwhFetch'
+import { FetchPanel } from './FetchPanel'
 
 /**
  * The admin screen's projects (A17, docs/specs/A17-import-run-publish.md): import records saved
@@ -116,7 +115,34 @@ function RunnerSeen({ running }: { running: boolean }) {
   )
 }
 
-/** The working set: fetch or import, tick, run. */
+type Filter = 'all' | 'ready' | 'working' | 'draft' | 'published' | 'failed'
+
+/** The tiles across the top: each counts a kind of project and, pressed, shows only those. */
+const FILTERS: { key: Filter; label: string; match: (state: WorkingState) => boolean }[] = [
+  { key: 'all', label: 'In the list', match: () => true },
+  { key: 'ready', label: 'Ready to run', match: (s) => s === 'ready' },
+  { key: 'working', label: 'Running', match: (s) => s === 'queued' || s === 'running' },
+  { key: 'draft', label: 'To review', match: (s) => s === 'draft' },
+  { key: 'published', label: 'Published', match: (s) => s === 'published' },
+  { key: 'failed', label: 'Failed', match: (s) => s === 'failed' },
+]
+
+type SortKey = 'contract_id' | 'state' | 'updated_at'
+const STATE_ORDER: WorkingState[] = ['ready', 'queued', 'running', 'draft', 'failed', 'published']
+
+/** A change as the API words it: "status: Ongoing → Completed", or just "New to the map". */
+const changeLabel = (change: string) => change.split(': ')[0]
+const changeDetail = (change: string) =>
+  change.includes(': ') ? change.slice(change.indexOf(': ') + 2) : null
+
+/** How long a newly found project keeps its highlight. */
+const FRESH_MS = 6000
+
+/**
+ * The Import Project dashboard: the fetch beside the list, tiles that count and filter it, a
+ * search, sortable columns, and a row that opens to show exactly what differs. The list is read
+ * again every few seconds, so runs move along on their own and new finds appear (highlighted).
+ */
 export function ProjectsTab({
   api,
   admin,
@@ -131,20 +157,46 @@ export function ProjectsTab({
   const [ticked, setTicked] = useState<Set<string>>(new Set())
   const [version, setVersion] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
+  const [filter, setFilter] = useState<Filter>('all')
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({
+    key: 'updated_at',
+    down: true,
+  })
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const [fresh, setFresh] = useState<Set<string>>(new Set())
+  const known = useRef<Set<string> | null>(null)
 
-  // The table refreshes every few seconds, so runs move along on their own.
   useEffect(() => {
     let live = true
+    const timers: number[] = []
     const load = () =>
       api
         .projects()
-        .then((value) => live && setSet({ value, runner: runnerSeen(value.worker_seen_at) }))
+        .then((value) => {
+          if (!live) return
+          setSet({ value, runner: runnerSeen(value.worker_seen_at) })
+          const ids = value.projects.map((p) => p.contract_id)
+          // The first read only learns what is there; after it, anything unseen is a new find.
+          const added = known.current ? ids.filter((id) => !known.current!.has(id)) : []
+          known.current = new Set(ids)
+          if (added.length) {
+            setFresh((old) => new Set([...old, ...added]))
+            timers.push(
+              window.setTimeout(
+                () => setFresh((old) => new Set([...old].filter((id) => !added.includes(id)))),
+                FRESH_MS,
+              ),
+            )
+          }
+        })
         .catch((error: unknown) => live && setProblem(messageOf(error)))
     void load()
     const timer = window.setInterval(() => void load(), 4000)
     return () => {
       live = false
       window.clearInterval(timer)
+      timers.forEach((id) => window.clearTimeout(id))
     }
   }, [api, version])
 
@@ -165,10 +217,37 @@ export function ProjectsTab({
     }
   }
 
+  const projects = useMemo(() => set?.value.projects ?? [], [set])
+  const counts = useMemo(
+    () =>
+      Object.fromEntries(
+        FILTERS.map((f) => [f.key, projects.filter((p) => f.match(p.state)).length]),
+      ) as Record<Filter, number>,
+    [projects],
+  )
+  const shown = useMemo(() => {
+    const words = query.trim().toLowerCase()
+    const match = FILTERS.find((f) => f.key === filter)!.match
+    const list = projects.filter(
+      (p) =>
+        match(p.state) &&
+        (!words ||
+          p.contract_id.toLowerCase().includes(words) ||
+          (p.description ?? '').toLowerCase().includes(words)),
+    )
+    const sign = sort.down ? -1 : 1
+    return list.sort((x, y) => {
+      if (sort.key === 'contract_id') return sign * x.contract_id.localeCompare(y.contract_id)
+      if (sort.key === 'state')
+        return sign * (STATE_ORDER.indexOf(x.state) - STATE_ORDER.indexOf(y.state))
+      return sign * x.updated_at.localeCompare(y.updated_at)
+    })
+  }, [projects, filter, query, sort])
+
   if (!set && problem) return <p className={form.problem}>{problem}</p>
   if (!set) return <Skeleton label="Loading the projects" shape="table" count={6} />
-  const projects = set.value.projects
-  const all = projects.length > 0 && projects.every((p) => ticked.has(p.contract_id))
+
+  const all = shown.length > 0 && shown.every((p) => ticked.has(p.contract_id))
   const toggle = (id: string) =>
     setTicked((old) => {
       const next = new Set(old)
@@ -176,11 +255,49 @@ export function ProjectsTab({
       else next.add(id)
       return next
     })
+  const toggleOpen = (id: string) =>
+    setOpen((old) => {
+      const next = new Set(old)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const sortBy = (key: SortKey) =>
+    setSort((old) => ({ key, down: old.key === key ? !old.down : key === 'updated_at' }))
+  const heading = (key: SortKey, label: string) => (
+    <th aria-sort={sort.key === key ? (sort.down ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" className={styles.sorter} onClick={() => sortBy(key)}>
+        {label}
+        <span aria-hidden="true">{sort.key === key ? (sort.down ? '↓' : '↑') : ''}</span>
+      </button>
+    </th>
+  )
 
   return (
     <div className={styles.workspace} data-solo={!admin}>
+      {admin && (
+        <aside className={styles.side}>
+          <FetchPanel api={api} />
+        </aside>
+      )}
       <div className={styles.projects}>
         {!admin && <RunnerSeen running={set.runner} />}
+        <div className={styles.tiles} role="group" aria-label="Show projects">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className={styles.kpi}
+              aria-pressed={filter === f.key}
+              onClick={() => setFilter(f.key)}
+            >
+              <span key={counts[f.key]} className={styles.kpiNumber}>
+                {counts[f.key]}
+              </span>
+              <span className={styles.kpiLabel}>{f.label}</span>
+            </button>
+          ))}
+        </div>
         {problem && (
           <p className={form.problem} role="alert">
             {problem}
@@ -197,8 +314,16 @@ export function ProjectsTab({
           </p>
         ) : (
           <>
-            {admin && (
-              <div className={staff.actions}>
+            <div className={styles.toolbar}>
+              <input
+                type="search"
+                className={styles.search}
+                placeholder="Search by contract ID or description"
+                aria-label="Search the projects"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              {admin && (
                 <button
                   type="button"
                   className={page.primary}
@@ -207,54 +332,68 @@ export function ProjectsTab({
                 >
                   Run the ticked projects{ticked.size > 0 ? ` (${ticked.size})` : ''}
                 </button>
+              )}
+            </div>
+            {shown.length === 0 ? (
+              <p className={styles.empty}>
+                No project matches.{' '}
+                <button
+                  type="button"
+                  className={styles.open}
+                  onClick={() => {
+                    setFilter('all')
+                    setQuery('')
+                  }}
+                >
+                  Show all
+                </button>
+              </p>
+            ) : (
+              <div className={staff.scroll}>
+                <table className={staff.table} aria-label="Projects in the working set">
+                  <thead>
+                    <tr>
+                      {admin && (
+                        <th>
+                          <input
+                            type="checkbox"
+                            aria-label="Tick every project"
+                            checked={all}
+                            onChange={() =>
+                              setTicked(all ? new Set() : new Set(shown.map((p) => p.contract_id)))
+                            }
+                          />
+                        </th>
+                      )}
+                      {heading('contract_id', 'Contract ID')}
+                      <th>Description</th>
+                      <th>What changed</th>
+                      {heading('state', 'State')}
+                      <th>Red flags</th>
+                      {heading('updated_at', 'Updated')}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((p) => (
+                      <ProjectRow
+                        key={p.contract_id}
+                        project={p}
+                        admin={admin}
+                        ticked={ticked.has(p.contract_id)}
+                        expanded={open.has(p.contract_id)}
+                        fresh={fresh.has(p.contract_id)}
+                        onTick={() => toggle(p.contract_id)}
+                        onToggle={() => toggleOpen(p.contract_id)}
+                        onOpen={() => onOpen(p.contract_id)}
+                      />
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
-            <div className={staff.scroll}>
-              <table className={staff.table} aria-label="Projects in the working set">
-                <thead>
-                  <tr>
-                    {admin && (
-                      <th>
-                        <input
-                          type="checkbox"
-                          aria-label="Tick every project"
-                          checked={all}
-                          onChange={() =>
-                            setTicked(all ? new Set() : new Set(projects.map((p) => p.contract_id)))
-                          }
-                        />
-                      </th>
-                    )}
-                    <th>Contract ID</th>
-                    <th>Description</th>
-                    <th>What changed</th>
-                    <th>State</th>
-                    <th>Red flags</th>
-                    <th>Updated</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {projects.map((p) => (
-                    <ProjectRow
-                      key={p.contract_id}
-                      project={p}
-                      admin={admin}
-                      ticked={ticked.has(p.contract_id)}
-                      onTick={() => toggle(p.contract_id)}
-                      onOpen={() => onOpen(p.contract_id)}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </>
         )}
       </div>
-      {admin && (
-        <aside className={styles.side}>
-          <FetchFromDpwh api={api} />
-        </aside>
-      )}
     </div>
   )
 }
@@ -263,155 +402,92 @@ function ProjectRow({
   project: p,
   admin,
   ticked,
+  expanded,
+  fresh,
   onTick,
+  onToggle,
   onOpen,
 }: {
   project: WorkingItem
   admin: boolean
   ticked: boolean
+  expanded: boolean
+  fresh: boolean
   onTick: () => void
+  onToggle: () => void
   onOpen: () => void
 }) {
   const ran = ['draft', 'published'].includes(p.state)
+  const changes = p.changes ?? []
+  const summary = changes.length
+    ? changes.map(changeLabel).join(', ')
+    : COMPARISON_LABELS[p.comparison]
   return (
-    <tr>
-      {admin && (
-        <td>
-          <input
-            type="checkbox"
-            aria-label={`Tick ${p.contract_id}`}
-            checked={ticked}
-            onChange={onTick}
-          />
-        </td>
-      )}
-      <td>
-        <button type="button" className={styles.open} onClick={onOpen}>
-          {p.contract_id}
-        </button>
-      </td>
-      <td className={styles.description}>{p.description ?? 'Shown after its first run'}</td>
-      <td>{p.changes?.length ? p.changes.join(', ') : COMPARISON_LABELS[p.comparison]}</td>
-      <td>
-        <span className={styles.state} data-state={p.state}>
-          {STATE_LABELS[p.state]}
-        </span>
-      </td>
-      <td>{ran ? p.red_flags : '—'}</td>
-      <td>{shortDate(p.updated_at.slice(0, 10))}</td>
-    </tr>
-  )
-}
-
-const number = new Intl.NumberFormat('en-PH')
-
-/** "How long ago" for the fetch's last news. */
-function ago(at: string | null): string {
-  if (!at) return 'not yet'
-  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 1000))
-  if (seconds < 60) return `${seconds} s ago`
-  if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`
-  return shortDate(at.slice(0, 10))
-}
-
-/**
- * Fetching from DPWH, one button (ADR 0054): the page reads the list through GhostWatch's own
- * Worker, checks each project's record (one request every 2 seconds, stopping at any check DPWH
- * shows), and the new and changed ones appear in the list below, with what changed, as they are
- * found. The progress shown is the running fetch's own, or the latest one's (checked every 5
- * seconds) after a reload.
- */
-function FetchFromDpwh({ api }: { api: StaffApi }) {
-  const mine = useFetchProgress()
-  const [saved, setSaved] = useState<FetchState | null>(null)
-
-  useEffect(() => {
-    let live = true
-    const load = () =>
-      api
-        .latestFetch()
-        .then((s) => live && setSaved(s))
-        .catch(() => {})
-    void load()
-    const timer = window.setInterval(() => void load(), 5000)
-    return () => {
-      live = false
-      window.clearInterval(timer)
-    }
-  }, [api])
-
-  const started = mine.running || mine.stopped !== null || mine.finished
-  const at = started ? mine.page : (saved?.last_page ?? 0)
-  const pages = started ? mine.pages : (saved?.total_pages ?? 0)
-  const read = started ? mine.read : (saved?.read ?? 0)
-  const checked = started ? mine.checked : (saved?.checked ?? 0)
-  const fresh = started ? mine.fresh : (saved?.new ?? 0)
-  const changed = started ? mine.changed : (saved?.changed ?? 0)
-  const share = pages ? Math.min(1, at / pages) : 0
-  const has = started || saved !== null
-  // After a stop (or a reload mid-way) a new fetch carries on; after a finished one it starts again.
-  const carryOn = mine.finished
-    ? false
-    : mine.stopped !== null || (saved !== null && !(saved.stopped ?? '').startsWith('Done'))
-
-  const news =
-    mine.running || mine.finished
-      ? mine.doing
-      : mine.stopped
-        ? `Stopped: ${mine.stopped}`
-        : saved?.stopped
-          ? `Stopped: ${saved.stopped}`
-          : saved?.last_at
-            ? `Last news ${ago(saved.last_at)}.`
-            : ''
-  const stats: [string, string][] = [
-    ['Page', pages ? `${number.format(at)} of ${number.format(pages)}` : number.format(at)],
-    ['Read', number.format(read)],
-    ['Checked', number.format(checked)],
-    ['New', number.format(fresh)],
-    ['Changed', number.format(changed)],
-  ]
-
-  return (
-    <section className={styles.fetchCard} aria-label="Fetch from DPWH">
-      <h2>Fetch from DPWH</h2>
-      <div className={styles.fetchActions}>
-        {!mine.running ? (
-          <button type="button" className={page.primary} onClick={() => void startFetch(api)}>
-            {carryOn ? 'Carry on' : 'Fetch from DPWH'}
-          </button>
-        ) : (
-          <>
-            <button
-              type="button"
-              className={page.secondary}
-              onClick={() => pauseFetch(!mine.paused)}
-            >
-              {mine.paused ? 'Resume' : 'Pause'}
-            </button>
-            <button type="button" className={page.secondary} onClick={stopFetch}>
-              Stop
-            </button>
-          </>
+    <Fragment>
+      <tr className={styles.row} data-fresh={fresh} data-ticked={ticked}>
+        {admin && (
+          <td>
+            <input
+              type="checkbox"
+              aria-label={`Tick ${p.contract_id}`}
+              checked={ticked}
+              onChange={onTick}
+            />
+          </td>
         )}
-      </div>
-      {has && (
-        <div className={styles.fetchState} role="status" aria-label="The latest fetch">
-          <div className={styles.fetchBar} aria-hidden="true">
-            <span style={{ width: `${share * 100}%` }} />
-          </div>
-          <dl className={styles.fetchStats}>
-            {stats.map(([label, value]) => (
-              <div key={label} data-wide={label === 'Page'}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          {news && <p className={styles.fetchNews}>{news}</p>}
-        </div>
+        <td>
+          <button type="button" className={styles.open} onClick={onOpen}>
+            {p.contract_id}
+          </button>
+          {fresh && <span className={styles.found}>Just found</span>}
+        </td>
+        <td className={styles.description}>{p.description ?? 'Shown after its first run'}</td>
+        <td>
+          <button
+            type="button"
+            className={styles.toggle}
+            aria-expanded={expanded}
+            aria-label={`What changed in ${p.contract_id}: ${summary}`}
+            onClick={onToggle}
+          >
+            <span aria-hidden="true" className={styles.chevron} data-open={expanded} />
+            {summary}
+          </button>
+        </td>
+        <td>
+          <span className={styles.state} data-state={p.state}>
+            {STATE_LABELS[p.state]}
+          </span>
+        </td>
+        <td>{ran ? p.red_flags : '—'}</td>
+        <td>{shortDate(p.updated_at.slice(0, 10))}</td>
+      </tr>
+      {expanded && (
+        <tr className={styles.detailRow}>
+          <td colSpan={admin ? 7 : 6}>
+            <div className={styles.detail}>
+              <p className={styles.detailTitle}>
+                {p.comparison === 'new'
+                  ? 'DPWH has this project; the map’s data does not.'
+                  : 'What the map has, then what DPWH says now.'}
+              </p>
+              {changes.length > 0 ? (
+                <ul>
+                  {changes.map((change) => (
+                    <li key={change}>
+                      <strong>{changeLabel(change)}</strong>
+                      {changeDetail(change) && <span>{changeDetail(change)}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={styles.detailNone}>No detail was kept for this one.</p>
+              )}
+            </div>
+          </td>
+        </tr>
       )}
-    </section>
+    </Fragment>
   )
 }
 

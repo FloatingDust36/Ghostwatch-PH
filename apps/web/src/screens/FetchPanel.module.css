@@ -1,0 +1,416 @@
+/* The fetch panel: a column that keeps in view, and everything the fetch does moves in it. */
+
+.panel {
+  composes: tile from '../styles/tile.module.css';
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+/* Live / Paused / Done / Idle, with a dot that pulses while the fetch goes. */
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+}
+
+.live > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.live[data-live='live'] {
+  color: var(--accent);
+}
+
+.live[data-live='live'] > span {
+  background: var(--accent);
+  animation: pulse 1.2s ease-out infinite;
+}
+
+.live[data-live='paused'] > span {
+  background: var(--b1);
+}
+
+.live[data-live='done'] > span {
+  background: var(--accent);
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--edge);
+}
+
+/* What it is doing this moment: a ring that turns while a request is out, and the wait before the
+   next one filling across the 2 seconds. */
+.now {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.nowTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid var(--edge);
+  border-top-color: var(--accent);
+  animation: turn 0.8s linear infinite;
+}
+
+.now[data-phase='waiting'] .spinner {
+  animation-duration: 2.4s;
+  opacity: 0.55;
+}
+
+.now[data-phase='idle'] .spinner {
+  animation: none;
+  opacity: 0.35;
+}
+
+@keyframes turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.pace {
+  position: relative;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.pace > span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+/* Waiting: fills across the time until the next request. */
+.pace > span[data-phase='waiting'] {
+  animation: fill-pace linear both;
+}
+
+/* A request is out: a band sweeps across until the answer comes. */
+.pace > span[data-phase='asking'] {
+  width: 40%;
+  animation: sweep 0.9s ease-in-out infinite alternate;
+}
+
+.pace > span[data-phase='idle'] {
+  transform: scaleX(0);
+}
+
+@keyframes fill-pace {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes sweep {
+  from {
+    left: 0;
+  }
+  to {
+    left: 60%;
+  }
+}
+
+/* How far down DPWH's list it has got; moving stripes while it runs. */
+.bar {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: inherit;
+  background: var(--cta);
+  transition: width 400ms ease-out;
+}
+
+.bar[data-live='live'] > span {
+  background-image: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.28) 25%,
+    transparent 25% 50%,
+    rgb(255 255 255 / 0.28) 50% 75%,
+    transparent 75%
+  );
+  background-size: 18px 18px;
+  animation: stripes 0.8s linear infinite;
+}
+
+@keyframes stripes {
+  to {
+    background-position: 18px 0;
+  }
+}
+
+.stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.stats > div {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+}
+
+.stats > div[data-wide='true'] {
+  grid-column: 1 / -1;
+}
+
+.stats dt {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.stats dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A number that changes pops once. */
+.pop {
+  animation: pop 320ms ease-out;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1.18);
+    color: var(--accent);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.news {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.news[data-stopped='true'] {
+  color: var(--text);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border-left: 4px solid var(--b1);
+  background: var(--raised);
+}
+
+/* The request rate against DPWH's limit, and what is left. */
+.meter {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.meter strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.feedTitle {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Every request, newest first; each slides in as it is sent and settles when it is answered. */
+.feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+  max-height: 22rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  animation: feed-in 280ms ease-out both;
+  transition: background-color 400ms;
+}
+
+.line[data-outcome='changed'],
+.line[data-outcome='new'] {
+  background: color-mix(in srgb, var(--accent) 10%, var(--raised));
+}
+
+.line[data-outcome='error'] {
+  background: color-mix(in srgb, var(--b2) 12%, var(--raised));
+}
+
+@keyframes feed-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.lineText p {
+  margin: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.lineText strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.word {
+  margin-left: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.lineDetail {
+  color: var(--muted);
+  font-size: var(--text-xs) !important;
+}
+
+.lineTime {
+  font-size: var(--text-xs);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The dot that says how a request went: a turning ring while asking, then a settled mark. */
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--faint);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.mark[data-outcome='asking'] {
+  background: transparent;
+  border: 3px solid var(--edge);
+  border-top-color: var(--accent);
+  animation: turn 0.8s linear infinite;
+}
+
+.mark[data-outcome='read'] {
+  background: var(--accent);
+}
+
+.mark[data-outcome='new'] {
+  background: var(--accent);
+}
+
+.mark[data-outcome='changed'] {
+  background: var(--b1);
+}
+
+.mark[data-outcome='error'] {
+  background: var(--b2);
+}
+
+.mark[data-outcome='unchanged'] {
+  background: var(--edge);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .mark[data-outcome='asking'],
+  .live[data-live='live'] > span,
+  .bar[data-live='live'] > span,
+  .pace > span,
+  .pop,
+  .line {
+    animation: none;
+  }
+
+  .pace > span[data-phase='waiting'] {
+    transform: scaleX(1);
+    opacity: 0.4;
+  }
+}

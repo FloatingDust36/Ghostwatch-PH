@@ -1,4 +1,4 @@
-"""Asking DPWH's Transparency API politely (hard rule 1, ADR 0003, ADR 0038): an honest name, at
+"""Asking DPWH's Transparency API politely (ADR 0003, ADR 0038, ADR 0055): an honest name, at
 most one request every 2 seconds, and a full stop at anything that looks like Cloudflare's
 challenge or a refusal. Nothing here tries to get past a check; when DPWH challenges, the caller
 stops and says so.

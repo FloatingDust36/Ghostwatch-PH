@@ -6,8 +6,8 @@
  *   GET /dpwh/record/{contractId}   one project's record
  *
  * Every request needs a fetch key (header X-GhostWatch-Fetch-Key) that GhostWatch's API issued to
- * a signed-in administrator, and is checked with the API. The Worker asks DPWH politely (hard rule
- * 1): an honest name, nothing disguised, one request at a time per call (the page doing the fetch
+ * a signed-in administrator, and is checked with the API. The Worker asks DPWH politely (ADR
+ * 0055): an honest name, nothing disguised, one request at a time per call (the page doing the fetch
  * waits 2 seconds between calls), and it stops at the first answer that isn't DPWH's data (a
  * check, a refusal, an error), passing that on instead of trying again or another way.
  */

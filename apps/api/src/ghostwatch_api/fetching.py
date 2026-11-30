@@ -72,17 +72,31 @@ def _same(a: Any, b: Any) -> bool:
         )
 
 
+def _shown(value: Any) -> str:
+    """A value as a person reads it in "what changed": numbers with separators, dates by day."""
+    if value in (None, ""):
+        return "none"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, int | float):
+        return f"{value:,.2f}".removesuffix(".00")
+    return str(value)[:10] if str(value)[:4].isdigit() and "-" in str(value)[:8] else str(value)
+
+
 def what_changed(record: dict, comparison: str) -> list[str]:
-    """In words, how a fetched record differs from the map's data."""
+    """In words, how a fetched record differs from the map's data: "status: Ongoing →
+    Completed" for each compared field that moved (what the map has, then what DPWH has now)."""
     if comparison == "new":
         return ["New to the map"]
     on_map = map_record(record["contractId"].upper())
     if on_map is None:
         return ["New to the map"]
     named = [
-        label for raw, field, label in COMPARED if not _same(record.get(raw), on_map.get(field))
+        f"{label}: {_shown(on_map.get(field))} → {_shown(record.get(raw))}"
+        for raw, field, label in COMPARED
+        if not _same(record.get(raw), on_map.get(field))
     ]
-    return named or ["Documents, bidders, or places"]
+    return named or ["Documents, bidders, or places: none of the compared fields differ"]
 
 
 class Stop(BaseModel):
@@ -176,14 +190,16 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
         verdict = db.rpc(
             "judge_record", {"p_contract_id": contract_id, "p_fingerprint": fingerprint(flat)}
         )
-        result: dict = {"contract_id": contract_id, "comparison": verdict}
+        result: dict = {"contract_id": contract_id, "comparison": verdict, "changes": []}
         if verdict != "unchanged":
+            changes = what_changed(flat, verdict)
             result = import_answer(
                 db, fetch["started_by"], f"{contract_id}.json", body.answer.encode("utf-8"),
-                changes=what_changed(flat, verdict),
+                changes=changes,
             )  # fmt: skip
             if "error" in result:
                 raise HTTPException(422, result["error"])
+            result["changes"] = changes
         db.rpc(
             "fetch_checked",
             {

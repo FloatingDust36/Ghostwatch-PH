@@ -18,6 +18,16 @@ import type { StaffApi } from '../api/staff'
  * and carried on at any time.
  */
 
+/** One line of the live feed: a request sent to DPWH, and what came of it. */
+export type Outcome = 'asking' | 'read' | 'unchanged' | 'new' | 'changed' | 'error'
+export interface Activity {
+  id: number
+  at: number
+  label: string
+  detail: string
+  outcome: Outcome
+}
+
 export interface FetchProgress {
   running: boolean
   paused: boolean
@@ -34,6 +44,16 @@ export interface FetchProgress {
   fresh: number
   changed: number
   waiting: number
+  /** Between requests (the pace bar fills), asking DPWH (a request is out), or neither. */
+  phase: 'idle' | 'waiting' | 'asking'
+  /** How long the current wait is, and which wait it is (a new one restarts the bar). */
+  waitMs: number
+  cycle: number
+  /** Requests sent to DPWH since the button was pressed, and when. */
+  requests: number
+  startedAt: number | null
+  /** The newest requests first, kept short. */
+  activity: Activity[]
 }
 
 const PAGE_SIZE = 500
@@ -53,7 +73,14 @@ const IDLE: FetchProgress = {
   fresh: 0,
   changed: 0,
   waiting: 0,
+  phase: 'idle',
+  waitMs: 0,
+  cycle: 0,
+  requests: 0,
+  startedAt: null,
+  activity: [],
 }
+const FEED_LENGTH = 40
 
 let current: FetchProgress = IDLE
 const listeners = new Set<() => void>()
@@ -73,15 +100,31 @@ export const subscribeFetch = (listener: () => void) => {
 }
 export const fetchSnapshot = (): FetchProgress => current
 
+let seq = 0
+/** A request goes into the live feed, asking; `settle` writes what came of it. */
+function note(label: string, detail: string): number {
+  const id = ++seq
+  const line: Activity = { id, at: Date.now(), label, detail, outcome: 'asking' }
+  show({ activity: [line, ...current.activity].slice(0, FEED_LENGTH) })
+  return id
+}
+function settle(id: number, outcome: Outcome, detail: string) {
+  show({ activity: current.activity.map((a) => (a.id === id ? { ...a, outcome, detail } : a)) })
+}
+
 export function pauseFetch(paused: boolean) {
   pausedNow = paused
-  show({ paused, doing: paused ? 'Paused.' : current.doing })
+  show({
+    paused,
+    phase: paused ? 'idle' : current.phase,
+    doing: paused ? 'Paused.' : current.doing,
+  })
 }
 
 export function stopFetch() {
   run++
   pausedNow = false
-  show({ running: false, paused: false, doing: '', stopped: 'Stopped by you.' })
+  show({ running: false, paused: false, phase: 'idle', doing: '', stopped: 'Stopped by you.' })
 }
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -100,7 +143,7 @@ interface DpwhList {
 export async function startFetch(api: StaffApi): Promise<void> {
   const mine = ++run
   pausedNow = false
-  current = { ...IDLE, running: true, doing: 'Starting…' }
+  current = { ...IDLE, running: true, doing: 'Starting…', startedAt: Date.now() }
   show({})
   const live = () => run === mine
 
@@ -125,31 +168,45 @@ export async function startFetch(api: StaffApi): Promise<void> {
     return (await response.json()) as T
   }
 
-  // One request to DPWH (through our Worker), 2 seconds after the last: its answer, or a stop.
+  // One request to DPWH (through our Worker), 2 seconds after the last: its answer (with its line
+  // in the live feed, to settle), or a stop.
   let last = 0
-  const dpwh = async (path: string): Promise<{ text: string; json: unknown }> => {
+  const dpwh = async (
+    path: string,
+    label: string,
+  ): Promise<{ text: string; json: unknown; entry: number }> => {
     while (pausedNow && live()) await sleep(300)
     if (!live()) throw new Stop('Stopped by you.')
     const wait = last + PACE_MS - Date.now()
-    if (wait > 0) await sleep(wait)
+    if (wait > 0) {
+      show({ phase: 'waiting', waitMs: wait, cycle: current.cycle + 1 })
+      await sleep(wait)
+      if (!live()) throw new Stop('Stopped by you.')
+    }
     last = Date.now()
+    show({ phase: 'asking', requests: current.requests + 1 })
+    const entry = note(label, 'Asking DPWH…')
+    const stop = (reason: string) => {
+      settle(entry, 'error', reason)
+      return new Stop(reason)
+    }
     let response: Response
     try {
       response = await fetch(path, { headers: { 'X-GhostWatch-Fetch-Key': key } })
     } catch {
-      throw new Stop('The connection failed. Check it and carry on.')
+      throw stop('The connection failed. Check it and carry on.')
     }
     const text = await response.text()
     if (!response.ok) {
-      let stop = ''
+      let reason = ''
       try {
-        stop = (JSON.parse(text) as { stop?: string }).stop ?? ''
+        reason = (JSON.parse(text) as { stop?: string }).stop ?? ''
       } catch {
         // not ours: below
       }
-      throw new Stop(stop || `The fetch stopped (${response.status}).`)
+      throw stop(reason || `The fetch stopped (${response.status}).`)
     }
-    return { text, json: JSON.parse(text) as unknown }
+    return { text, json: JSON.parse(text) as unknown, entry }
   }
 
   try {
@@ -180,7 +237,11 @@ export async function startFetch(api: StaffApi): Promise<void> {
     while (live()) {
       if (queue.length < KEEP_AHEAD && hasNext) {
         show({ doing: `Reading page ${page.toLocaleString('en-PH')} of the list…` })
-        const listed = (await dpwh(`/dpwh/list?page=${page}&limit=${PAGE_SIZE}`)).json as DpwhList
+        const got = await dpwh(
+          `/dpwh/list?page=${page}&limit=${PAGE_SIZE}`,
+          `List page ${page.toLocaleString('en-PH')}`,
+        )
+        const listed = got.json as DpwhList
         const summaries = listed.data?.data ?? []
         const pagination = listed.data?.pagination ?? {}
         const answer = await gw<{ fetch: string[]; likely: string[] }>('/dpwh/fetch/page', {
@@ -200,6 +261,11 @@ export async function startFetch(api: StaffApi): Promise<void> {
           if (summary) queue.push({ id, summary })
         }
         hasNext = Boolean(pagination.hasNext)
+        settle(
+          got.entry,
+          'read',
+          `${summaries.length.toLocaleString('en-PH')} projects · ${answer.fetch.length.toLocaleString('en-PH')} to check`,
+        )
         show({
           page,
           pages: pagination.totalPages ?? current.pages,
@@ -213,12 +279,19 @@ export async function startFetch(api: StaffApi): Promise<void> {
       const next = queue.shift()
       if (!next) break
       show({ doing: `Checking ${next.id}…`, waiting: queue.length })
-      const whole = await dpwh(`/dpwh/record/${encodeURIComponent(next.id)}`)
+      const whole = await dpwh(`/dpwh/record/${encodeURIComponent(next.id)}`, next.id)
       try {
-        const result = await gw<{ comparison: string }>('/dpwh/fetch/record', {
+        const result = await gw<{ comparison: string; changes?: string[] }>('/dpwh/fetch/record', {
           summary: next.summary,
           answer: whole.text,
         })
+        settle(
+          whole.entry,
+          result.comparison === 'new' || result.comparison === 'changed'
+            ? result.comparison
+            : 'unchanged',
+          result.changes?.length ? result.changes.join(' · ') : 'Matches the map',
+        )
         show({
           checked: current.checked + 1,
           fresh: current.fresh + (result.comparison === 'new' ? 1 : 0),
@@ -226,6 +299,7 @@ export async function startFetch(api: StaffApi): Promise<void> {
         })
       } catch (error) {
         if (error instanceof Stop && /key|401/i.test(error.message)) throw error
+        settle(whole.entry, 'error', error instanceof Error ? error.message : 'Not kept')
         show({ doing: `${next.id}: ${error instanceof Error ? error.message : 'not kept'}` })
         await sleep(1500)
       }
@@ -238,6 +312,7 @@ export async function startFetch(api: StaffApi): Promise<void> {
       }
       show({
         running: false,
+        phase: 'idle',
         finished: true,
         stopped: null,
         doing: `Done: ${current.checked.toLocaleString('en-PH')} checked, ${current.fresh.toLocaleString('en-PH')} new and ${current.changed.toLocaleString('en-PH')} changed are in the list.`,
@@ -251,7 +326,7 @@ export async function startFetch(api: StaffApi): Promise<void> {
     } catch {
       // best effort
     }
-    show({ running: false, paused: false, doing: '', stopped: reason })
+    show({ running: false, paused: false, phase: 'idle', doing: '', stopped: reason })
   }
 }
 

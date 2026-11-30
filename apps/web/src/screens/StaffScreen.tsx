@@ -110,20 +110,6 @@ const TAB_LABELS: Record<Tab, string> = {
   audit: 'Audit log',
 }
 
-/** What each tab is for, under its title. */
-function tabLead(tab: Tab): string {
-  switch (tab) {
-    case 'queue':
-      return 'Citizen reports waiting for a reviewer. Remove anything that could identify someone, then publish it or say why not.'
-    case 'projects':
-      return 'Import projects from DPWH, run them, check what was found, and publish them to the map.'
-    case 'team':
-      return 'Who can review and publish: invite people, change their role, or remove their access.'
-    case 'audit':
-      return 'Everything watchers did, newest first: sign-ins, reports, projects, and team changes.'
-  }
-}
-
 function StaffHome({
   token,
   onMe,
@@ -205,38 +191,34 @@ function StaffHome({
   const tabs: Tab[] = ['queue', ...(admin ? (['projects', 'team', 'audit'] as Tab[]) : [])]
   const waiting = queue?.length ?? null
   return (
-    <div className={styles.home}>
-      <header className={styles.head}>
-        <p className={styles.kicker}>
-          <span className={styles.role} data-role={me.role}>
-            {admin ? 'Administrator' : 'Reviewer'}
-          </span>
-          Watchers
-        </p>
-        <h1>{TAB_LABELS[tab]}</h1>
-        <p className={styles.lead}>{tabLead(tab)}</p>
-      </header>
-      <div className={styles.tabs} role="tablist" aria-label="Watcher work">
-        {tabs.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            aria-selected={tab === name}
-            onClick={() => {
-              setTab(name)
-              setOpened(null)
-              setOpenedProject(null)
-            }}
-          >
-            {TAB_LABELS[name]}
-            {name === 'queue' && waiting !== null && waiting > 0 && (
-              <span className={styles.count} aria-label={`${waiting} waiting`}>
-                {waiting}
-              </span>
-            )}
-          </button>
-        ))}
+    <div className={styles.home} data-wide={tab === 'projects' && openedProject === null}>
+      <div className={styles.bar}>
+        <h1 className={styles.srOnly}>{TAB_LABELS[tab]}</h1>
+        <div className={styles.tabs} role="tablist" aria-label="Watcher work">
+          {tabs.map((name) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              aria-selected={tab === name}
+              onClick={() => {
+                setTab(name)
+                setOpened(null)
+                setOpenedProject(null)
+              }}
+            >
+              {TAB_LABELS[name]}
+              {name === 'queue' && waiting !== null && waiting > 0 && (
+                <span className={styles.count} aria-label={`${waiting} waiting`}>
+                  {waiting}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <span className={styles.role} data-role={me.role}>
+          {admin ? 'Administrator' : 'Reviewer'}
+        </span>
       </div>
       {/* Keyed by what is shown, so each tab and each opened report fades in. */}
       <div key={`${tab}-${opened ?? ''}-${openedProject ?? ''}`} className={styles.panel}>
