@@ -49,6 +49,7 @@ function show(change: Partial<RunnerStatus>) {
 
 /** The steps of one run, each with the newest sign-in, while the page still wants to run. */
 async function drive(runId: number, contractId: string) {
+  show({ doing: 'starting the run', contractId })
   let step: RunNext = await latestApi!.nextStep(runId)
   while (users > 0 && step.step !== 'done' && step.step !== 'stopped') {
     const api = latestApi!

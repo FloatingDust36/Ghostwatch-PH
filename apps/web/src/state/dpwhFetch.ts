@@ -37,21 +37,20 @@ export interface FetchProgress {
   stopped: string | null
   /** Stopped at the end of the list, not by a problem. */
   finished: boolean
+  /** The page of DPWH's list being worked, and how many pages the list has. */
   page: number
   pages: number
-  read: number
+  /** Of that page's projects, how many are dealt with (checked, or already checked before). */
+  pageDone: number
+  pageSize: number
   checked: number
   fresh: number
   changed: number
-  waiting: number
   /** Between requests (the pace bar fills), asking DPWH (a request is out), or neither. */
   phase: 'idle' | 'waiting' | 'asking'
   /** How long the current wait is, and which wait it is (a new one restarts the bar). */
   waitMs: number
   cycle: number
-  /** Requests sent to DPWH since the button was pressed, and when. */
-  requests: number
-  startedAt: number | null
   /** The newest requests first, kept short. */
   activity: Activity[]
 }
@@ -68,19 +67,24 @@ const IDLE: FetchProgress = {
   finished: false,
   page: 0,
   pages: 0,
-  read: 0,
+  pageDone: 0,
+  pageSize: 0,
   checked: 0,
   fresh: 0,
   changed: 0,
-  waiting: 0,
   phase: 'idle',
   waitMs: 0,
   cycle: 0,
-  requests: 0,
-  startedAt: null,
   activity: [],
 }
 const FEED_LENGTH = 40
+/** A project already in the list that a fetch leaves as it is, in words. */
+const KEPT_WORDS: Record<string, string> = {
+  queued: 'waiting to run',
+  running: 'running',
+  draft: 'in review',
+  published: 'published',
+}
 
 let current: FetchProgress = IDLE
 const listeners = new Set<() => void>()
@@ -143,7 +147,7 @@ interface DpwhList {
 export async function startFetch(api: StaffApi): Promise<void> {
   const mine = ++run
   pausedNow = false
-  current = { ...IDLE, running: true, doing: 'Starting…', startedAt: Date.now() }
+  current = { ...IDLE, running: true, doing: 'Starting…' }
   show({})
   const live = () => run === mine
 
@@ -184,7 +188,7 @@ export async function startFetch(api: StaffApi): Promise<void> {
       if (!live()) throw new Stop('Stopped by you.')
     }
     last = Date.now()
-    show({ phase: 'asking', requests: current.requests + 1 })
+    show({ phase: 'asking' })
     const entry = note(label, 'Asking DPWH…')
     const stop = (reason: string) => {
       settle(entry, 'error', reason)
@@ -215,7 +219,6 @@ export async function startFetch(api: StaffApi): Promise<void> {
     const state = await gw<{
       last_page: number
       total_pages: number | null
-      read: number
       checked: number
       new: number
       changed: number
@@ -225,14 +228,15 @@ export async function startFetch(api: StaffApi): Promise<void> {
     show({
       page: Math.max(0, page - 1),
       pages: state.total_pages ?? 0,
-      read: state.read,
       checked: state.checked,
       fresh: state.new,
       changed: state.changed,
       doing: 'Reading the list…',
     })
 
-    const queue: { id: string; summary: Summary }[] = []
+    const queue: { id: string; summary: Summary; page: number }[] = []
+    // For each page read: how many projects it holds and how many are dealt with.
+    const pageStats = new Map<number, { size: number; done: number }>()
     let hasNext = true
     while (live()) {
       if (queue.length < KEEP_AHEAD && hasNext) {
@@ -256,43 +260,63 @@ export async function startFetch(api: StaffApi): Promise<void> {
           ...answer.likely,
           ...answer.fetch.filter((id) => !answer.likely.includes(id)),
         ]
+        let wanted = 0
         for (const id of ordered) {
           const summary = byId.get(id)
-          if (summary) queue.push({ id, summary })
+          if (summary) {
+            queue.push({ id, summary, page })
+            wanted++
+          }
         }
+        // Those already checked before count as dealt with at once.
+        pageStats.set(page, { size: summaries.length, done: summaries.length - wanted })
         hasNext = Boolean(pagination.hasNext)
         settle(
           got.entry,
           'read',
-          `${summaries.length.toLocaleString('en-PH')} projects · ${answer.fetch.length.toLocaleString('en-PH')} to check`,
+          `${summaries.length.toLocaleString('en-PH')} ${summaries.length === 1 ? 'project' : 'projects'} · ${answer.fetch.length.toLocaleString('en-PH')} to check`,
         )
-        show({
-          page,
-          pages: pagination.totalPages ?? current.pages,
-          // A page seen again isn't counted twice (the API counts each page once).
-          read: page > state.last_page ? current.read + summaries.length : current.read,
-          waiting: queue.length,
-        })
+        const first = pageStats.get(page)!
+        // Until a record of this page is being checked, the tiles show the page just read.
+        if (!queue.some((q) => q.page !== page)) {
+          show({ page, pageDone: first.done, pageSize: first.size })
+        }
+        show({ pages: pagination.totalPages ?? current.pages })
         page += 1
         continue
       }
       const next = queue.shift()
       if (!next) break
-      show({ doing: `Checking ${next.id}…`, waiting: queue.length })
+      const mineStats = pageStats.get(next.page)!
+      show({
+        doing: `Checking ${next.id}…`,
+        page: next.page,
+        pageDone: mineStats.done,
+        pageSize: mineStats.size,
+      })
       const whole = await dpwh(`/dpwh/record/${encodeURIComponent(next.id)}`, next.id)
       try {
-        const result = await gw<{ comparison: string; changes?: string[] }>('/dpwh/fetch/record', {
-          summary: next.summary,
-          answer: whole.text,
-        })
+        const result = await gw<{ comparison: string; changes?: string[]; kept?: string }>(
+          '/dpwh/fetch/record',
+          {
+            summary: next.summary,
+            answer: whole.text,
+          },
+        )
         settle(
           whole.entry,
           result.comparison === 'new' || result.comparison === 'changed'
             ? result.comparison
             : 'unchanged',
-          result.changes?.length ? result.changes.join(' · ') : 'Matches the map',
+          result.kept
+            ? `Already in the list (${KEPT_WORDS[result.kept] ?? result.kept})`
+            : result.changes?.length
+              ? result.changes.join(' · ')
+              : 'Matches the map',
         )
+        mineStats.done++
         show({
+          pageDone: mineStats.done,
           checked: current.checked + 1,
           fresh: current.fresh + (result.comparison === 'new' ? 1 : 0),
           changed: current.changed + (result.comparison === 'changed' ? 1 : 0),
@@ -300,7 +324,11 @@ export async function startFetch(api: StaffApi): Promise<void> {
       } catch (error) {
         if (error instanceof Stop && /key|401/i.test(error.message)) throw error
         settle(whole.entry, 'error', error instanceof Error ? error.message : 'Not kept')
-        show({ doing: `${next.id}: ${error instanceof Error ? error.message : 'not kept'}` })
+        mineStats.done++
+        show({
+          pageDone: mineStats.done,
+          doing: `${next.id}: ${error instanceof Error ? error.message : 'not kept'}`,
+        })
         await sleep(1500)
       }
     }

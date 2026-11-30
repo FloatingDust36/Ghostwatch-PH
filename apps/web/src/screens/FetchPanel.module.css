@@ -22,57 +22,72 @@
   font-weight: var(--weight-strong);
 }
 
-/* Live / Paused / Done / Idle, with a dot that pulses while the fetch goes. */
-.live {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 2px var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--raised);
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-strong);
-}
-
-.live > span {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--faint);
-}
-
-.live[data-live='live'] {
-  color: var(--accent);
-}
-
-.live[data-live='live'] > span {
-  background: var(--accent);
-  animation: pulse 1.2s ease-out infinite;
-}
-
-.live[data-live='paused'] > span {
-  background: var(--b1);
-}
-
-.live[data-live='done'] > span {
-  background: var(--accent);
-}
-
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 8px transparent;
-  }
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* The panel's buttons: each colour says what it does (go: the main colour; pause: amber; stop:
+   red), with a small picture beside the word, and the same raised look as the other buttons. */
+.control {
+  composes: press from '../styles/tile.module.css';
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-lg);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.icon {
+  flex: none;
+}
+
+.pause,
+.stop {
+  border: var(--border) solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 16%, var(--surface));
+  color: var(--tone-ink);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--tone) 55%, var(--edge));
+}
+
+.pause:active,
+.stop:active {
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--tone) 55%, var(--edge));
+}
+
+.pause {
+  --tone: var(--b1);
+  --tone-ink: #7a4a00;
+}
+
+.stop {
+  --tone: var(--b2);
+  --tone-ink: #a3200e;
+}
+
+:global(:root[data-theme='dark']) .pause {
+  --tone-ink: #ffd466;
+}
+
+:global(:root[data-theme='dark']) .stop {
+  --tone-ink: #ff8a73;
+}
+
+.control:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.control.pause:not(:disabled):hover,
+.control.stop:not(:disabled):hover {
+  background: color-mix(in srgb, var(--tone) 26%, var(--surface));
 }
 
 .body {
@@ -220,8 +235,11 @@
   background: var(--raised);
 }
 
-.stats > div[data-wide='true'] {
-  grid-column: 1 / -1;
+/* On a phone each of the two longer ones gets its own row. */
+@media (max-width: 520px) {
+  .stats > div:nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
 }
 
 .stats dt {
@@ -264,20 +282,6 @@
   border-radius: var(--radius-md);
   border-left: 4px solid var(--b1);
   background: var(--raised);
-}
-
-/* The request rate against DPWH's limit, and what is left. */
-.meter {
-  margin: 0;
-  display: grid;
-  gap: 2px;
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
-
-.meter strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 
 .feedTitle {
@@ -401,7 +405,6 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner,
   .mark[data-outcome='asking'],
-  .live[data-live='live'] > span,
   .bar[data-live='live'] > span,
   .pace > span,
   .pop,

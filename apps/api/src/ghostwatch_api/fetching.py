@@ -14,10 +14,11 @@ import json
 import secrets
 from typing import Annotated, Any
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from ghostwatch_core.dpwh import (
     CONTRACT_ID,
     NotAProject,
+    comparable,
     fingerprint,
     flatten,
     summary_fingerprint,
@@ -26,11 +27,12 @@ from pydantic import BaseModel, Field
 
 from ghostwatch_api.auth import staff_member
 from ghostwatch_api.projects import projects
-from ghostwatch_api.runs import map_record
+from ghostwatch_api.runs import map_record, source_record
 from ghostwatch_api.supabase import Supabase
 from ghostwatch_api.working import MAX_IMPORT_BYTES, import_answer
 
 KEY_LIFE = dt.timedelta(hours=12)
+KEPT_STATES = {"queued", "running", "draft", "published"}
 MAX_PAGE = 1000  # summaries in one list page
 
 
@@ -116,6 +118,55 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
             )
         return found
 
+    @app.get("/staff/projects/{contract_id}/record")
+    def fetched_record(contract_id: str, request: Request) -> Response:
+        """The project's record as DPWH answered when it was fetched (written with indents so a
+        person can read it; the copy in Storage is kept exactly as received)."""
+        staff_member(db, request, need="administrator")
+        contract_id = contract_id.upper()
+        if not CONTRACT_ID.match(contract_id):
+            raise HTTPException(422, "Not a contract ID.")
+        listed = db.select(
+            "working_projects", {"contract_id": f"eq.{contract_id}", "select": "import_id"}
+        )
+        kept = (
+            db.select("imports", {"id": f"eq.{listed[0]['import_id']}", "select": "storage_path"})
+            if listed and listed[0].get("import_id")
+            else []
+        )
+        if not kept:
+            raise HTTPException(404, "This project has no fetched record.")
+        raw = db.download("imports", kept[0]["storage_path"])
+        try:
+            text = json.dumps(json.loads(raw), indent=2, ensure_ascii=False)
+        except ValueError:
+            text = raw.decode("utf-8", "replace")
+        return Response(content=text, media_type="application/json; charset=utf-8")
+
+    @app.get("/staff/projects/{contract_id}/comparison")
+    def comparison(contract_id: str, request: Request) -> dict:
+        """A fetched project's record beside the one the map was built from, each written the one
+        way the fingerprint reads it: what a person sees when they ask what changed."""
+        staff_member(db, request, need="administrator")
+        contract_id = contract_id.upper()
+        if not CONTRACT_ID.match(contract_id):
+            raise HTTPException(422, "Not a contract ID.")
+        rows = db.select(
+            "working_projects", {"contract_id": f"eq.{contract_id}", "select": "record"}
+        )
+        if not rows or not rows[0].get("record"):
+            raise HTTPException(404, "This project has no fetched record.")
+        theirs = comparable(rows[0]["record"])
+        original = source_record(contract_id)
+        ours = comparable(original) if original else None
+        return {
+            "contract_id": contract_id,
+            "on_map": ours is not None,
+            "map": ours,
+            "dpwh": theirs,
+            "differs": [k for k in theirs if ours is not None and ours.get(k) != theirs[k]],
+        }
+
     @app.post("/staff/dpwh/fetches")
     def start(request: Request) -> dict:
         """A new fetch and its key, shown once (only its hash is kept)."""
@@ -142,9 +193,9 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
 
     @app.post("/dpwh/fetch/page")
     def page(body: Page, key: Key = None) -> dict:
-        """One list page: the contract IDs whose records to fetch (never checked, or whose list
-        summary has moved since the last check), and of those the ones likely to differ from the
-        map's data (not in it, or with another status) to fetch first."""
+        """One list page: every contract ID on it, whose records are all to be fetched (each fetch
+        checks every project), and of those the ones likely to differ from the map's data (not in
+        it, or with another status) to fetch first."""
         fetch = fetch_of(key)
         rows, summaries = [], {}
         for summary in body.projects:
@@ -154,7 +205,7 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
                     {"contract_id": contract_id, "fingerprint": summary_fingerprint(summary)}
                 )
                 summaries[contract_id] = summary
-        found = db.rpc(
+        db.rpc(
             "fetch_page",
             {
                 "p_fetch": fetch["id"],
@@ -166,12 +217,12 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
         )
         on_map = projects()
         likely = []
-        for contract_id in found["fetch"]:
+        for contract_id, summary in summaries.items():
             index = on_map.index.get(contract_id)
-            status = str(summaries[contract_id].get("status") or "")
+            status = str(summary.get("status") or "")
             if index is None or on_map.statuses[index].lower() != status.lower():
                 likely.append(contract_id)
-        return {"fetch": found["fetch"], "likely": likely}
+        return {"fetch": list(summaries), "likely": likely}
 
     @app.post("/dpwh/fetch/record")
     def record(body: Record, key: Key = None) -> dict:
@@ -191,7 +242,18 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
             "judge_record", {"p_contract_id": contract_id, "p_fingerprint": fingerprint(flat)}
         )
         result: dict = {"contract_id": contract_id, "comparison": verdict, "changes": []}
-        if verdict != "unchanged":
+        # A project already being run, in review, or published is left as it is: fetching it
+        # again must not send it back to "ready".
+        held = (
+            db.select("working_projects", {"contract_id": f"eq.{contract_id}", "select": "state"})
+            if verdict != "unchanged"
+            else []
+        )
+        if held and held[0]["state"] in KEPT_STATES:
+            verdict = "unchanged"
+            result = {"contract_id": contract_id, "comparison": verdict, "changes": [],
+                      "kept": held[0]["state"]}  # fmt: skip
+        elif verdict != "unchanged":
             changes = what_changed(flat, verdict)
             result = import_answer(
                 db, fetch["started_by"], f"{contract_id}.json", body.answer.encode("utf-8"),

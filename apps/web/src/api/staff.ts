@@ -122,6 +122,16 @@ export interface WorkingItem {
   changes?: string[]
 }
 
+/** A fetched project's record beside the one the map was built from, one way of writing each. */
+export interface RecordComparison {
+  contract_id: string
+  on_map: boolean
+  map: Record<string, unknown> | null
+  dpwh: Record<string, unknown>
+  /** The columns that differ (none when the project isn't on the map). */
+  differs: string[]
+}
+
 export interface WorkingSet {
   projects: WorkingItem[]
   /** When an administrator's page last looked for runs (none open when this is old or null). */
@@ -296,6 +306,11 @@ export function staffApi(token: string, fetcher = fetch) {
     startFetch: () =>
       call<{ fetch_id: number; key: string; expires_at: string }>('POST', '/staff/dpwh/fetches'),
     latestFetch: () => call<FetchState | null>('GET', '/staff/dpwh/fetches/latest'),
+    /** The record DPWH answered for a fetched project, as JSON to read. */
+    fetchedRecord: async (id: string) =>
+      (await send('GET', `/staff/projects/${encodeURIComponent(id)}/record`)).blob(),
+    comparison: (id: string) =>
+      call<RecordComparison>('GET', `/staff/projects/${encodeURIComponent(id)}/comparison`),
     run: (ids: string[]) =>
       call<{ queued: number }>('POST', '/staff/projects/run', { contract_ids: ids }),
     project: (id: string) =>

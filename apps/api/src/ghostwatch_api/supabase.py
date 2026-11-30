@@ -41,6 +41,17 @@ class Supabase:
             raise SupabaseError(f"{function}: {response.status_code} {response.text[:200]}")
         return response.json()
 
+    def select(self, table: str, params: dict[str, str]) -> list[dict]:
+        """Rows of a table (PostgREST filters, e.g. {"contract_id": "eq.X", "select": "record"})."""
+        response = self.client.get(
+            f"{self.url}/rest/v1/{table}",
+            params=params,
+            headers={"Accept-Profile": self.schema},
+        )
+        if response.status_code != 200:
+            raise SupabaseError(f"{table}: {response.status_code} {response.text[:200]}")
+        return response.json()
+
     def upload(
         self, bucket: str, path: str, data: bytes, content_type: str, upsert: bool = False
     ) -> None:

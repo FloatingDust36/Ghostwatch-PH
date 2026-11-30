@@ -70,25 +70,41 @@ def test_a_fetch_reads_ids_and_the_records_decide_what_joins_the_list(
     listed = client.get("/staff/projects", headers=admin).json()["projects"]
     assert fresh in [p["contract_id"] for p in listed]
 
-    # Page 2: only an ID not checked, or whose list summary moved, is to be fetched; a livestream
-    # starting is no move.
+    # Page 2: every ID on it is to be fetched, whether or not it was checked before.
     again = {
         **page,
         "page": 2,
         "projects": [summary(known, progress=90), summary(fresh, isLive=True)],
     }
-    assert client.post("/dpwh/fetch/page", headers=key, json=again).json()["fetch"] == [known]
+    assert client.post("/dpwh/fetch/page", headers=key, json=again).json()["fetch"] == [
+        known,
+        fresh,
+    ]
+
+    # A project already in review or published is left as it is when fetched again (it must not
+    # go back to "ready").
+    db.client.patch(
+        f"{db.url}/rest/v1/working_projects?contract_id=eq.{fresh}",
+        json={"state": "draft"},
+        headers={"Content-Profile": db.schema, "Accept-Profile": db.schema},
+    )
+    again_sent = client.post(
+        "/dpwh/fetch/record", headers=key, json={"summary": summary(fresh), "answer": answer}
+    )
+    assert again_sent.json()["comparison"] == "unchanged" and again_sent.json()["kept"] == "draft"
+    state = rows("working_projects", f"select=state&contract_id=eq.{fresh}")[0]["state"]
+    assert state == "draft"
     # Page 2 seen again (carrying on after a stop) isn't counted twice.
     client.post("/dpwh/fetch/page", headers=key, json=again)
 
     stopped = client.post("/dpwh/fetch/stop", headers=key, json={"reason": "End of the list"})
     assert stopped.status_code == 200
     latest = client.get("/staff/dpwh/fetches/latest", headers=admin).json()
-    assert latest["read"] == 4 and latest["checked"] == 2
+    assert latest["read"] == 4 and latest["checked"] == 3
     assert (latest["new"], latest["changed"], latest["unchanged"], latest["imported"]) == (
         1,
         0,
-        1,
+        2,
         1,
     )
     assert latest["last_page"] == 2 and latest["stopped"] == "End of the list"

@@ -20,9 +20,9 @@ form.card {
   font-weight: var(--weight-strong);
 }
 
-/* The Import Project dashboard uses the width of the screen. */
-main:has(> .home[data-wide='true']) {
-  max-width: 1680px;
+/* Every tab of the watchers page uses the same width, wide enough for the dashboard. */
+main:has(> .home) {
+  max-width: 1440px;
 }
 
 .home {

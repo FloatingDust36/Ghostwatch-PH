@@ -191,7 +191,7 @@ function StaffHome({
   const tabs: Tab[] = ['queue', ...(admin ? (['projects', 'team', 'audit'] as Tab[]) : [])]
   const waiting = queue?.length ?? null
   return (
-    <div className={styles.home} data-wide={tab === 'projects' && openedProject === null}>
+    <div className={styles.home}>
       <div className={styles.bar}>
         <h1 className={styles.srOnly}>{TAB_LABELS[tab]}</h1>
         <div className={styles.tabs} role="tablist" aria-label="Watcher work">

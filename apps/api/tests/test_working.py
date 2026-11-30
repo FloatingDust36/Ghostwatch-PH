@@ -42,8 +42,9 @@ def test_only_administrators_see_import_run_review_and_publish(client, accounts,
 
 
 def test_a_fetched_record_joins_the_list_only_if_new_or_changed_and_says_what(
-    client, accounts, db, rows, dpwh_response, response_for, fetch_in
+    client, accounts, db, rows, dpwh_response, response_for, fetch_in, forget
 ):
+    forget("24MC0100")
     # The current data knows 24MC0100 as DPWH's response has it.
     db.rpc(
         "load_known_projects",
@@ -70,6 +71,22 @@ def test_a_fetched_record_joins_the_list_only_if_new_or_changed_and_says_what(
     by_id = {p["contract_id"]: p for p in listed["projects"]}
     assert by_id[fresh]["comparison"] == "new" and by_id[fresh]["changes"] == ["New to the map"]
     assert by_id[fresh]["state"] == "ready"
+
+    # The comparison: a project the map has shows both sides and where they differ; a new one has
+    # only DPWH's.
+    head = as_(accounts, "administrator")
+    both = client.get("/staff/projects/24MC0100/comparison", headers=head).json()
+    assert both["on_map"] and both["map"] and both["dpwh"]
+    assert {"status", "progress"} <= set(both["differs"])
+    assert both["map"]["status"] != both["dpwh"]["status"]
+    only = client.get(f"/staff/projects/{fresh}/comparison", headers=head).json()
+    assert only["on_map"] is False and only["map"] is None and only["differs"] == []
+    assert client.get("/staff/projects/NOSUCH1/comparison", headers=head).status_code == 404
+    # The fetched JSON of a project, to read in a tab: DPWH's answer, indented.
+    shown = client.get(f"/staff/projects/{fresh}/record", headers=head)
+    assert shown.status_code == 200 and shown.headers["content-type"].startswith("application/json")
+    assert shown.json()["data"]["contractId"] == fresh
+    assert client.get("/staff/projects/NOSUCH1/record", headers=head).status_code == 404
     moved_fields = {c.split(":")[0] for c in by_id["24MC0100"]["changes"]}
     assert {"status", "progress"} <= moved_fields
     assert all(" → " in c for c in by_id["24MC0100"]["changes"] if not c.startswith("Documents"))

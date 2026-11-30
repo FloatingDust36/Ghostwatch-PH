@@ -184,6 +184,21 @@ def new_fetches(db):
 
 
 @pytest.fixture
+def forget(db):
+    """Takes projects out of the working set, so a fetch meets them as new (a project already in
+    review or published is left as it is when fetched again)."""
+
+    def drop(*contract_ids: str) -> None:
+        for contract_id in contract_ids:
+            db.client.delete(
+                f"{db.url}/rest/v1/working_projects?contract_id=eq.{contract_id}",
+                headers={"Content-Profile": "test"},
+            ).raise_for_status()
+
+    return drop
+
+
+@pytest.fixture
 def fetch_in(client, accounts, new_fetches):
     """What the browser tool does with a project's record: start a fetch (once), then send each
     record DPWH answered, as received. Returns the API's response."""
@@ -201,12 +216,13 @@ def fetch_in(client, accounts, new_fetches):
 
 
 @pytest.fixture
-def run_project(client, accounts, offline, response_for, notice, drive, fetch_in, db):
+def run_project(client, accounts, offline, response_for, notice, drive, fetch_in, db, forget):
     """Import the real 24MC0100 under `contract_id`, upload its real notice of award, run it the
     way the admin's page does (the real OCR text, the AI's real answer), and return the steps."""
 
     def run(contract_id: str) -> list[dict]:
         admin = {"Authorization": f"Bearer {accounts['tokens']['administrator']}"}
+        forget(contract_id)
         # The map's data has the project, unlike this record: it is fetched as a changed one.
         db.rpc(
             "load_known_projects",
@@ -237,6 +253,12 @@ def db() -> Supabase:
     # consistent (the web app's browser tests read it).
     test = Supabase(settings(), schema="test")
     test.rpc("reset", {})
+    # The working set too (the fetch tests and the browser tests leave projects in it, and every
+    # list of it is read whole): its runs and steps go with it.
+    test.client.delete(
+        f"{test.url}/rest/v1/working_projects?contract_id=not.is.null",
+        headers={"Content-Profile": "test"},
+    ).raise_for_status()
     for bucket in (ORIGINALS, PUBLISHED):
         test.remove(bucket, test.files(bucket, "test"))
     return test

@@ -83,6 +83,10 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     // Running a real project already on the map: 21MD0026, whose documents are scans on
     // dcs.infrawatch.ph. It joins the working set straight in the database (the screen lists what
     // the fetch tool finds: tested in fetch.spec.ts), then the tab is reloaded to list it.
+    await fetch(`${SUPABASE}/rest/v1/working_projects?contract_id=eq.21MD0026`, {
+      method: 'DELETE',
+      headers: { ...admin, 'Content-Profile': 'test' },
+    })
     await fetch(`${SUPABASE}/rest/v1/rpc/add_current_projects`, {
       method: 'POST',
       headers: { ...admin, 'Content-Profile': 'test' },
@@ -91,7 +95,12 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     await page.reload()
     await page.getByRole('tab', { name: 'Import Project' }).click()
     await page.getByLabel('Tick 21MD0026').check()
-    await page.getByRole('button', { name: /Run the ticked projects/ }).click()
+    await page.getByRole('button', { name: /^Run( \(\d+\))?$/ }).click()
+    // The project being run shows on the list as a line that opens to its steps.
+    const running = page.getByRole('region', { name: 'The project being run' })
+    await expect(running).toContainText('Running 21MD0026', { timeout: 60_000 })
+    await running.getByRole('button', { name: /Running 21MD0026/ }).click()
+    await expect(running.getByRole('listitem').first()).toBeVisible({ timeout: 60_000 })
     await page.getByRole('button', { name: '21MD0026', exact: true }).click()
     const trail = page.getByRole('region', { name: 'Run trail' })
     await expect(trail).toContainText('Read the record', { timeout: 60_000 })
@@ -107,7 +116,7 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     await expect(right).toHaveAttribute('aria-pressed', 'true')
 
     await page.getByRole('button', { name: 'Publish to the map' }).click()
-    await expect(page.getByText('This draft is on the public map')).toBeVisible()
+    await expect(page.getByText('This draft is on the public map')).toBeVisible({ timeout: 30_000 })
 
     await page.goto('/map?project=21MD0026')
     const card = page.getByRole('dialog').filter({ hasText: 'not findings of wrongdoing' })

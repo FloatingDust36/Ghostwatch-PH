@@ -111,7 +111,9 @@ test('one button fetches new projects from DPWH into the Import Project tab', as
     await expect(card.getByRole('group', { name: 'The latest fetch' })).toContainText('Done', {
       timeout: 30_000,
     })
-    await expect(card.getByRole('group', { name: 'The latest fetch' })).toContainText(/Checked\s*2/)
+    await expect(card.getByRole('group', { name: 'The latest fetch' })).toContainText(
+      /Projects\s*2 of 2/,
+    )
     await expect(card.getByRole('group', { name: 'The latest fetch' })).toContainText(/New\s*2/)
     // A finished fetch starts again from the button, it doesn't offer to carry on.
     await expect(card.getByRole('button', { name: 'Fetch from DPWH' })).toBeVisible()
@@ -130,9 +132,37 @@ test('one button fetches new projects from DPWH into the Import Project tab', as
       expect(asked[i].at - asked[i - 1].at).toBeGreaterThanOrEqual(1900)
     }
 
+    // The project's ID opens its fetched JSON in a new tab.
+    const [tab] = await Promise.all([
+      page.context().waitForEvent('page'),
+      page.getByRole('button', { name: fresh[0], exact: true }).click(),
+    ])
+    await expect(tab.locator('body')).toContainText(`"contractId": "${fresh[0]}"`, {
+      timeout: 20_000,
+    })
+    expect(tab.url()).toMatch(/^blob:/)
+    await tab.close()
+
+    // Changes slides in from the right, over the list; Esc closes it.
+    await page.getByRole('button', { name: `Changes in ${fresh[0]}: New to the map` }).click()
+    const compare = page.getByRole('dialog', { name: `Changes in ${fresh[0]}` })
+    await expect(compare).toContainText('isn’t in the map’s data', { timeout: 10_000 })
+    await expect(compare).toContainText('contractId')
+    await expect(card).toBeVisible() // the fetch panel stays where it is
+    await page.keyboard.press('Escape')
+    await expect(compare).toBeHidden()
+
+    // The tiles count the list and filter it; pressed again, they clear.
+    const ready = page.getByRole('button', { name: /Ready to run/ })
+    await expect(ready).toContainText(/\d+/)
+    await ready.click()
+    await expect(page.getByRole('status').filter({ hasText: /^Showing \d+ of \d+$/ })).toBeVisible()
+    await ready.click()
+    await expect(page.getByText(/^Showing \d+ of \d+$/)).toHaveCount(0)
+
     // They can be ticked and run at once.
     await page.getByRole('checkbox', { name: `Tick ${fresh[0]}` }).check()
-    await expect(page.getByRole('button', { name: /Run the ticked projects \(1\)/ })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Run (1)', exact: true })).toBeEnabled()
   } finally {
     await fetch(`${SUPABASE}/auth/v1/admin/users/${id}`, { method: 'DELETE', headers: admin })
   }

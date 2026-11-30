@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Skeleton } from '../components/Skeleton'
 import type { DocumentFinding } from '../api/documents'
 import {
@@ -26,7 +26,9 @@ import page from '../components/Page.module.css'
 import form from './ReportScreen.module.css'
 import styles from './AdminProjects.module.css'
 import staff from './StaffScreen.module.css'
+import { ComparePanel } from './ComparePanel'
 import { FetchPanel } from './FetchPanel'
+import { RunCard } from './RunCard'
 
 /**
  * The admin screen's projects (A17, docs/specs/A17-import-run-publish.md): import records saved
@@ -86,22 +88,8 @@ export function ProjectsArea({
   admin: boolean
   children: ReactNode
 }) {
-  const runner = useRunner(api, admin)
-  return (
-    <div className={styles.area}>
-      {admin && (runner.doing || runner.problem) && (
-        <p className={styles.worker} data-running="true" role="status">
-          {runner.doing && (
-            <>
-              Running <strong>{runner.contractId}</strong>: {runner.doing}…
-            </>
-          )}
-          {runner.problem && <span className={styles.runnerProblem}>{runner.problem}</span>}
-        </p>
-      )}
-      {children}
-    </div>
-  )
+  useRunner(api, admin) // this page runs the queued projects while it is open
+  return <div className={styles.area}>{children}</div>
 }
 
 /** For watchers who can't run projects: whether an administrator's page is running them. */
@@ -115,15 +103,14 @@ function RunnerSeen({ running }: { running: boolean }) {
   )
 }
 
-type Filter = 'all' | 'ready' | 'working' | 'draft' | 'published' | 'failed'
+type Filter = 'all' | 'ready' | 'working' | 'draft' | 'failed'
 
 /** The tiles across the top: each counts a kind of project and, pressed, shows only those. */
 const FILTERS: { key: Filter; label: string; match: (state: WorkingState) => boolean }[] = [
-  { key: 'all', label: 'In the list', match: () => true },
+  { key: 'all', label: 'All', match: () => true },
   { key: 'ready', label: 'Ready to run', match: (s) => s === 'ready' },
   { key: 'working', label: 'Running', match: (s) => s === 'queued' || s === 'running' },
   { key: 'draft', label: 'To review', match: (s) => s === 'draft' },
-  { key: 'published', label: 'Published', match: (s) => s === 'published' },
   { key: 'failed', label: 'Failed', match: (s) => s === 'failed' },
 ]
 
@@ -132,8 +119,6 @@ const STATE_ORDER: WorkingState[] = ['ready', 'queued', 'running', 'draft', 'fai
 
 /** A change as the API words it: "status: Ongoing → Completed", or just "New to the map". */
 const changeLabel = (change: string) => change.split(': ')[0]
-const changeDetail = (change: string) =>
-  change.includes(': ') ? change.slice(change.indexOf(': ') + 2) : null
 
 /** How long a newly found project keeps its highlight. */
 const FRESH_MS = 6000
@@ -163,9 +148,10 @@ export function ProjectsTab({
     key: 'updated_at',
     down: true,
   })
-  const [open, setOpen] = useState<Set<string>>(new Set())
+  const [comparing, setComparing] = useState<string | null>(null)
   const [fresh, setFresh] = useState<Set<string>>(new Set())
   const known = useRef<Set<string> | null>(null)
+  const runner = useRunner(api, admin)
 
   useEffect(() => {
     let live = true
@@ -201,6 +187,26 @@ export function ProjectsTab({
   }, [api, version])
 
   const refresh = () => setVersion((v) => v + 1)
+  // A project's fetched JSON, in a new tab: the tab opens at once (so a pop-up blocker allows it)
+  // and goes to the record when it arrives.
+  const openRecord = (id: string) => {
+    const tab = window.open('', '_blank')
+    if (!tab) {
+      setProblem('Allow pop-ups for this site to open the record in a new tab.')
+      return
+    }
+    tab.document.title = id
+    tab.document.body.textContent = 'Loading…'
+    api
+      .fetchedRecord(id)
+      .then((blob) => {
+        tab.location.href = URL.createObjectURL(new Blob([blob], { type: 'application/json' }))
+      })
+      .catch((error: unknown) => {
+        tab.close()
+        setProblem(messageOf(error))
+      })
+  }
   const run = async (ids: string[]) => {
     setProblem(null)
     try {
@@ -217,7 +223,11 @@ export function ProjectsTab({
     }
   }
 
-  const projects = useMemo(() => set?.value.projects ?? [], [set])
+  // A published project is on the map: it leaves this list.
+  const projects = useMemo(
+    () => (set?.value.projects ?? []).filter((p) => p.state !== 'published'),
+    [set],
+  )
   const counts = useMemo(
     () =>
       Object.fromEntries(
@@ -255,13 +265,6 @@ export function ProjectsTab({
       else next.add(id)
       return next
     })
-  const toggleOpen = (id: string) =>
-    setOpen((old) => {
-      const next = new Set(old)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
   const sortBy = (key: SortKey) =>
     setSort((old) => ({ key, down: old.key === key ? !old.down : key === 'updated_at' }))
   const heading = (key: SortKey, label: string) => (
@@ -275,21 +278,31 @@ export function ProjectsTab({
 
   return (
     <div className={styles.workspace} data-solo={!admin}>
+      {comparing && (
+        <ComparePanel
+          key={comparing}
+          api={api}
+          contractId={comparing}
+          onClose={() => setComparing(null)}
+          onOpenProject={() => onOpen(comparing)}
+        />
+      )}
       {admin && (
         <aside className={styles.side}>
           <FetchPanel api={api} />
+          <RunCard api={api} runner={runner} />
         </aside>
       )}
       <div className={styles.projects}>
         {!admin && <RunnerSeen running={set.runner} />}
         <div className={styles.tiles} role="group" aria-label="Show projects">
-          {FILTERS.map((f) => (
+          {FILTERS.filter((f) => f.key !== 'all').map((f) => (
             <button
               key={f.key}
               type="button"
               className={styles.kpi}
               aria-pressed={filter === f.key}
-              onClick={() => setFilter(f.key)}
+              onClick={() => setFilter(filter === f.key ? 'all' : f.key)}
             >
               <span key={counts[f.key]} className={styles.kpiNumber}>
                 {counts[f.key]}
@@ -323,6 +336,11 @@ export function ProjectsTab({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
+              {(filter !== 'all' || query.trim() !== '') && (
+                <span className={styles.showing} role="status">
+                  Showing {shown.length} of {projects.length}
+                </span>
+              )}
               {admin && (
                 <button
                   type="button"
@@ -330,7 +348,7 @@ export function ProjectsTab({
                   disabled={ticked.size === 0}
                   onClick={() => void run([...ticked])}
                 >
-                  Run the ticked projects{ticked.size > 0 ? ` (${ticked.size})` : ''}
+                  Run{ticked.size > 0 ? ` (${ticked.size})` : ''}
                 </button>
               )}
             </div>
@@ -367,7 +385,7 @@ export function ProjectsTab({
                       )}
                       {heading('contract_id', 'Contract ID')}
                       <th>Description</th>
-                      <th>What changed</th>
+                      <th>Changes</th>
                       {heading('state', 'State')}
                       <th>Red flags</th>
                       {heading('updated_at', 'Updated')}
@@ -380,10 +398,11 @@ export function ProjectsTab({
                         project={p}
                         admin={admin}
                         ticked={ticked.has(p.contract_id)}
-                        expanded={open.has(p.contract_id)}
+                        comparing={comparing === p.contract_id}
                         fresh={fresh.has(p.contract_id)}
                         onTick={() => toggle(p.contract_id)}
-                        onToggle={() => toggleOpen(p.contract_id)}
+                        onCompare={() => setComparing(p.contract_id)}
+                        onRecord={() => openRecord(p.contract_id)}
                         onOpen={() => onOpen(p.contract_id)}
                       />
                     ))}
@@ -402,19 +421,22 @@ function ProjectRow({
   project: p,
   admin,
   ticked,
-  expanded,
+  comparing,
   fresh,
   onTick,
-  onToggle,
+  onCompare,
+  onRecord,
   onOpen,
 }: {
   project: WorkingItem
   admin: boolean
   ticked: boolean
-  expanded: boolean
+  comparing: boolean
   fresh: boolean
   onTick: () => void
-  onToggle: () => void
+  onCompare: () => void
+  /** Open the project's fetched JSON in a new tab. */
+  onRecord: () => void
   onOpen: () => void
 }) {
   const ran = ['draft', 'published'].includes(p.state)
@@ -423,71 +445,52 @@ function ProjectRow({
     ? changes.map(changeLabel).join(', ')
     : COMPARISON_LABELS[p.comparison]
   return (
-    <Fragment>
-      <tr className={styles.row} data-fresh={fresh} data-ticked={ticked}>
-        {admin && (
-          <td>
-            <input
-              type="checkbox"
-              aria-label={`Tick ${p.contract_id}`}
-              checked={ticked}
-              onChange={onTick}
-            />
-          </td>
-        )}
+    <tr className={styles.row} data-fresh={fresh} data-ticked={ticked} data-comparing={comparing}>
+      {admin && (
         <td>
-          <button type="button" className={styles.open} onClick={onOpen}>
-            {p.contract_id}
-          </button>
-          {fresh && <span className={styles.found}>Just found</span>}
+          <input
+            type="checkbox"
+            aria-label={`Tick ${p.contract_id}`}
+            checked={ticked}
+            onChange={onTick}
+          />
         </td>
-        <td className={styles.description}>{p.description ?? 'Shown after its first run'}</td>
-        <td>
+      )}
+      <td>
+        <button
+          type="button"
+          className={styles.open}
+          onClick={admin && changes.length > 0 ? onRecord : onOpen}
+        >
+          {p.contract_id}
+        </button>
+        {fresh && <span className={styles.found}>Just found</span>}
+      </td>
+      <td className={styles.description}>{p.description ?? 'Shown after its first run'}</td>
+      <td>
+        {admin && changes.length > 0 ? (
           <button
             type="button"
             className={styles.toggle}
-            aria-expanded={expanded}
-            aria-label={`What changed in ${p.contract_id}: ${summary}`}
-            onClick={onToggle}
+            aria-pressed={comparing}
+            aria-label={`Changes in ${p.contract_id}: ${summary}`}
+            onClick={onCompare}
           >
-            <span aria-hidden="true" className={styles.chevron} data-open={expanded} />
             {summary}
+            <span aria-hidden="true" className={styles.chevron} />
           </button>
-        </td>
-        <td>
-          <span className={styles.state} data-state={p.state}>
-            {STATE_LABELS[p.state]}
-          </span>
-        </td>
-        <td>{ran ? p.red_flags : '—'}</td>
-        <td>{shortDate(p.updated_at.slice(0, 10))}</td>
-      </tr>
-      {expanded && (
-        <tr className={styles.detailRow}>
-          <td colSpan={admin ? 7 : 6}>
-            <div className={styles.detail}>
-              <p className={styles.detailTitle}>
-                {p.comparison === 'new'
-                  ? 'DPWH has this project; the map’s data does not.'
-                  : 'What the map has, then what DPWH says now.'}
-              </p>
-              {changes.length > 0 ? (
-                <ul>
-                  {changes.map((change) => (
-                    <li key={change}>
-                      <strong>{changeLabel(change)}</strong>
-                      {changeDetail(change) && <span>{changeDetail(change)}</span>}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className={styles.detailNone}>No detail was kept for this one.</p>
-              )}
-            </div>
-          </td>
-        </tr>
-      )}
-    </Fragment>
+        ) : (
+          summary
+        )}
+      </td>
+      <td>
+        <span className={styles.state} data-state={p.state}>
+          {STATE_LABELS[p.state]}
+        </span>
+      </td>
+      <td>{ran ? p.red_flags : '—'}</td>
+      <td>{shortDate(p.updated_at.slice(0, 10))}</td>
+    </tr>
   )
 }
 

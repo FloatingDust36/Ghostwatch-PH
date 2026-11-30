@@ -15,6 +15,7 @@ any administrator's page can carry on a run left halfway.
 
 import copy
 import datetime as dt
+import gzip
 import hashlib
 import json
 import tempfile
@@ -85,6 +86,22 @@ def _json(value: Any) -> Any:
 @lru_cache(maxsize=8)
 def _details(chunk: int) -> list[dict]:
     return json.loads(read_data(data_source(), f"details/{chunk:04d}.json"))
+
+
+@lru_cache(maxsize=8)
+def _source_chunk(chunk: int) -> list[dict]:
+    folder = map_manifest().get("source_records")
+    return json.loads(gzip.decompress(read_data(data_source(), f"{folder}/{chunk:04d}.json.gz")))
+
+
+def source_record(contract_id: str) -> dict | None:
+    """The project's original record in the data the map was built from (the raw columns, as
+    DPWH's data gave them), or None if it isn't on the map or the data holds no originals."""
+    index = projects().index.get(contract_id)
+    if index is None or not map_manifest().get("source_records"):
+        return None
+    size = map_manifest()["chunk_size"]
+    return copy.deepcopy(_source_chunk(index // size)[index % size])
 
 
 def map_record(contract_id: str) -> dict | None:

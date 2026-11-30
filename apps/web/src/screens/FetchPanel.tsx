@@ -14,11 +14,6 @@ import styles from './FetchPanel.module.css'
 
 const number = new Intl.NumberFormat('en-PH')
 
-/** DPWH allows about 300 requests in 10 minutes: 30 a minute. */
-const DPWH_LIMIT_PER_MINUTE = 30
-const PAGE_SIZE = 500
-const PACE_SECONDS = 2
-
 /** The time now, ticking every `every` ms while `active` (so "3 s ago" keeps moving). */
 function useNow(active: boolean, every = 1000): number {
   const [now, setNow] = useState(() => Date.now())
@@ -46,16 +41,6 @@ function ago(at: string | null): string {
   if (seconds < 60) return `${seconds} s ago`
   if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`
   return shortDate(at.slice(0, 10))
-}
-
-/** How long the rest of the list would take at one request every 2 seconds, in plain words. */
-function timeLeft(requestsLeft: number): string {
-  const minutes = (requestsLeft * PACE_SECONDS) / 60
-  if (minutes < 1) return 'under a minute'
-  if (minutes < 90) return `about ${Math.round(minutes)} min`
-  const hours = minutes / 60
-  if (hours < 36) return `about ${Math.round(hours)} h`
-  return `about ${Math.round(hours / 24)} days`
 }
 
 const OUTCOME_WORDS: Record<Outcome, string> = {
@@ -94,10 +79,21 @@ function Line({ line, now }: { line: Activity; now: number }) {
 /**
  * Fetching from DPWH, one button (ADR 0054), with everything it does in view: the request being
  * asked and the wait before the next one (a bar that fills across each 2 seconds), a live feed of
- * every project checked and what came of it, the counts, the rate against DPWH's limit, and an
- * estimate of what is left. The numbers are the running fetch's own, or the latest one's (read
- * every 5 seconds) after a reload.
+ * every project checked and what came of it, and the counts: the page being worked, how many of
+ * its projects are dealt with, and how many are new and changed. The numbers are the running
+ * fetch's own, or the latest one's (read every 5 seconds) after a reload.
  */
+/** The small pictures on the buttons: play, pause, stop. */
+function Icon({ kind }: { kind: 'play' | 'pause' | 'stop' }) {
+  return (
+    <svg className={styles.icon} viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      {kind === 'play' && <path d="M4 2.5v11l9-5.5z" fill="currentColor" />}
+      {kind === 'pause' && <path d="M3.5 2h3v12h-3zM9.5 2h3v12h-3z" fill="currentColor" />}
+      {kind === 'stop' && <rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor" />}
+    </svg>
+  )
+}
+
 export function FetchPanel({ api }: { api: StaffApi }) {
   const mine = useFetchProgress()
   const [saved, setSaved] = useState<FetchState | null>(null)
@@ -121,8 +117,6 @@ export function FetchPanel({ api }: { api: StaffApi }) {
   const now = useNow(mine.running)
   const at = started ? mine.page : (saved?.last_page ?? 0)
   const pages = started ? mine.pages : (saved?.total_pages ?? 0)
-  const read = started ? mine.read : (saved?.read ?? 0)
-  const checked = started ? mine.checked : (saved?.checked ?? 0)
   const fresh = started ? mine.fresh : (saved?.new ?? 0)
   const changed = started ? mine.changed : (saved?.changed ?? 0)
   const share = pages ? Math.min(1, at / pages) : 0
@@ -132,29 +126,31 @@ export function FetchPanel({ api }: { api: StaffApi }) {
     ? false
     : mine.stopped !== null || (saved !== null && !(saved.stopped ?? '').startsWith('Done'))
 
-  const live = mine.running ? (mine.paused ? 'paused' : 'live') : mine.finished ? 'done' : 'idle'
-  const liveWords = { live: 'Live', paused: 'Paused', done: 'Done', idle: 'Idle' }[live]
+  const going = mine.running && !mine.paused
 
+  // Stopping it yourself needs no message; any other reason (a check, an error) is said.
+  const stoppedWords = (reason: string) =>
+    reason === 'Stopped by you.' ? '' : `Stopped: ${reason}`
   const news =
     mine.running || mine.finished
       ? mine.doing
       : mine.stopped
-        ? `Stopped: ${mine.stopped}`
+        ? stoppedWords(mine.stopped)
         : saved?.stopped
-          ? `Stopped: ${saved.stopped}`
+          ? stoppedWords(saved.stopped)
           : saved?.last_at
             ? `Last news ${ago(saved.last_at)}.`
             : ''
   const stopped = !mine.running && !mine.finished && Boolean(mine.stopped ?? saved?.stopped)
 
-  const minutes = mine.startedAt ? (now - mine.startedAt) / 60_000 : 0
-  const rate = minutes > 0.15 ? mine.requests / minutes : 0
-  const requestsLeft = Math.max(0, pages - at) * (1 + PAGE_SIZE) + mine.waiting
-
   const stats: [string, string][] = [
     ['Page', pages ? `${number.format(at)} of ${number.format(pages)}` : number.format(at)],
-    ['Read', number.format(read)],
-    ['Checked', number.format(checked)],
+    [
+      'Projects',
+      started && mine.pageSize > 0
+        ? `${number.format(mine.pageDone)} of ${number.format(mine.pageSize)}`
+        : '—',
+    ],
     ['New', number.format(fresh)],
     ['Changed', number.format(changed)],
   ]
@@ -163,27 +159,40 @@ export function FetchPanel({ api }: { api: StaffApi }) {
     <section className={styles.panel} aria-label="Fetch from DPWH">
       <header className={styles.head}>
         <h2>Fetch from DPWH</h2>
-        <span className={styles.live} data-live={live}>
-          <span aria-hidden="true" />
-          {liveWords}
-        </span>
       </header>
 
       <div className={styles.actions}>
         {!mine.running ? (
-          <button type="button" className={page.primary} onClick={() => void startFetch(api)}>
-            {carryOn ? 'Carry on' : 'Fetch from DPWH'}
-          </button>
+          <>
+            <button
+              type="button"
+              className={`${page.primary} ${styles.control}`}
+              onClick={() => void startFetch(api)}
+            >
+              <Icon kind="play" />
+              {carryOn ? 'Resume' : 'Fetch from DPWH'}
+            </button>
+            <button type="button" className={`${styles.control} ${styles.stop}`} disabled>
+              <Icon kind="stop" />
+              Stop
+            </button>
+          </>
         ) : (
           <>
             <button
               type="button"
-              className={page.secondary}
+              className={`${styles.control} ${mine.paused ? page.primary : styles.pause}`}
               onClick={() => pauseFetch(!mine.paused)}
             >
+              <Icon kind={mine.paused ? 'play' : 'pause'} />
               {mine.paused ? 'Resume' : 'Pause'}
             </button>
-            <button type="button" className={page.secondary} onClick={stopFetch}>
+            <button
+              type="button"
+              className={`${styles.control} ${styles.stop}`}
+              onClick={stopFetch}
+            >
+              <Icon kind="stop" />
               Stop
             </button>
           </>
@@ -208,13 +217,13 @@ export function FetchPanel({ api }: { api: StaffApi }) {
             </div>
           )}
 
-          <div className={styles.bar} data-live={live} aria-hidden="true">
+          <div className={styles.bar} data-live={going ? 'live' : 'idle'} aria-hidden="true">
             <span style={{ width: `${share * 100}%` }} />
           </div>
 
           <dl className={styles.stats}>
             {stats.map(([label, value]) => (
-              <div key={label} data-wide={label === 'Page'}>
+              <div key={label}>
                 <dt>{label}</dt>
                 <dd key={value} className={styles.pop}>
                   {value}
@@ -229,27 +238,9 @@ export function FetchPanel({ api }: { api: StaffApi }) {
             </p>
           )}
 
-          {mine.running && (
-            <p className={styles.meter}>
-              <span>
-                <strong>{number.format(mine.requests)}</strong>{' '}
-                {mine.requests === 1 ? 'request' : 'requests'} sent to DPWH
-              </span>
-              <span>
-                <strong>{rate ? rate.toFixed(0) : '–'}</strong> requests a minute (DPWH allows about{' '}
-                {DPWH_LIMIT_PER_MINUTE})
-              </span>
-              {pages > 0 && (
-                <span>
-                  <strong>{timeLeft(requestsLeft)}</strong> left at this pace
-                </span>
-              )}
-            </p>
-          )}
-
           {mine.activity.length > 0 && (
             <>
-              <h3 className={styles.feedTitle}>Live feed</h3>
+              <h3 className={styles.feedTitle}>Activity</h3>
               <ol className={styles.feed} aria-label="Every request, newest first">
                 {mine.activity.slice(0, 14).map((line) => (
                   <Line key={line.id} line={line} now={now} />
