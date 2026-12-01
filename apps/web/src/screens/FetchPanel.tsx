@@ -118,7 +118,14 @@ export function FetchPanel({ api }: { api: StaffApi }) {
   const pages = started ? mine.pages : (saved?.total_pages ?? 0)
   const fresh = started ? mine.fresh : (saved?.new ?? 0)
   const changed = started ? mine.changed : (saved?.changed ?? 0)
-  const share = pages ? Math.min(1, at / pages) : 0
+  // The one bar: how many of this page's projects are dealt with (moving stripes while it runs);
+  // before the first page is read, how far down the list the last fetch got.
+  const share =
+    started && mine.pageSize > 0
+      ? Math.min(1, mine.pageDone / mine.pageSize)
+      : pages
+        ? Math.min(1, at / pages)
+        : 0
   const has = started || saved !== null
   // After a stop (or a reload mid-way) a new fetch carries on; after a finished one it starts again.
   const carryOn = mine.finished
@@ -203,16 +210,7 @@ export function FetchPanel({ api }: { api: StaffApi }) {
           {mine.running && (
             <div className={styles.now} data-phase={mine.paused ? 'idle' : mine.phase}>
               <span className={styles.spinner} aria-hidden="true" />
-              <div>
-                <p className={styles.nowTitle}>{mine.doing}</p>
-                <div className={styles.pace} aria-hidden="true">
-                  <span
-                    key={mine.cycle}
-                    data-phase={mine.paused ? 'idle' : mine.phase}
-                    style={{ animationDuration: `${mine.waitMs}ms` }}
-                  />
-                </div>
-              </div>
+              <p className={styles.nowTitle}>{mine.doing}</p>
             </div>
           )}
 

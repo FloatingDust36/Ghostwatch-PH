@@ -46,11 +46,8 @@ export interface FetchProgress {
   checked: number
   fresh: number
   changed: number
-  /** Between requests (the pace bar fills), asking DPWH (a request is out), or neither. */
+  /** Between requests, asking DPWH (a request is out), or neither (the ring turns slower between). */
   phase: 'idle' | 'waiting' | 'asking'
-  /** How long the current wait is, and which wait it is (a new one restarts the bar). */
-  waitMs: number
-  cycle: number
   /** The newest requests first, kept short. */
   activity: Activity[]
 }
@@ -73,8 +70,6 @@ const IDLE: FetchProgress = {
   fresh: 0,
   changed: 0,
   phase: 'idle',
-  waitMs: 0,
-  cycle: 0,
   activity: [],
 }
 const FEED_LENGTH = 40
@@ -183,7 +178,7 @@ export async function startFetch(api: StaffApi): Promise<void> {
     if (!live()) throw new Stop('Stopped by you.')
     const wait = last + PACE_MS - Date.now()
     if (wait > 0) {
-      show({ phase: 'waiting', waitMs: wait, cycle: current.cycle + 1 })
+      show({ phase: 'waiting' })
       await sleep(wait)
       if (!live()) throw new Stop('Stopped by you.')
     }

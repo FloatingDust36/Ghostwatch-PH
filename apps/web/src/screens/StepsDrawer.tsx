@@ -1,6 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { RunStep, StaffApi, WorkingProject } from '../api/staff'
+import {
+  canRetry,
+  itemsOf,
+  plainName,
+  plainSummary,
+  stageFromDoing,
+  stageOf,
+  STAGE_PLAN,
+  TOTAL_STEPS,
+  took,
+  type StageKey,
+} from '../format/stepWords'
 import type { RunnerStatus } from '../state/runner'
 import styles from './StepsDrawer.module.css'
 
@@ -16,10 +28,12 @@ const detailText = (detail: Record<string, unknown>) => JSON.stringify(detail, n
 
 /**
  * The steps of processing one project, in a drawer that slides in from the right (as the changes
- * do): each step as it finishes, opening to what it found, like a tool call.
- * A ring turns while this project is being processed; if another one is, it says so and waits.
- * The steps are read every 1.5 seconds; the drawer closes with its ✕, Esc, or a click outside it,
- * and processing carries on.
+ * do), grouped into five stages (Record, AI review, Satellite, Documents, Draft): each stage with
+ * its steps as they finish, opening to what they found, like a tool call, and how long each took.
+ * One bar shows how many of the 11 steps are done. A ring turns while this project is being
+ * processed; if another one is, it says so and waits. The steps are read every 1.5 seconds; the
+ * drawer closes with its ✕, Esc, or a click outside it, and processing carries on. If the AI or
+ * the pictures were busy, it offers to run the project again.
  */
 export function StepsDrawer({
   api,
@@ -27,6 +41,7 @@ export function StepsDrawer({
   runner,
   onClose,
   onReview,
+  onRunAgain,
 }: {
   api: StaffApi
   contractId: string
@@ -34,6 +49,8 @@ export function StepsDrawer({
   onClose: () => void
   /** Go to the project's page to review its draft. */
   onReview: () => void
+  /** Queue the project again (every step runs again). */
+  onRunAgain: () => void
 }) {
   const [project, setProject] = useState<WorkingProject | null>(null)
   const [step, setStep] = useState<number | null>(null)
@@ -59,11 +76,43 @@ export function StepsDrawer({
     return () => window.removeEventListener('keydown', close)
   }, [onClose])
 
-  const steps = project?.run?.steps ?? []
+  const steps = useMemo(() => project?.run?.steps ?? [], [project])
   const mine = runner.contractId === contractId
   const state = project?.state
   const waiting = !mine && (state === 'queued' || state === 'running')
   const done = state === 'draft'
+
+  // The steps in each stage, and the stage being worked on (the first not yet complete).
+  const grouped = useMemo(() => {
+    const by: Record<StageKey, RunStep[]> = {
+      record: [],
+      ai: [],
+      satellite: [],
+      documents: [],
+      draft: [],
+    }
+    for (const s of steps) by[stageOf(s.name)].push(s)
+    return by
+  }, [steps])
+  // The stage being worked on: what the page says it is doing (else the last stage with a step).
+  const finished = !mine && !waiting
+  const lastStage = steps.length ? stageOf(steps[steps.length - 1].name) : 'record'
+  const activeStage = mine ? (stageFromDoing(runner.doing) ?? lastStage) : undefined
+
+  // How long each step took: from the one before it finishing (the first, from the run's start).
+  const duration = (s: RunStep): string => {
+    const at = steps.indexOf(s)
+    return took(
+      at > 0 ? steps[at - 1].finished_at : (project?.run?.started_at ?? null),
+      s.finished_at,
+    )
+  }
+
+  const retry =
+    !mine &&
+    !waiting &&
+    (done || state === 'failed') &&
+    steps.some((s) => canRetry(s.status, s.summary))
   const line = mine
     ? runner.doing
       ? `${runner.doing}…`
@@ -73,7 +122,7 @@ export function StepsDrawer({
       : done
         ? 'Done: its draft is ready to review.'
         : state === 'failed'
-          ? (project?.run?.error ?? 'The run failed. Retry it from the list.')
+          ? (project?.run?.error ?? 'The run failed. Run it again from the list.')
           : state === 'published'
             ? 'Published.'
             : steps.length === 0
@@ -110,58 +159,122 @@ export function StepsDrawer({
           {line}
         </p>
         {runner.problem && mine && <p className={styles.problem}>{runner.problem}</p>}
-        {(mine || waiting) && (
-          <div className={styles.sweep} data-waiting={waiting} aria-hidden="true" />
-        )}
 
-        <p className={styles.count}>
-          {steps.length} {steps.length === 1 ? 'step' : 'steps'} done
-        </p>
-        <ol className={styles.steps}>
-          {steps.map((s) => {
-            const hasDetail = Object.keys(s.detail ?? {}).length > 0
+        <div className={styles.progress}>
+          <div className={styles.bar} data-live={mine} aria-hidden="true">
+            <span
+              style={{
+                width: `${(finished ? (steps.length ? 1 : 0) : Math.min(1, steps.length / TOTAL_STEPS)) * 100}%`,
+              }}
+            />
+          </div>
+          <p className={styles.count}>
+            {finished
+              ? `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`
+              : `${steps.length} of ${TOTAL_STEPS} steps`}
+          </p>
+        </div>
+
+        <div className={styles.stages}>
+          {STAGE_PLAN.map((stage) => {
+            const inStage = grouped[stage.key]
+            const bad = inStage.some((s) => s.status === 'failed')
+            const odd = inStage.some((s) => s.status === 'warning' || s.status === 'skipped')
+            const mark =
+              stage.key === activeStage
+                ? 'active'
+                : inStage.length > 0
+                  ? bad
+                    ? 'failed'
+                    : odd
+                      ? 'odd'
+                      : 'done'
+                  : 'todo'
             return (
-              <li key={s.position} data-status={s.status}>
-                <button
-                  type="button"
-                  className={styles.step}
-                  aria-expanded={step === s.position}
-                  disabled={!hasDetail}
-                  onClick={() => setStep((old) => (old === s.position ? null : s.position))}
-                >
-                  <span className={styles.mark} aria-hidden="true">
-                    {MARKS[s.status]}
+              <section key={stage.key} className={styles.stage} data-mark={mark}>
+                <h3>
+                  <span className={styles.stageMark} aria-hidden="true">
+                    {mark === 'done' ? '✓' : mark === 'odd' ? '!' : mark === 'failed' ? '✕' : ''}
                   </span>
-                  <span className={styles.stepText}>
-                    <strong>{s.name}</strong>
-                    <span>{s.summary}</span>
-                  </span>
-                  {hasDetail && (
-                    <span
-                      className={styles.chevron}
-                      data-open={step === s.position}
-                      aria-hidden="true"
-                    />
+                  {stage.name}
+                  {inStage.length > 0 && (
+                    <span className={styles.stageCount}>
+                      {inStage.length} {inStage.length === 1 ? 'step' : 'steps'}
+                    </span>
                   )}
-                </button>
-                {step === s.position && hasDetail && (
-                  <pre className={styles.detail}>{detailText(s.detail)}</pre>
+                </h3>
+                {inStage.length > 0 && (
+                  <ol className={styles.steps}>
+                    {inStage.map((s) => {
+                      const hasDetail = Object.keys(s.detail ?? {}).length > 0
+                      const summary = plainSummary(s.summary)
+                      const listed = s.name === 'AI review of the record' ? itemsOf(summary) : null
+                      const time = duration(s)
+                      return (
+                        <li key={s.position} data-status={s.status}>
+                          <button
+                            type="button"
+                            className={styles.step}
+                            aria-expanded={step === s.position}
+                            disabled={!hasDetail}
+                            onClick={() =>
+                              setStep((old) => (old === s.position ? null : s.position))
+                            }
+                          >
+                            <span className={styles.mark} aria-hidden="true">
+                              {MARKS[s.status]}
+                            </span>
+                            <span className={styles.stepText}>
+                              <strong>{plainName(s.name)}</strong>
+                              {listed ? (
+                                <>
+                                  <span>{listed.headline}</span>
+                                  <ul className={styles.items}>
+                                    {listed.items.map((item) => (
+                                      <li key={item}>{item}</li>
+                                    ))}
+                                  </ul>
+                                </>
+                              ) : (
+                                <span>{summary}</span>
+                              )}
+                            </span>
+                            <span className={styles.aside}>
+                              {time && <span className={styles.time}>{time}</span>}
+                              {hasDetail && (
+                                <span
+                                  className={styles.chevron}
+                                  data-open={step === s.position}
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </span>
+                          </button>
+                          {step === s.position && hasDetail && (
+                            <pre className={styles.detail}>{detailText(s.detail)}</pre>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ol>
                 )}
-              </li>
+              </section>
             )
           })}
-          {mine && (
-            <li data-status="working" className={styles.working}>
-              <span className={styles.step}>
-                <span className={styles.mark} aria-hidden="true" />
-                <span className={styles.stepText}>
-                  <strong>Working</strong>
-                  <span>{runner.doing ? `${runner.doing}…` : 'Starting…'}</span>
-                </span>
-              </span>
-            </li>
-          )}
-        </ol>
+        </div>
+
+        {retry && (
+          <div className={styles.retry}>
+            <p>
+              Some steps were skipped because no free model gave an answer (open a step to see why
+              each one didn’t). Running the project again tries them again; it runs every step
+              again.
+            </p>
+            <button type="button" className={styles.again} onClick={onRunAgain}>
+              Run again
+            </button>
+          </div>
+        )}
         {done && (
           <button type="button" className={styles.review} onClick={onReview}>
             Review the draft

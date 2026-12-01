@@ -40,8 +40,8 @@ FALLBACK = (
     "again, or one thing at a time."
 )
 # Ghost's own chain (hard rule 8: looked up 2026-11-21 from Groq's and OpenRouter's model lists):
-# free models that call tools, Groq first, then OpenRouter's free models from providers that
-# don't keep data. Each has its own limits, so a longer chain lasts longer.
+# free models that call tools, Groq first, then OpenRouter's free models. Each has its own
+# limits, so a longer chain lasts longer.
 GHOST_CHAIN = (
     ("groq", "openai/gpt-oss-120b"),
     ("groq", "openai/gpt-oss-20b"),

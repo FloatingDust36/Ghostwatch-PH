@@ -180,10 +180,14 @@ class Runner:
         flags = [f["code"] for f in work["record"].get("red_flags", [])]
         try:
             findings, model, dropped = review(self.chain, details or work["record"], flags)
-        except AllBusy:
-            work["review"] = {"findings": [], "skipped": "the free AI models were at their limits"}
+        except AllBusy as busy:
+            work["review"] = {
+                "findings": [],
+                "skipped": "none of the free AI models gave an answer",
+            }
             self.record(run, "AI review of the record", "skipped",
-                        "Skipped: the free AI models were at their limits; run again later")  # fmt: skip
+                        "Skipped: none of the free AI models gave an answer; run again later",
+                        {"tried": str(busy).split("; ")})  # fmt: skip
             return
         work["review"] = {"findings": findings, "model": model, "dropped": dropped}
         if findings:
@@ -208,10 +212,11 @@ class Runner:
             work["satellite"] = None
             self.record(run, name, "skipped", f"Nothing to compare: {why}")
             return
-        except AllBusy:
+        except AllBusy as busy:
             work["satellite"] = None
             self.record(run, name, "skipped",
-                        "Skipped: the free vision models were at their limits; run again later")  # fmt: skip
+                        "Skipped: none of the free vision models gave an answer; run again later",
+                        {"tried": str(busy).split("; ")})  # fmt: skip
             return
         except httpx.HTTPError as error:
             work["satellite"] = None

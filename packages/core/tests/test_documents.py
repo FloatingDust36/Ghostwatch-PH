@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import date
 from pathlib import Path
 
@@ -257,7 +258,7 @@ def test_the_chain_moves_on_after_a_limit_or_bad_json(monkeypatch):
     chain = _chain(handler)
     assert chain.ask("s", "u") == ({"contractor": None}, "openrouter/third")
     assert sent[0]["temperature"] == 0
-    assert sent[2]["provider"]["data_collection"] == "deny"
+    assert "provider" not in sent[2]  # any free provider may serve it (ADR 0058)
     # The limited model rests; the next document starts with the second.
     chain.ask("s", "u")
     assert [b["model"] for b in sent[3:]] == ["second", "third"]
@@ -266,6 +267,28 @@ def test_the_chain_moves_on_after_a_limit_or_bad_json(monkeypatch):
 def test_the_chain_abstains_when_every_model_fails(monkeypatch):
     with pytest.raises(AllBusy):
         _chain(lambda request: httpx.Response(503)).ask("s", "u")
+
+
+def test_the_abstaining_says_what_became_of_each_model():
+    chain = _chain(lambda request: httpx.Response(503))
+    with pytest.raises(AllBusy) as first:
+        chain.ask("s", "u")
+    assert str(first.value) == "groq/first: 503; groq/second: 503; openrouter/third: 503"
+
+    chain.resting[("groq", "first")] = time.monotonic() + 600
+    with pytest.raises(AllBusy) as again:
+        chain.ask("s", "u")
+    assert str(again.value).startswith("groq/first: resting")
+    assert "groq/second: 503" in str(again.value)
+
+
+def test_a_model_that_answers_nothing_is_skipped_not_a_crash():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if json.loads(request.content)["model"] == "first":
+            return httpx.Response(200, json={"choices": [{"message": {"content": None}}]})
+        return _reply('{"ok": true}')
+
+    assert _chain(handler).ask("s", "u") == ({"ok": True}, "groq/second")
 
 
 def _tool_call(name: str, arguments: str) -> httpx.Response:

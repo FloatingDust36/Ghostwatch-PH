@@ -302,6 +302,7 @@ export function ProjectsTab({
           runner={runner}
           onClose={() => setStepsFor(null)}
           onReview={() => onOpen(stepsFor)}
+          onRunAgain={() => void process(stepsFor)}
         />
       )}
       {admin && (

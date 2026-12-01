@@ -36,14 +36,14 @@ MOST_CLOUD = 30  # percent cloud over the whole Sentinel-2 tile
 BEFORE_DAYS = 365  # how far before the start a "before" picture may be
 AFTER_DAYS = 365  # how far after completion an "after" picture may be
 PACE = 1.0  # seconds between requests to the Planetary Computer
-# Free models that see pictures (hard rule 8: looked up 2026-11-21 from OpenRouter's model list),
-# only those served by providers that don't train on what they're sent (OpenRouter refuses the
-# others under our data policy: Nemotron's vision models among them).
+# Every free model that sees pictures (hard rule 8: OpenRouter's model list and a probe with a
+# picture, 2026-12-01). Any free model may answer (ADR 0058).
 VISION_CHAIN = (
     ("openrouter", "google/gemma-4-31b-it:free"),
     ("openrouter", "google/gemma-4-26b-a4b-it:free"),
-    ("openrouter", "inclusionai/ling-3.2-flash:free"),
-    ("openrouter", "dots-studio/dots-3-note-preview:free"),
+    ("openrouter", "particle-ai/particle-1:free"),
+    ("openrouter", "nvidia/nemotron-3.5-super-vl:free"),
+    ("openrouter", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"),
 )
 CREDIT = "Contains modified Copernicus Sentinel data, via Microsoft's Planetary Computer"
 

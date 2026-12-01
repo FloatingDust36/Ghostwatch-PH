@@ -105,8 +105,8 @@
   border-top: 1px solid var(--edge);
 }
 
-/* What it is doing this moment: a ring that turns while a request is out, and the wait before the
-   next one filling across the 2 seconds. */
+/* What it is doing this moment: a ring that turns while a request is out (slower while it waits
+   for the next one). */
 .now {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -146,56 +146,7 @@
   }
 }
 
-.pace {
-  position: relative;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--raised);
-  overflow: hidden;
-}
-
-.pace > span {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--accent);
-  transform-origin: left center;
-}
-
-/* Waiting: fills across the time until the next request. */
-.pace > span[data-phase='waiting'] {
-  animation: fill-pace linear both;
-}
-
-/* A request is out: a band sweeps across until the answer comes. */
-.pace > span[data-phase='asking'] {
-  width: 40%;
-  animation: sweep 0.9s ease-in-out infinite alternate;
-}
-
-.pace > span[data-phase='idle'] {
-  transform: scaleX(0);
-}
-
-@keyframes fill-pace {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-@keyframes sweep {
-  from {
-    left: 0;
-  }
-  to {
-    left: 60%;
-  }
-}
-
-/* How far down DPWH's list it has got; moving stripes while it runs. */
+/* The one progress bar: how many of the page's projects are dealt with; moving stripes while it runs. */
 .bar {
   height: 8px;
   border-radius: var(--radius-pill);
@@ -414,14 +365,8 @@
   .spinner,
   .mark[data-outcome='asking'],
   .bar[data-live='live'] > span,
-  .pace > span,
   .pop,
   .line {
     animation: none;
-  }
-
-  .pace > span[data-phase='waiting'] {
-    transform: scaleX(1);
-    opacity: 0.4;
   }
 }

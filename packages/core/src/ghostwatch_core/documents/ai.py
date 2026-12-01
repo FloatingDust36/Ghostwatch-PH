@@ -1,8 +1,7 @@
 """Our own provider chain (spec decisions 3 and 4; ADR 0027): free models only, tried in order.
 On a limit, an error, a time-out, or an answer that isn't the JSON asked for, the next model is
-tried; when every one fails, the caller abstains. Only providers that neither keep nor train on
-what they are sent (the documents say ai-train=no): Groq, then OpenRouter's free models with
-providers that collect data excluded."""
+tried; when every one fails, the caller abstains. Any free model may answer, whoever serves it
+(ADR 0058): Groq, then OpenRouter's free models."""
 
 import json
 import time
@@ -15,12 +14,18 @@ ENDPOINTS = {
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
 }
 
-# Looked up 2026-11-09 (hard rule 8): Groq's and OpenRouter's current free models that return JSON.
+# Groq's models, then every free text model on OpenRouter that answered when probed on 2026-12-01
+# (hard rule 8).
 CHAIN = (
     ("groq", "openai/gpt-oss-120b"),
     ("groq", "openai/gpt-oss-20b"),
     ("groq", "qwen/qwen3.8-27b"),
+    ("openrouter", "baidu/ernie-5.5-flash-preview:free"),
+    ("openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"),
+    ("openrouter", "particle-ai/particle-1:free"),
+    ("openrouter", "recursive/flint-v1.0:free"),
     ("openrouter", "google/gemma-4-31b-it:free"),
+    ("openrouter", "google/gemma-4-26b-a4b-it:free"),
     ("openrouter", "nvidia/nemotron-3.5-super-vl:free"),
 )
 
@@ -60,7 +65,7 @@ class Chain:
         """(the JSON answer, "provider/model" that gave it)."""
 
         def parse(message: dict) -> dict:
-            answer = json.loads(_strip_fence(message["content"]))
+            answer = json.loads(_strip_fence(message.get("content") or ""))
             if not isinstance(answer, dict):
                 raise TypeError("not an object")
             return answer
@@ -84,7 +89,7 @@ class Chain:
             )
 
         def parse(message: dict) -> dict:
-            answer = json.loads(_strip_fence(message["content"]))
+            answer = json.loads(_strip_fence(message.get("content") or ""))
             if not isinstance(answer, dict):
                 raise TypeError("not an object")
             return answer
@@ -140,44 +145,50 @@ class Chain:
             return self._try_each(request, parse)
 
     def _try_each(self, request: dict, parse) -> tuple:
+        why: list[str] = []  # what became of each model this time, for the AllBusy message
+
+        def note(model: tuple[str, str], reason: str) -> None:
+            line = f"{model[0]}/{model[1]}: {reason}"
+            why.append(line)
+            self.log.append(line)
+
         for model in self.models:
             provider, name = model
             if self.resting.get(model, 0) > time.monotonic():
+                why.append(f"{provider}/{name}: resting after an earlier limit or refusal")
                 continue
             key = self.keys.get(provider)
             if not key:
                 self.resting[model] = time.monotonic() + DAY
+                why.append(f"{provider}/{name}: no key")
                 continue
             body: dict = {"model": name, **request}
-            if provider == "openrouter":
-                # Only providers that don't collect data; free models only, never paid fallbacks.
-                body["provider"] = {"data_collection": "deny", "allow_fallbacks": True}
             try:
                 response = self.client.post(
                     ENDPOINTS[provider], json=body, headers={"Authorization": f"Bearer {key}"}
                 )
             except httpx.HTTPError as error:
-                self.log.append(f"{provider}/{name}: {type(error).__name__}")
+                note(model, type(error).__name__)
                 continue
             if response.status_code == 429:
-                self.log.append(f"{provider}/{name}: limit")
+                note(model, "limit")
                 self._rest(model, response, 60)
                 continue
             if response.status_code in (401, 402, 403):
-                self.log.append(f"{provider}/{name}: refused ({response.status_code})")
+                note(model, f"refused ({response.status_code})")
                 self.resting[model] = time.monotonic() + DAY
                 continue
             if response.status_code != 200:
-                self.log.append(f"{provider}/{name}: {response.status_code}")
+                note(model, str(response.status_code))
                 continue
             try:
                 answer = parse(response.json()["choices"][0]["message"])
             except (KeyError, IndexError, TypeError, ValueError) as error:
                 reason = "not JSON" if isinstance(error, json.JSONDecodeError) else str(error)
-                self.log.append(f"{provider}/{name}: {reason or 'unreadable'}")
+                note(model, reason or "unreadable")
                 continue
             return answer, f"{provider}/{name}"
-        raise AllBusy("; ".join(self.log[-len(self.models) :]))
+        raise AllBusy("; ".join(why))
 
 
 @dataclass(frozen=True)

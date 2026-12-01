@@ -416,8 +416,9 @@ export function explain(data: PublicData, topic: Topic, redFlag?: string) {
       return {
         text:
           'Ghost is the site’s guide: it looks things up in the map’s own data and moves the map. ' +
-          'What visitors type is sent to free AI providers that neither keep nor train on it; the ' +
-          'site stores no conversation. Ghost never takes or reads citizen reports.',
+          'What visitors type is sent to free AI providers, some of which may keep it, so it asks for ' +
+          'no personal details; the site stores no conversation. Ghost never takes or reads citizen ' +
+          'reports.',
       }
   }
 }
