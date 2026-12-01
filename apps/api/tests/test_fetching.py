@@ -70,16 +70,16 @@ def test_a_fetch_reads_ids_and_the_records_decide_what_joins_the_list(
     listed = client.get("/staff/projects", headers=admin).json()["projects"]
     assert fresh in [p["contract_id"] for p in listed]
 
-    # Page 2: every ID on it is to be fetched, whether or not it was checked before.
+    # Page 2: the two already checked by this fetch are not fetched twice (they are `done`); an ID
+    # not checked yet is still to be fetched.
+    other = f"T{secrets.token_hex(3).upper()}"
     again = {
         **page,
         "page": 2,
-        "projects": [summary(known, progress=90), summary(fresh, isLive=True)],
+        "projects": [summary(known, progress=90), summary(fresh, isLive=True), summary(other)],
     }
-    assert client.post("/dpwh/fetch/page", headers=key, json=again).json()["fetch"] == [
-        known,
-        fresh,
-    ]
+    second = client.post("/dpwh/fetch/page", headers=key, json=again).json()
+    assert second["fetch"] == [other] and second["done"] == 2
 
     # A project already in review or published is left as it is when fetched again (it must not
     # go back to "ready").
@@ -100,7 +100,7 @@ def test_a_fetch_reads_ids_and_the_records_decide_what_joins_the_list(
     stopped = client.post("/dpwh/fetch/stop", headers=key, json={"reason": "End of the list"})
     assert stopped.status_code == 200
     latest = client.get("/staff/dpwh/fetches/latest", headers=admin).json()
-    assert latest["read"] == 4 and latest["checked"] == 3
+    assert latest["read"] == 5 and latest["checked"] == 3
     assert (latest["new"], latest["changed"], latest["unchanged"], latest["imported"]) == (
         1,
         0,
@@ -111,3 +111,42 @@ def test_a_fetch_reads_ids_and_the_records_decide_what_joins_the_list(
     assert "key_hash" not in latest
     started = [a for a in rows("audit_log", "select=action") if a["action"] == "start_fetch"]
     assert started
+
+
+def test_a_resumed_fetch_carries_on_and_keeps_the_pages_progress(
+    client, accounts, db, rows, response_for, new_fetches
+):
+    admin = as_(accounts, "administrator")
+
+    def start() -> dict:
+        started = client.post("/staff/dpwh/fetches", headers=admin).json()
+        return {"X-GhostWatch-Fetch-Key": started["key"]}
+
+    first, second = f"T{secrets.token_hex(3).upper()}", f"T{secrets.token_hex(3).upper()}"
+    page = {"page": 1, "total_pages": 1, "total_projects": 2,
+            "projects": [summary(first), summary(second)]}  # fmt: skip
+    key = start()
+    assert client.post("/dpwh/fetch/page", headers=key, json=page).json()["done"] == 0
+    answer = response_for(first).decode()
+    client.post("/dpwh/fetch/record", headers=key,
+                json={"summary": summary(first), "answer": answer,
+                      "page": 1, "page_done": 1, "page_size": 2})  # fmt: skip
+    client.post("/dpwh/fetch/stop", headers=key, json={"reason": "Stopped by you."})
+
+    # Resume: the page's progress is carried (once the database has its columns), and the
+    # project already checked is not fetched again.
+    key = start()
+    carried = client.get("/dpwh/fetch", headers=key).json()
+    assert carried["checked"] == 1
+    if "page" in carried:
+        assert (carried["page"], carried["page_done"], carried["page_size"]) == (1, 1, 2)
+    resumed = client.post("/dpwh/fetch/page", headers=key, json=page).json()
+    assert resumed["fetch"] == [second] and resumed["done"] == 1
+
+    # After a finished fetch, the next one checks every project again.
+    client.post("/dpwh/fetch/stop", headers=key, json={"reason": "Done: the list has been read."})
+    key = start()
+    assert set(client.post("/dpwh/fetch/page", headers=key, json=page).json()["fetch"]) == {
+        first,
+        second,
+    }

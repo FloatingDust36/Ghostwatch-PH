@@ -63,7 +63,7 @@ test('a reviewer picks from the projects near the pin, and gives a reason of the
     await page.getByLabel('Password', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Sign in' }).click()
     // A reviewer has the one tab.
-    await expect(page.getByRole('tab')).toHaveText([/Review reports/], { timeout: 20_000 })
+    await expect(page.getByRole('tab')).toHaveText([/Review Reports/], { timeout: 20_000 })
 
     const list = page.getByRole('list', { name: 'Reports to review' })
     await list

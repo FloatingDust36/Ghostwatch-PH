@@ -146,6 +146,10 @@ export interface FetchState {
   started_at: string
   expires_at: string
   last_page: number
+  /** The page being checked, how many of its projects are done, and how many it holds. */
+  page: number
+  page_done: number
+  page_size: number
   total_pages: number | null
   total_projects: number | null
   read: number

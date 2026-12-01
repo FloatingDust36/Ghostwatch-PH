@@ -52,6 +52,17 @@ class Supabase:
             raise SupabaseError(f"{table}: {response.status_code} {response.text[:200]}")
         return response.json()
 
+    def update(self, table: str, params: dict[str, str], values: dict[str, Any]) -> None:
+        """Change the rows of a table that match (PostgREST filters)."""
+        response = self.client.patch(
+            f"{self.url}/rest/v1/{table}",
+            params=params,
+            json=values,
+            headers={"Content-Profile": self.schema, "Accept-Profile": self.schema},
+        )
+        if response.status_code not in (200, 204):
+            raise SupabaseError(f"{table}: {response.status_code} {response.text[:200]}")
+
     def upload(
         self, bucket: str, path: str, data: bytes, content_type: str, upsert: bool = False
     ) -> None:

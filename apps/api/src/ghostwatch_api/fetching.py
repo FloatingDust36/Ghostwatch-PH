@@ -11,6 +11,7 @@ hours, and only on these endpoints and the Worker. This server never asks DPWH f
 import datetime as dt
 import hashlib
 import json
+import logging
 import secrets
 from typing import Annotated, Any
 
@@ -28,9 +29,10 @@ from pydantic import BaseModel, Field
 from ghostwatch_api.auth import staff_member
 from ghostwatch_api.projects import projects
 from ghostwatch_api.runs import map_record, source_record
-from ghostwatch_api.supabase import Supabase
+from ghostwatch_api.supabase import Supabase, SupabaseError
 from ghostwatch_api.working import MAX_IMPORT_BYTES, import_answer
 
+log = logging.getLogger(__name__)
 KEY_LIFE = dt.timedelta(hours=12)
 KEPT_STATES = {"queued", "running", "draft", "published"}
 MAX_PAGE = 1000  # summaries in one list page
@@ -47,6 +49,11 @@ class Record(BaseModel):
     summary: dict[str, Any]
     # DPWH's answer as received, unchanged (its `{"status", "code", "data"}` envelope).
     answer: str = Field(max_length=MAX_IMPORT_BYTES)
+    # Where the page stands once this one is dealt with, kept so a fetch carries on from there
+    # after a stop or a reload: the page, how many of its projects are done, and how many it holds.
+    page: int = Field(default=0, ge=0)
+    page_done: int = Field(default=0, ge=0)
+    page_size: int = Field(default=0, ge=0, le=MAX_PAGE)
 
 
 # What a record is compared on, against the map's data: (the raw column, the map's field, words).
@@ -184,6 +191,36 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
         staff_member(db, request, need="administrator")
         return db.rpc("latest_fetch", {})
 
+    def checked_so_far(ids: list[str]) -> set[str]:
+        """Which of these projects this fetch (with the stopped ones it carries on from, back to
+        the last finished one) has already checked: a resumed page goes on, it doesn't start over."""
+        finished = db.select(
+            "fetches", {"select": "id", "stopped": "like.Done*", "order": "id.desc", "limit": "1"}
+        )
+        first = db.select(
+            "fetches",
+            {
+                "select": "started_at",
+                "id": f"gt.{finished[0]['id'] if finished else 0}",
+                "order": "id.asc",
+                "limit": "1",
+            },
+        )
+        if not first:
+            return set()
+        seen: set[str] = set()
+        for at in range(0, len(ids), 250):
+            rows = db.select(
+                "dpwh_summaries",
+                {
+                    "select": "contract_id",
+                    "contract_id": f"in.({','.join(ids[at : at + 250])})",
+                    "seen_at": f"gte.{first[0]['started_at']}",
+                },
+            )
+            seen.update(row["contract_id"] for row in rows)
+        return seen
+
     Key = Annotated[str | None, Header(alias="X-GhostWatch-Fetch-Key")]
 
     @app.get("/dpwh/fetch")
@@ -193,9 +230,10 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
 
     @app.post("/dpwh/fetch/page")
     def page(body: Page, key: Key = None) -> dict:
-        """One list page: every contract ID on it, whose records are all to be fetched (each fetch
-        checks every project), and of those the ones likely to differ from the map's data (not in
-        it, or with another status) to fetch first."""
+        """One list page: the contract IDs on it whose records are still to be fetched (each fetch
+        checks every project once; those a stopped fetch already checked are counted in `done`),
+        and of those the ones likely to differ from the map's data (not in it, or with another
+        status) to fetch first."""
         fetch = fetch_of(key)
         rows, summaries = [], {}
         for summary in body.projects:
@@ -215,14 +253,21 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
                 "p_rows": rows,
             },
         )
+        done = checked_so_far(list(summaries))
         on_map = projects()
         likely = []
         for contract_id, summary in summaries.items():
+            if contract_id in done:
+                continue
             index = on_map.index.get(contract_id)
             status = str(summary.get("status") or "")
             if index is None or on_map.statuses[index].lower() != status.lower():
                 likely.append(contract_id)
-        return {"fetch": list(summaries), "likely": likely}
+        return {
+            "fetch": [c for c in summaries if c not in done],
+            "likely": likely,
+            "done": len(done),
+        }
 
     @app.post("/dpwh/fetch/record")
     def record(body: Record, key: Key = None) -> dict:
@@ -271,6 +316,15 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
                 "p_comparison": verdict,
             },
         )
+        if body.page:
+            try:
+                db.update(
+                    "fetches",
+                    {"id": f"eq.{fetch['id']}"},
+                    {"page": body.page, "page_done": body.page_done, "page_size": body.page_size},
+                )
+            except SupabaseError:
+                log.warning("The page's progress wasn't saved", exc_info=True)
         return result
 
     @app.post("/dpwh/fetch/stop")

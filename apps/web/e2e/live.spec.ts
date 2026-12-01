@@ -54,7 +54,7 @@ test('a sent report reaches the watchers, and a published one the public, with n
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Password', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByRole('tab', { name: /Review reports/ })).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('tab', { name: /Review Reports/ })).toBeVisible({ timeout: 20_000 })
     await page.waitForTimeout(2000) // joined the topic
 
     // The public, looking at the Reports view.

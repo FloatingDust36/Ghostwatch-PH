@@ -52,7 +52,7 @@ export interface FetchProgress {
   activity: Activity[]
 }
 
-const PAGE_SIZE = 500
+export const PAGE_SIZE = 500
 const PACE_MS = 2000
 const KEEP_AHEAD = 20
 
@@ -142,7 +142,19 @@ interface DpwhList {
 export async function startFetch(api: StaffApi): Promise<void> {
   const mine = ++run
   pausedNow = false
-  current = { ...IDLE, running: true, doing: 'Starting…' }
+  // The numbers on show stay as they were (a fetch carries on); the rest starts again.
+  current = {
+    ...IDLE,
+    page: current.page,
+    pages: current.pages,
+    pageDone: current.pageDone,
+    pageSize: current.pageSize,
+    checked: current.checked,
+    fresh: current.fresh,
+    changed: current.changed,
+    running: true,
+    doing: 'Starting…',
+  }
   show({})
   const live = () => run === mine
 
@@ -213,15 +225,21 @@ export async function startFetch(api: StaffApi): Promise<void> {
     key = started.key
     const state = await gw<{
       last_page: number
+      page?: number
+      page_done?: number
+      page_size?: number
       total_pages: number | null
       checked: number
       new: number
       changed: number
     }>('/dpwh/fetch')
-    // A page that was only partly worked is read again; one already worked is not.
-    let page = Math.max(1, state.last_page || 1)
+    // The page that was being checked is read again, and goes on from its next project (those
+    // this fetch already checked are not checked twice); the numbers stay as they were.
+    let page = Math.max(1, state.page || state.last_page || 1)
     show({
-      page: Math.max(0, page - 1),
+      page,
+      pageDone: state.page_done ?? 0,
+      pageSize: state.page_size ?? 0,
       pages: state.total_pages ?? 0,
       checked: state.checked,
       fresh: state.new,
@@ -243,12 +261,15 @@ export async function startFetch(api: StaffApi): Promise<void> {
         const listed = got.json as DpwhList
         const summaries = listed.data?.data ?? []
         const pagination = listed.data?.pagination ?? {}
-        const answer = await gw<{ fetch: string[]; likely: string[] }>('/dpwh/fetch/page', {
-          page,
-          total_pages: pagination.totalPages ?? 0,
-          total_projects: pagination.totalCount ?? 0,
-          projects: summaries,
-        })
+        const answer = await gw<{ fetch: string[]; likely: string[]; done: number }>(
+          '/dpwh/fetch/page',
+          {
+            page,
+            total_pages: pagination.totalPages ?? 0,
+            total_projects: pagination.totalCount ?? 0,
+            projects: summaries,
+          },
+        )
         const byId = new Map(summaries.map((s) => [String(s.contractId).toUpperCase(), s]))
         // The likely ones first, then the rest of the page.
         const ordered = [
@@ -263,7 +284,7 @@ export async function startFetch(api: StaffApi): Promise<void> {
             wanted++
           }
         }
-        // Those already checked before count as dealt with at once.
+        // Those this fetch already checked (before it was stopped) count as dealt with at once.
         pageStats.set(page, { size: summaries.length, done: summaries.length - wanted })
         hasNext = Boolean(pagination.hasNext)
         settle(
@@ -296,6 +317,9 @@ export async function startFetch(api: StaffApi): Promise<void> {
           {
             summary: next.summary,
             answer: whole.text,
+            page: next.page,
+            page_done: mineStats.done + 1,
+            page_size: mineStats.size,
           },
         )
         settle(

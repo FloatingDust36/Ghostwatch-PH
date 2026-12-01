@@ -3,6 +3,7 @@ import type { FetchState, StaffApi } from '../api/staff'
 import { shortDate } from '../format/timeline'
 import {
   pauseFetch,
+  PAGE_SIZE,
   startFetch,
   stopFetch,
   useFetchProgress,
@@ -114,18 +115,16 @@ export function FetchPanel({ api }: { api: StaffApi }) {
 
   const started = mine.running || mine.stopped !== null || mine.finished
   const now = useNow(mine.running)
-  const at = started ? mine.page : (saved?.last_page ?? 0)
+  const at = started ? mine.page : saved?.page || saved?.last_page || 0
   const pages = started ? mine.pages : (saved?.total_pages ?? 0)
   const fresh = started ? mine.fresh : (saved?.new ?? 0)
   const changed = started ? mine.changed : (saved?.changed ?? 0)
   // The one bar: how many of this page's projects are dealt with (moving stripes while it runs);
   // before the first page is read, how far down the list the last fetch got.
+  const pageSize = started ? mine.pageSize : (saved?.page_size ?? 0)
+  const pageDone = started ? mine.pageDone : (saved?.page_done ?? 0)
   const share =
-    started && mine.pageSize > 0
-      ? Math.min(1, mine.pageDone / mine.pageSize)
-      : pages
-        ? Math.min(1, at / pages)
-        : 0
+    pageSize > 0 ? Math.min(1, pageDone / pageSize) : pages ? Math.min(1, at / pages) : 0
   const has = started || saved !== null
   // After a stop (or a reload mid-way) a new fetch carries on; after a finished one it starts again.
   const carryOn = mine.finished
@@ -134,9 +133,10 @@ export function FetchPanel({ api }: { api: StaffApi }) {
 
   const going = mine.running && !mine.paused
 
-  // Stopping it yourself needs no message; any other reason (a check, an error) is said.
+  // Stopping it yourself needs no message, and a finished list says so as it is; any other
+  // reason (a check, an error) is said.
   const stoppedWords = (reason: string) =>
-    reason === 'Stopped by you.' ? '' : `Stopped: ${reason}`
+    reason === 'Stopped by you.' ? '' : reason.startsWith('Done') ? reason : `Stopped: ${reason}`
   const news =
     mine.running || mine.finished
       ? mine.doing
@@ -147,16 +147,12 @@ export function FetchPanel({ api }: { api: StaffApi }) {
           : saved?.last_at
             ? `Last news ${ago(saved.last_at)}.`
             : ''
-  const stopped = !mine.running && !mine.finished && Boolean(mine.stopped ?? saved?.stopped)
+  const reason = mine.stopped ?? saved?.stopped ?? ''
+  const stopped = !mine.running && !mine.finished && reason !== '' && !reason.startsWith('Done')
 
   const stats: [string, string][] = [
     ['Page', pages ? `${number.format(at)} of ${number.format(pages)}` : number.format(at)],
-    [
-      'Projects',
-      started && mine.pageSize > 0
-        ? `${number.format(mine.pageDone)} of ${number.format(mine.pageSize)}`
-        : '—',
-    ],
+    ['Projects', `${number.format(pageDone)} of ${number.format(pageSize || PAGE_SIZE)}`],
     ['New', number.format(fresh)],
     ['Changed', number.format(changed)],
   ]

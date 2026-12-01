@@ -104,10 +104,10 @@ function useSession() {
 
 type Tab = 'queue' | 'projects' | 'team' | 'audit'
 const TAB_LABELS: Record<Tab, string> = {
-  queue: 'Review reports',
+  queue: 'Review Reports',
   projects: 'Import Project',
   team: 'Team',
-  audit: 'Audit log',
+  audit: 'Audit Log',
 }
 
 function StaffHome({
@@ -216,9 +216,6 @@ function StaffHome({
             </button>
           ))}
         </div>
-        <span className={styles.role} data-role={me.role}>
-          {admin ? 'Administrator' : 'Reviewer'}
-        </span>
       </div>
       {/* Keyed by what is shown, so each tab and each opened report fades in. */}
       <div key={`${tab}-${opened ?? ''}-${openedProject ?? ''}`} className={styles.panel}>

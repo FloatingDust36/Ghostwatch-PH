@@ -59,6 +59,11 @@ export function AccountMenu({
 
   return (
     <div className={styles.account} ref={box}>
+      {role && (
+        <span className={styles.chip} data-role={role}>
+          {role}
+        </span>
+      )}
       <button
         ref={button}
         type="button"
