@@ -90,6 +90,7 @@ export function useOpenProject({
   map,
   mapped,
   linkedProject,
+  projectInUrl,
   linkHasView,
   lookup,
   onNotice,
@@ -100,6 +101,8 @@ export function useOpenProject({
   mapped: MappedSites
   /** The contract ID in the link the page opened with, if any. */
   linkedProject: string | undefined
+  /** The contract ID in the address now: Back and Forward change it, and the card follows. */
+  projectInUrl: string | undefined
   linkHasView: boolean
   /** Barangay names and centers, for naming where a site is. */
   lookup: PlaceLookup | null
@@ -119,6 +122,10 @@ export function useOpenProject({
     openRef.current = open
   })
   const latest = useRef(0) // a slow record must not replace a project opened after it
+  const urlProject = useRef(projectInUrl) // the project the address names, for show() and close()
+  useEffect(() => {
+    urlProject.current = projectInUrl
+  })
 
   const screenPoint = useCallback(
     (site: number | null): ScreenPoint | null => {
@@ -191,10 +198,11 @@ export function useOpenProject({
               })
             }
           }
-          void navigate({
-            search: (prev) => ({ ...prev, project: project.contract_id }),
-            replace: true,
-          })
+          // Opening a card is a step of its own, so Back closes it; opened from the address
+          // (a shared link, Back, or Forward), the address already names it.
+          if (urlProject.current?.toUpperCase() !== project.contract_id.toUpperCase()) {
+            void navigate({ search: (prev) => ({ ...prev, project: project.contract_id }) })
+          }
         },
         () => {
           if (latest.current !== ticket) return
@@ -215,14 +223,38 @@ export function useOpenProject({
     [goToSite],
   )
 
-  const close = useCallback(() => {
-    const current = openRef.current
-    if (!current) return
-    latest.current++
-    setReturnTo(screenPoint(current.site)) // shrink back into its column
-    setOpen(null)
-    void navigate({ search: (prev) => ({ ...prev, project: undefined }), replace: true })
-  }, [navigate, screenPoint])
+  /** Close the card; unless the address already dropped the project (Back), that is a step too. */
+  const closeCard = useCallback(
+    (inAddress: boolean) => {
+      const current = openRef.current
+      if (!current) return
+      latest.current++
+      setReturnTo(screenPoint(current.site)) // shrink back into its column
+      setOpen(null)
+      if (inAddress) void navigate({ search: (prev) => ({ ...prev, project: undefined }) })
+    },
+    [navigate, screenPoint],
+  )
+  const close = useCallback(() => closeCard(true), [closeCard])
+
+  // Back and Forward change the project in the address: the card follows (closes, or opens that
+  // project). The first run is the page's own start, which the linked project below handles.
+  const addressSeen = useRef(false)
+  useEffect(() => {
+    if (!addressSeen.current) {
+      addressSeen.current = true
+      return
+    }
+    const id = projectInUrl?.toUpperCase()
+    if (id === openRef.current?.project?.contract_id.toUpperCase()) return
+    if (!id) {
+      closeCard(false)
+      return
+    }
+    void data.indexOf(id).then((index) => {
+      if (index !== undefined) show(index, null, 'stay')
+    })
+  }, [projectInUrl, data, show, closeCard])
 
   // A shared link that names a project opens its card once the data is here.
   const openedLink = useRef(false)

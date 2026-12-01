@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { STATUS_LABELS } from '../api/reports'
 import {
   REJECT_REASONS,
@@ -122,9 +123,14 @@ function StaffHome({
   const api = useMemo(() => staffApi(token), [token])
   const [me, setMe] = useState<Me | null>(null)
   const [problem, setProblem] = useState<unknown>(null)
-  const [tab, setTab] = useState<Tab>('queue')
-  const [opened, setOpened] = useState<number | null>(null)
-  const [openedProject, setOpenedProject] = useState<string | null>(null)
+  // Where you are (the tab, the open report, the open project) lives in the address, so Back and
+  // Forward move between them.
+  const search = useSearch({ from: '/watchers' })
+  const navigate = useNavigate({ from: '/watchers' })
+  const opened = search.report ?? null
+  const openedProject = search.project ?? null
+  // Whether the open item was added as a step of its own: closing it then goes Back.
+  const addedStep = useRef(false)
   // The reports waiting, kept here so the tab can show how many.
   const [queue, setQueue] = useState<QueueItem[] | null>(null)
   const [queueProblem, setQueueProblem] = useState<string | null>(null)
@@ -190,6 +196,30 @@ function StaffHome({
   // Reviewers review reports; administrators also run projects and manage the team.
   const tabs: Tab[] = ['queue', ...(admin ? (['projects', 'team', 'audit'] as Tab[]) : [])]
   const waiting = queue?.length ?? null
+  const tab: Tab = search.tab && tabs.includes(search.tab) ? search.tab : 'queue'
+  const goTab = (name: Tab) => {
+    addedStep.current = false
+    void navigate({ search: { tab: name === 'queue' ? undefined : name } })
+  }
+  const openReport = (id: number) => {
+    addedStep.current = true
+    void navigate({ search: (prev) => ({ ...prev, report: id }) })
+  }
+  const openProject = (id: string) => {
+    addedStep.current = true
+    void navigate({ search: (prev) => ({ ...prev, project: id }) })
+  }
+  const closeOpened = () => {
+    if (addedStep.current) {
+      addedStep.current = false
+      window.history.back()
+    } else {
+      void navigate({
+        search: (prev) => ({ ...prev, report: undefined, project: undefined }),
+        replace: true,
+      })
+    }
+  }
   return (
     <div className={styles.home}>
       <div className={styles.bar}>
@@ -201,11 +231,7 @@ function StaffHome({
               type="button"
               role="tab"
               aria-selected={tab === name}
-              onClick={() => {
-                setTab(name)
-                setOpened(null)
-                setOpenedProject(null)
-              }}
+              onClick={() => goTab(name)}
             >
               {TAB_LABELS[name]}
               {name === 'queue' && waiting !== null && waiting > 0 && (
@@ -229,7 +255,7 @@ function StaffHome({
               version={queueVersion}
               waiting={queue}
               problem={queueProblem}
-              onOpen={setOpened}
+              onOpen={openReport}
             />
           ) : (
             <Moderate
@@ -237,7 +263,7 @@ function StaffHome({
               id={opened}
               change={lastChange}
               onDone={() => {
-                setOpened(null)
+                closeOpened()
                 setQueueVersion((v) => v + 1)
               }}
             />
@@ -245,14 +271,9 @@ function StaffHome({
         {tab === 'projects' && (
           <ProjectsArea api={api} admin={admin}>
             {openedProject === null ? (
-              <ProjectsTab api={api} admin={admin} onOpen={setOpenedProject} />
+              <ProjectsTab api={api} admin={admin} onOpen={openProject} />
             ) : (
-              <ProjectRun
-                api={api}
-                admin={admin}
-                contractId={openedProject}
-                onBack={() => setOpenedProject(null)}
-              />
+              <ProjectRun api={api} admin={admin} contractId={openedProject} onBack={closeOpened} />
             )}
           </ProjectsArea>
         )}

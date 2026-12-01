@@ -280,6 +280,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     map,
     mapped: allMapped,
     linkedProject: initialProject,
+    projectInUrl: search.project,
     linkHasView: initialView !== undefined,
     lookup,
     onNotice: setNotice,

@@ -1,0 +1,21 @@
+import { z } from 'zod'
+
+/**
+ * The watchers page's place in its address, so Back and Forward move between its tabs and open
+ * items instead of leaving the page. Anyone can edit an address by hand, so every value is checked:
+ * a bad one is dropped (and its default used). The first tab, Review Reports, is the default and
+ * stays out of the address.
+ */
+export const watchersSearchSchema = z.object({
+  tab: z.enum(['projects', 'team', 'audit']).optional().catch(undefined),
+  /** The report open in Review Reports. */
+  report: z.number().int().positive().optional().catch(undefined),
+  /** The project open in Import Project (the router reads digit-only values as numbers). */
+  project: z
+    .preprocess(
+      (value) => (typeof value === 'number' ? String(value) : value),
+      z.string().regex(/^[A-Za-z0-9-]{1,40}$/),
+    )
+    .optional()
+    .catch(undefined),
+})
