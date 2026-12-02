@@ -4,9 +4,16 @@
   composes: tile from '../styles/tile.module.css';
   padding: var(--space-5);
   border-radius: var(--radius-xl);
-  display: grid;
+  /* As tall as fits in the window from where it starts, and no taller: what grows (the activity)
+     scrolls inside it, so the card itself never scrolls and there is one scrollbar, not two. */
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
-  align-content: start;
+  max-height: max(calc(100vh - 13rem), 36rem);
+}
+
+.panel > * {
+  flex: none;
 }
 
 .head {
@@ -99,10 +106,17 @@
 }
 
 .body {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   gap: var(--space-4);
   padding-top: var(--space-4);
   border-top: 1px solid var(--edge);
+}
+
+.body > * {
+  flex: none;
 }
 
 /* What it is doing this moment: a ring that turns while a request is out (slower while it waits
@@ -138,6 +152,23 @@
 .now[data-phase='idle'] .spinner {
   animation: none;
   opacity: 0.35;
+}
+
+/* Paused: a still pause mark in place of the ring, with what comes next underneath. */
+.pausedMark {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--step-review) 22%, var(--surface));
+  color: var(--step-review-ink);
+}
+
+.nowSub {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
 }
 
 @keyframes turn {
@@ -264,9 +295,23 @@
   list-style: none;
   display: grid;
   gap: var(--space-1);
-  max-height: 22rem;
+  align-content: start;
+  flex: 1 1 auto;
+  min-height: 9rem;
   overflow-y: auto;
   scrollbar-width: thin;
+}
+
+/* Where the card isn't held to the screen's height (a narrow window), the activity keeps its own. */
+@media (max-width: 1000px) {
+  .panel {
+    max-height: none;
+  }
+
+  .feed {
+    flex: none;
+    max-height: 22rem;
+  }
 }
 
 .line {
@@ -364,6 +409,16 @@
 
 .mark[data-outcome='unchanged'] {
   background: var(--edge);
+}
+
+.mark[data-outcome='paused'] {
+  background: var(--step-review);
+  color: var(--step-review-on);
+}
+
+.mark[data-outcome='resumed'] {
+  background: var(--step-fetch);
+  color: var(--step-fetch-on);
 }
 
 @media (prefers-reduced-motion: reduce) {

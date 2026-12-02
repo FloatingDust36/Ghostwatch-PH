@@ -150,3 +150,26 @@ def test_a_resumed_fetch_carries_on_and_keeps_the_pages_progress(
         first,
         second,
     }
+
+
+def test_what_changed_names_every_difference_the_fingerprint_sees():
+    from ghostwatch_api.fetching import what_changed
+    from ghostwatch_api.runs import source_record
+
+    original = source_record("24MC0100")
+    assert original is not None
+    # Nothing but a point nudged a few tens of metres: said so, not "documents or places".
+    nudged = original | {"latitude": float(original["latitude"]) + 0.0003}
+    said = what_changed(nudged, "changed")
+    assert len(said) == 1 and said[0].startswith("location: moved about ")
+    assert said[0].endswith(" m")
+    # A value moves, and a bidder is added: each named, with was and now or the counts.
+    bidders = list(original["bidders"] or [])
+    more = bidders + [{"name": "NEW BIDDER", "pcabId": None, "participation": None, "isWinner": 0}]
+    now = "On-Going" if original["status"] != "On-Going" else "Completed"
+    said = what_changed(original | {"status": now, "bidders": more}, "changed")
+    assert any(line.startswith("status: ") and line.endswith(f" → {now}") for line in said)
+    assert f"bidders: {len(bidders)} → {len(more)}" in said
+    assert not any("none of the compared" in line for line in said)
+    # A project the map hasn't got is new.
+    assert what_changed(original | {"contractId": "NOSUCH1"}, "changed") == ["New to the map"]

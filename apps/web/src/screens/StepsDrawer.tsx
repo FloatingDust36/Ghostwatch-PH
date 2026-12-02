@@ -9,7 +9,6 @@ import {
   stageFromDoing,
   stageOf,
   STAGE_PLAN,
-  TOTAL_STEPS,
   took,
   type StageKey,
 } from '../format/stepWords'
@@ -30,7 +29,8 @@ const detailText = (detail: Record<string, unknown>) => JSON.stringify(detail, n
  * The steps of processing one project, in a drawer that slides in from the right (as the changes
  * do), grouped into five stages (Record, AI review, Satellite, Documents, Draft): each stage with
  * its steps as they finish, opening to what they found, like a tool call, and how long each took.
- * One bar shows how many of the 11 steps are done. A ring turns while this project is being
+ * One bar shows how far along the run is, and says how many of the five stages are done (each
+ * stage has one to four steps, shown under it). A ring turns while this project is being
  * processed; if another one is, it says so and waits. The steps are read every 1.5 seconds; the
  * drawer closes with its ✕, Esc, or a click outside it, and processing carries on. If the AI or
  * the pictures were busy, it offers to run the project again.
@@ -47,8 +47,8 @@ export function StepsDrawer({
   contractId: string
   runner: RunnerStatus
   onClose: () => void
-  /** Go to the project's page to review its draft. */
-  onReview: () => void
+  /** Go to the project's page to review its draft (none: the drawer is already on that page). */
+  onReview?: () => void
   /** Queue the project again (every step runs again). */
   onRunAgain: () => void
 }) {
@@ -108,6 +108,12 @@ export function StepsDrawer({
     )
   }
 
+  // A stage is done when it has steps and is not the one being worked on (a project already on
+  // the map has fewer record steps, so counting a stage's steps would never finish it).
+  const stagesDone = STAGE_PLAN.filter(
+    (s) => grouped[s.key].length > 0 && s.key !== activeStage,
+  ).length
+
   const retry =
     !mine &&
     !waiting &&
@@ -164,14 +170,12 @@ export function StepsDrawer({
           <div className={styles.bar} data-live={mine} aria-hidden="true">
             <span
               style={{
-                width: `${(finished ? (steps.length ? 1 : 0) : Math.min(1, steps.length / TOTAL_STEPS)) * 100}%`,
+                width: `${(finished ? (steps.length ? 1 : 0) : Math.min(1, (stagesDone + (activeStage ? 0.5 : 0)) / STAGE_PLAN.length)) * 100}%`,
               }}
             />
           </div>
           <p className={styles.count}>
-            {finished
-              ? `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`
-              : `${steps.length} of ${TOTAL_STEPS} steps`}
+            {stagesDone} of {STAGE_PLAN.length} stages
           </p>
         </div>
 
@@ -275,7 +279,7 @@ export function StepsDrawer({
             </button>
           </div>
         )}
-        {done && (
+        {done && onReview && (
           <button type="button" className={styles.review} onClick={onReview}>
             Review the draft
             <span aria-hidden="true">→</span>

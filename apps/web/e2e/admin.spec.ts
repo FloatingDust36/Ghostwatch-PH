@@ -106,12 +106,19 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     const review = page.getByRole('button', { name: 'Review 21MD0026' })
     await expect(review).toBeVisible({ timeout: 360_000 })
     await review.click()
-    const trail = page.getByRole('region', { name: 'Run trail' })
-    await expect(trail).toContainText('Read the record', { timeout: 60_000 })
-    // A scan, read in this browser.
-    await expect(trail).toContainText('(OCR in the browser)', { timeout: 300_000 })
-    await expect(trail).toContainText('Prepare the card', { timeout: 300_000 })
-    await expect(page.getByRole('region', { name: 'Draft card' })).toContainText('LLABAN')
+    // It goes straight to the review page: the draft, with no steps drawer over it.
+    await expect(page.getByRole('region', { name: 'Draft card' })).toContainText('LLABAN', {
+      timeout: 60_000,
+    })
+    const trail = page.getByRole('dialog', { name: 'Steps of 21MD0026' })
+    await expect(trail).toBeHidden()
+    // How it was processed is one press away: a scan, read in this browser.
+    await page.getByRole('button', { name: 'How it was processed' }).click()
+    await expect(trail).toContainText('Compare with the map')
+    await expect(trail).toContainText('(OCR in the browser)')
+    await expect(trail).toContainText('Prepare the draft')
+    await page.keyboard.press('Escape')
+    await expect(trail).toBeHidden()
 
     // A fact the AI read, checked by a person.
     const facts = page.getByRole('region', { name: 'Check the facts' })

@@ -112,7 +112,9 @@ test('Back moves between the watchers page’s tabs, and a tab survives a reload
   const account = await throwawayAdmin()
   try {
     await signIn(page, account.email, account.password)
-    const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+    // A tab's name may carry a count ("Review Reports 1 waiting").
+    const tab = (name: string) =>
+      page.getByRole('tab', { name: new RegExp(String.raw`^${name}( \d+ waiting)?$`) })
     await expect(tab('Review Reports')).toHaveAttribute('aria-selected', 'true')
 
     await tab('Team').click()

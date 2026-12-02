@@ -152,19 +152,124 @@ test('one button fetches new projects from DPWH into the Import Project tab', as
     await page.keyboard.press('Escape')
     await expect(compare).toBeHidden()
 
-    // The stages (Fetch, Process, Review, Publish) count the list and filter it; pressed again,
-    // they clear.
-    const stages = page.getByRole('navigation', { name: 'The stages of a project' })
-    await expect(stages.getByRole('button', { name: /^Fetch \d+$/ })).toBeVisible()
+    // The stage filter beside the search (All, Process, Review, Publish) counts the list and
+    // narrows it; pressed again, it clears.
+    const stages = page.getByRole('group', { name: 'Show projects at a stage' })
+    await expect(stages.getByRole('button', { name: /^All \d+$/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     const process = stages.getByRole('button', { name: /^Process \d+$/ })
     await process.click()
+    await expect(process).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('status').filter({ hasText: /^Showing \d+ of \d+$/ })).toBeVisible()
     await process.click()
     await expect(page.getByText(/^Showing \d+ of \d+$/)).toHaveCount(0)
 
+    // The filters beside the search: by what changed, and by when it was updated.
+    const changes = page.getByLabel('Filter by what changed')
+    await expect(changes.locator('option[value="new"]')).toHaveText(/^New to the map \(\d+\)$/)
+    await changes.selectOption('new')
+    await expect(page.getByRole('row').filter({ hasText: fresh[0] })).toBeVisible()
+    await changes.selectOption('')
+    const updated = page.getByLabel('Filter by when it was updated')
+    await updated.selectOption('today')
+    await expect(page.getByRole('row').filter({ hasText: fresh[0] })).toBeVisible()
+    await updated.selectOption('any')
+
     // Each project waiting has a Process button of its own (no ticking, no ID to click).
     await expect(page.getByRole('button', { name: `Process ${fresh[0]}` })).toBeEnabled()
     await expect(page.getByRole('checkbox')).toHaveCount(0)
+  } finally {
+    await fetch(`${SUPABASE}/auth/v1/admin/users/${id}`, { method: 'DELETE', headers: admin })
+  }
+})
+
+test('Pause stops before the next request and says so; Resume goes on with it', async ({
+  page,
+}) => {
+  test.skip(!SECRET || !existsSync(RESPONSE), 'needs .env and the saved DPWH response')
+  test.setTimeout(120_000)
+  await fetch(`${SUPABASE}/rest/v1/fetches?id=gt.0`, {
+    method: 'DELETE',
+    headers: { ...admin, 'Content-Profile': 'test' },
+  })
+  const email = `gw-e2e-pause-${randomBytes(4).toString('hex')}@example.com`
+  const password = `Gw#${randomBytes(18).toString('base64url')}9a`
+  const user = await fetch(`${SUPABASE}/auth/v1/admin/users`, {
+    method: 'POST',
+    headers: admin,
+    body: JSON.stringify({ email, password, email_confirm: true }),
+  })
+  const { id } = (await user.json()) as { id: string }
+  try {
+    await fetch(`${SUPABASE}/rest/v1/rpc/set_staff`, {
+      method: 'POST',
+      headers: { ...admin, 'Content-Profile': 'test' },
+      body: JSON.stringify({
+        p_actor: id,
+        p_user_id: id,
+        p_email: email,
+        p_role: 'administrator',
+        p_active: true,
+      }),
+    })
+    const fresh = [1, 2, 3].map(() => `TP${randomBytes(3).toString('hex').toUpperCase()}`)
+    const saved = JSON.parse(readFileSync(RESPONSE, 'utf8'))
+    const asked: string[] = []
+    await page.route('**/dpwh/list*', async (route) => {
+      asked.push('list')
+      await route.fulfill({
+        json: {
+          status: 200,
+          code: 'SUCCESS',
+          data: {
+            data: fresh.map((contractId) => ({
+              contractId,
+              description: 'ROAD',
+              status: 'Ongoing',
+            })),
+            pagination: { page: 1, limit: 500, totalCount: 3, totalPages: 1, hasNext: false },
+          },
+        },
+      })
+    })
+    await page.route('**/dpwh/record/*', async (route) => {
+      asked.push('record')
+      const contractId = new URL(route.request().url()).pathname.split('/').pop()!
+      await route.fulfill({ json: { ...saved, data: { ...saved.data, contractId } } })
+    })
+
+    await page.goto('/watchers')
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password', { exact: true }).fill(password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('tab', { name: 'Import Project' }).click({ timeout: 20_000 })
+    const card = page.getByRole('region', { name: 'Fetch from DPWH API' })
+    const group = card.getByRole('group', { name: 'The latest fetch' })
+    await card.getByRole('button', { name: 'Fetch', exact: true }).click()
+
+    // Pause as soon as the first record is asked for.
+    await expect.poll(() => asked.filter((a) => a === 'record').length, { timeout: 30_000 }).toBe(1)
+    await card.getByRole('button', { name: 'Pause' }).click()
+    // Once what was already sent is dealt with, it says it has stopped, and what comes next.
+    await expect(group).toContainText('Paused', { timeout: 15_000 })
+    await expect(group).toContainText('Nothing is sent to DPWH until you press Resume')
+    await expect(group).not.toContainText('Checking')
+    const whilePaused = asked.length
+    await page.waitForTimeout(5000) // longer than two requests' pace
+    expect(asked).toHaveLength(whilePaused)
+    await expect(card.getByRole('list', { name: 'Every request, newest first' })).toContainText(
+      'Nothing is sent to DPWH while paused',
+    )
+
+    // Resume goes on with the next one, and it finishes.
+    await card.getByRole('button', { name: 'Resume' }).click()
+    await expect(group).toContainText('Done', { timeout: 30_000 })
+    expect(asked.filter((a) => a === 'record')).toHaveLength(3)
+    await expect(card.getByRole('list', { name: 'Every request, newest first' })).toContainText(
+      'Carrying on with',
+    )
   } finally {
     await fetch(`${SUPABASE}/auth/v1/admin/users/${id}`, { method: 'DELETE', headers: admin })
   }

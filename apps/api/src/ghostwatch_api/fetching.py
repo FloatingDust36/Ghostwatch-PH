@@ -12,6 +12,7 @@ import datetime as dt
 import hashlib
 import json
 import logging
+import math
 import secrets
 from typing import Annotated, Any
 
@@ -56,31 +57,6 @@ class Record(BaseModel):
     page_size: int = Field(default=0, ge=0, le=MAX_PAGE)
 
 
-# What a record is compared on, against the map's data: (the raw column, the map's field, words).
-COMPARED = (
-    ("status", "status", "status"),
-    ("progress", "progress", "progress"),
-    ("budget", "budget", "budget"),
-    ("awardAmount", "award_amount", "contract amount"),
-    ("contractor", "contractor_raw", "contractor"),
-    ("startDate", "start_date", "start date"),
-    ("completionDate", "completion_date", "completion date"),
-    ("contractEffectivityDate", "contract_effectivity_date", "effectivity date"),
-    ("dateOfAward", "date_of_award", "award date"),
-)  # fmt: skip
-
-
-def _same(a: Any, b: Any) -> bool:
-    if a in (None, "") and b in (None, ""):
-        return True
-    try:
-        return abs(float(a) - float(b)) < 0.005
-    except (TypeError, ValueError):
-        return str(a)[:10].strip().lower() == str(b)[:10].strip().lower() or (
-            str(a).strip().lower() == str(b).strip().lower()
-        )
-
-
 def _shown(value: Any) -> str:
     """A value as a person reads it in "what changed": numbers with separators, dates by day."""
     if value in (None, ""):
@@ -92,20 +68,95 @@ def _shown(value: Any) -> str:
     return str(value)[:10] if str(value)[:4].isdigit() and "-" in str(value)[:8] else str(value)
 
 
+# Every column the fingerprint reads, in plain words, in the order a person looks for them. The
+# first group are single values, shown "was → now"; the lists are shown by their counts.
+VALUE_WORDS = {
+    "status": "status", "progress": "progress", "budget": "budget", "amountPaid": "amount paid",
+    "awardAmount": "contract amount", "abc": "approved budget", "contractor": "contractor",
+    "startDate": "start date", "completionDate": "completion date",
+    "contractEffectivityDate": "effectivity date", "expiryDate": "expiry date",
+    "dateOfAward": "award date", "advertisementDate": "advertisement date",
+    "bidSubmissionDeadline": "bid deadline", "description": "description",
+    "contractName": "contract name", "category": "category", "infraType": "type of work",
+    "infraType_1": "type of work", "infraYear": "year", "programName": "program",
+    "sourceOfFunds": "source of funds", "fundingInstrument": "funding instrument",
+    "status_1": "procurement status", "region": "region", "province": "province",
+    "nysReason": "reason for non-start", "winnerNames": "winner", "verified": "location verified",
+    "isVerifiedByDpwh": "verified by DPWH", "isVerifiedByPublic": "verified by the public",
+}  # fmt: skip
+LIST_WORDS = {"bidders": "bidders", "components": "components"}
+POINT = {"latitude", "longitude", "latitude_1", "longitude_1", "coordinates"}
+
+
+def _metres(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Straight-line distance between two (latitude, longitude) points, in metres."""
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    h = (
+        math.sin((la2 - la1) / 2) ** 2
+        + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    )
+    return 2 * 6_371_000 * math.asin(math.sqrt(h))
+
+
+def _far(metres: float) -> str:
+    return f"{metres / 1000:.1f} km" if metres >= 1000 else f"{max(1, round(metres))} m"
+
+
+def _point(record: dict) -> tuple[float, float] | None:
+    try:
+        return float(record["latitude"]), float(record["longitude"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _places_only(a: Any, b: Any) -> bool:
+    """Whether two component lists differ only in where they put their points."""
+
+    def bare(items: Any) -> Any:
+        return [
+            {k: v for k, v in item.items() if k != "coordinates"}
+            if isinstance(item, dict)
+            else item
+            for item in items or []
+        ]
+
+    return bare(a) == bare(b)
+
+
 def what_changed(record: dict, comparison: str) -> list[str]:
-    """In words, how a fetched record differs from the map's data: "status: Ongoing →
-    Completed" for each compared field that moved (what the map has, then what DPWH has now)."""
-    if comparison == "new":
+    """In words, how a fetched record differs from the data the map was built from, by the very
+    columns the fingerprint reads: "status: Ongoing → Completed" for a value, "location: moved
+    about 40 m" for a point, "bidders: 3 → 4" for a list. Nothing is left as a vague catch-all."""
+    contract_id = record["contractId"].upper()
+    if comparison == "new" or map_record(contract_id) is None:
         return ["New to the map"]
-    on_map = map_record(record["contractId"].upper())
-    if on_map is None:
-        return ["New to the map"]
+    original = source_record(contract_id)
+    if original is None:
+        return ["Some details differ: open Compare to see which"]
+    ours, theirs = comparable(original), comparable(record)
     named = [
-        f"{label}: {_shown(on_map.get(field))} → {_shown(record.get(raw))}"
-        for raw, field, label in COMPARED
-        if not _same(record.get(raw), on_map.get(field))
+        f"{label}: {_shown(ours.get(column))} → {_shown(theirs.get(column))}"
+        for column, label in VALUE_WORDS.items()
+        if column in theirs and ours.get(column) != theirs[column]
     ]
-    return named or ["Documents, bidders, or places: none of the compared fields differ"]
+    for column, label in LIST_WORDS.items():
+        a, b = ours.get(column) or [], theirs.get(column) or []
+        if a == b or (column == "components" and _places_only(a, b)):
+            continue
+        named.append(
+            f"{label}: {len(a)} → {len(b)}" if len(a) != len(b) else f"{label}: details differ"
+        )
+    moved = any(ours.get(c) != theirs.get(c) for c in POINT) or (
+        ours.get("components") != theirs.get("components")
+        and _places_only(ours.get("components"), theirs.get("components"))
+    )
+    if moved:
+        before, after = _point(ours), _point(theirs)
+        if before and after:
+            named.append(f"location: moved about {_far(_metres(before, after))}")
+        else:
+            named.append("location: a point was added or taken away")
+    return named or ["Some details differ: open Compare to see which"]
 
 
 class Stop(BaseModel):

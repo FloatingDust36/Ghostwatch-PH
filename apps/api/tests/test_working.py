@@ -89,7 +89,7 @@ def test_a_fetched_record_joins_the_list_only_if_new_or_changed_and_says_what(
     assert client.get("/staff/projects/NOSUCH1/record", headers=head).status_code == 404
     moved_fields = {c.split(":")[0] for c in by_id["24MC0100"]["changes"]}
     assert {"status", "progress"} <= moved_fields
-    assert all(" → " in c for c in by_id["24MC0100"]["changes"] if not c.startswith("Documents"))
+    assert all(" → " in c or c.startswith("location:") for c in by_id["24MC0100"]["changes"])
     # The unchanged answer was only counted: it is kept nowhere.
     assert len(rows("imports", f"select=id&sha256=eq.{sha}")) == before  # the unchanged one: none
     stored = rows("imports", f"select=storage_path&contract_id=eq.{fresh}")[0]["storage_path"]

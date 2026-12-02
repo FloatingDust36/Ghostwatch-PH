@@ -50,12 +50,22 @@ const OUTCOME_WORDS: Record<Outcome, string> = {
   new: 'New',
   changed: 'Changed',
   error: 'Stopped',
+  paused: '',
+  resumed: '',
 }
 
 function Mark({ outcome }: { outcome: Outcome }) {
   return (
     <span className={styles.mark} data-outcome={outcome} aria-hidden="true">
-      {outcome === 'asking' ? '' : outcome === 'error' ? '!' : outcome === 'read' ? '≡' : ''}
+      {outcome === 'error'
+        ? '!'
+        : outcome === 'read'
+          ? '≡'
+          : outcome === 'paused'
+            ? 'II'
+            : outcome === 'resumed'
+              ? '▸'
+              : ''}
     </span>
   )
 }
@@ -204,9 +214,29 @@ export function FetchPanel({ api }: { api: StaffApi }) {
       {has && (
         <div className={styles.body} role="group" aria-label="The latest fetch">
           {mine.running && (
-            <div className={styles.now} data-phase={mine.paused ? 'idle' : mine.phase}>
-              <span className={styles.spinner} aria-hidden="true" />
-              <p className={styles.nowTitle}>{mine.doing}</p>
+            <div
+              className={styles.now}
+              data-phase={mine.paused ? (mine.holding ? 'paused' : 'waiting') : mine.phase}
+            >
+              {mine.paused && mine.holding ? (
+                <span className={styles.pausedMark} aria-hidden="true">
+                  <Icon kind="pause" />
+                </span>
+              ) : (
+                <span className={styles.spinner} aria-hidden="true" />
+              )}
+              <div>
+                <p className={styles.nowTitle}>
+                  {mine.paused ? (mine.holding ? 'Paused' : 'Pausing…') : mine.doing}
+                </p>
+                {mine.paused && (
+                  <p className={styles.nowSub}>
+                    {mine.holding
+                      ? `${mine.doing.replace(/^Paused\.\s*/, '')}. Nothing is sent to DPWH until you press Resume.`
+                      : 'Finishing the request already sent to DPWH, then it stops. Nothing new is sent.'}
+                  </p>
+                )}
+              </div>
             </div>
           )}
 

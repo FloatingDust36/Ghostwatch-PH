@@ -8,15 +8,14 @@ import { RED_FLAG_LABELS } from './redFlags'
  */
 export type StageKey = 'record' | 'ai' | 'satellite' | 'documents' | 'draft'
 
-/** The stages in order, with how many steps each has (every project has the four documents). */
-export const STAGE_PLAN: { key: StageKey; name: string; steps: number }[] = [
-  { key: 'record', name: 'Record', steps: 4 },
-  { key: 'ai', name: 'AI review', steps: 1 },
-  { key: 'satellite', name: 'Satellite', steps: 1 },
-  { key: 'documents', name: 'Documents', steps: 4 },
-  { key: 'draft', name: 'Draft', steps: 1 },
+/** The stages in order. */
+export const STAGE_PLAN: { key: StageKey; name: string }[] = [
+  { key: 'record', name: 'Record' },
+  { key: 'ai', name: 'AI review' },
+  { key: 'satellite', name: 'Satellite' },
+  { key: 'documents', name: 'Documents' },
+  { key: 'draft', name: 'Draft' },
 ]
-export const TOTAL_STEPS = STAGE_PLAN.reduce((sum, stage) => sum + stage.steps, 0)
 
 const NAMES: Record<string, { stage: StageKey; name: string }> = {
   'Read the record': { stage: 'record', name: 'Compare with the map' },

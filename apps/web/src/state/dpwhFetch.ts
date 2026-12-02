@@ -19,7 +19,8 @@ import type { StaffApi } from '../api/staff'
  */
 
 /** One line of the live feed: a request sent to DPWH, and what came of it. */
-export type Outcome = 'asking' | 'read' | 'unchanged' | 'new' | 'changed' | 'error'
+export type Outcome =
+  'asking' | 'read' | 'unchanged' | 'new' | 'changed' | 'error' | 'paused' | 'resumed'
 export interface Activity {
   id: number
   at: number
@@ -30,7 +31,10 @@ export interface Activity {
 
 export interface FetchProgress {
   running: boolean
+  /** Pause was pressed: it stops before the next request. */
   paused: boolean
+  /** It has stopped (nothing is out or being waited for) and waits to be resumed. */
+  holding: boolean
   /** What it is doing now, in plain words. */
   doing: string
   /** Why it stopped (a check, an error, the end), or null while it goes. */
@@ -59,6 +63,7 @@ const KEEP_AHEAD = 20
 const IDLE: FetchProgress = {
   running: false,
   paused: false,
+  holding: false,
   doing: '',
   stopped: null,
   finished: false,
@@ -111,19 +116,27 @@ function settle(id: number, outcome: Outcome, detail: string) {
   show({ activity: current.activity.map((a) => (a.id === id ? { ...a, outcome, detail } : a)) })
 }
 
+/**
+ * Pause or resume. Pausing takes effect before the next request: one already sent to DPWH is
+ * answered and dealt with first (`holding` says when it has stopped); nothing new is asked while
+ * paused. Resuming goes on with the very next one.
+ */
 export function pauseFetch(paused: boolean) {
   pausedNow = paused
-  show({
-    paused,
-    phase: paused ? 'idle' : current.phase,
-    doing: paused ? 'Paused.' : current.doing,
-  })
+  show({ paused, doing: paused && !current.holding ? 'Pausing…' : current.doing })
 }
 
 export function stopFetch() {
   run++
   pausedNow = false
-  show({ running: false, paused: false, phase: 'idle', doing: '', stopped: 'Stopped by you.' })
+  show({
+    running: false,
+    paused: false,
+    holding: false,
+    phase: 'idle',
+    doing: '',
+    stopped: 'Stopped by you.',
+  })
 }
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -182,20 +195,36 @@ export async function startFetch(api: StaffApi): Promise<void> {
   // One request to DPWH (through our Worker), 2 seconds after the last: its answer (with its line
   // in the live feed, to settle), or a stop.
   let last = 0
+  // While paused it stops here, before the next request, and says so in the feed; resuming
+  // goes on with that request.
+  const hold = async (next: string) => {
+    if (!pausedNow || !live()) return
+    const detail = `Nothing is sent to DPWH while paused. Next up: ${next}.`
+    settle(note('Paused', detail), 'paused', detail)
+    show({ holding: true, phase: 'idle', doing: `Paused. Next up: ${next}` })
+    while (pausedNow && live()) await sleep(300)
+    show({ holding: false })
+    if (live()) {
+      const again = `Carrying on with ${next}.`
+      settle(note('Resumed', again), 'resumed', again)
+    }
+  }
   const dpwh = async (
     path: string,
     label: string,
+    doing?: string,
   ): Promise<{ text: string; json: unknown; entry: number }> => {
-    while (pausedNow && live()) await sleep(300)
-    if (!live()) throw new Stop('Stopped by you.')
-    const wait = last + PACE_MS - Date.now()
-    if (wait > 0) {
-      show({ phase: 'waiting' })
-      await sleep(wait)
+    // The wait for the pace is taken in short slices, so a pause pressed during it is heard.
+    for (;;) {
+      await hold(label)
       if (!live()) throw new Stop('Stopped by you.')
+      const wait = last + PACE_MS - Date.now()
+      if (wait <= 0) break
+      show({ phase: 'waiting' })
+      await sleep(Math.min(wait, 250))
     }
     last = Date.now()
-    show({ phase: 'asking' })
+    show({ phase: 'asking', ...(doing ? { doing } : {}) })
     const entry = note(label, 'Asking DPWH…')
     const stop = (reason: string) => {
       settle(entry, 'error', reason)
@@ -253,10 +282,10 @@ export async function startFetch(api: StaffApi): Promise<void> {
     let hasNext = true
     while (live()) {
       if (queue.length < KEEP_AHEAD && hasNext) {
-        show({ doing: `Reading page ${page.toLocaleString('en-PH')} of the list…` })
         const got = await dpwh(
           `/dpwh/list?page=${page}&limit=${PAGE_SIZE}`,
           `List page ${page.toLocaleString('en-PH')}`,
+          `Reading page ${page.toLocaleString('en-PH')} of the list…`,
         )
         const listed = got.json as DpwhList
         const summaries = listed.data?.data ?? []
@@ -304,13 +333,12 @@ export async function startFetch(api: StaffApi): Promise<void> {
       const next = queue.shift()
       if (!next) break
       const mineStats = pageStats.get(next.page)!
-      show({
-        doing: `Checking ${next.id}…`,
-        page: next.page,
-        pageDone: mineStats.done,
-        pageSize: mineStats.size,
-      })
-      const whole = await dpwh(`/dpwh/record/${encodeURIComponent(next.id)}`, next.id)
+      show({ page: next.page, pageDone: mineStats.done, pageSize: mineStats.size })
+      const whole = await dpwh(
+        `/dpwh/record/${encodeURIComponent(next.id)}`,
+        next.id,
+        `Checking ${next.id}…`,
+      )
       try {
         const result = await gw<{ comparison: string; changes?: string[]; kept?: string }>(
           '/dpwh/fetch/record',
@@ -373,7 +401,14 @@ export async function startFetch(api: StaffApi): Promise<void> {
     } catch {
       // best effort
     }
-    show({ running: false, paused: false, phase: 'idle', doing: '', stopped: reason })
+    show({
+      running: false,
+      paused: false,
+      holding: false,
+      phase: 'idle',
+      doing: '',
+      stopped: reason,
+    })
   }
 }
 

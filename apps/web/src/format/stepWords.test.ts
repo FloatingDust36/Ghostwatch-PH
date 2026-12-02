@@ -7,12 +7,11 @@ import {
   stageFromDoing,
   stageOf,
   STAGE_PLAN,
-  TOTAL_STEPS,
   took,
 } from './stepWords'
 
 describe('the stages', () => {
-  it('count every step of a run: four checks, the AI, the pictures, four documents, the draft', () => {
+  it('are the five a run goes through, in order', () => {
     expect(STAGE_PLAN.map((s) => s.key)).toEqual([
       'record',
       'ai',
@@ -20,7 +19,6 @@ describe('the stages', () => {
       'documents',
       'draft',
     ])
-    expect(TOTAL_STEPS).toBe(11)
   })
 
   it('puts each recorded step in its stage, under a plain name', () => {
