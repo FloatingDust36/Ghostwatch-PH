@@ -23,6 +23,7 @@ export function StageFilter({
   onPick,
   fetching,
   processing,
+  disabled = false,
 }: {
   counts: Record<Stage | 'all', number>
   /** The stage the list is narrowed to, or null for all. */
@@ -30,6 +31,8 @@ export function StageFilter({
   onPick: (stage: Stage | null) => void
   fetching: boolean
   processing: boolean
+  /** Nothing to filter yet: the chips are shown but cannot be pressed. */
+  disabled?: boolean
 }) {
   return (
     <div role="group" aria-label="Show projects at a stage" className={styles.filter}>
@@ -43,6 +46,7 @@ export function StageFilter({
             className={styles.chip}
             data-stage={choice.key}
             aria-pressed={chosen}
+            disabled={disabled}
             onClick={() =>
               onPick(choice.key === 'all' || picked === choice.key ? null : choice.key)
             }

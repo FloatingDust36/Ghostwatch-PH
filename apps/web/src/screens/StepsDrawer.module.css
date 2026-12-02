@@ -422,21 +422,6 @@ li[data-status='skipped'] .mark {
   overflow-wrap: anywhere;
 }
 
-.review {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-5);
-  border: var(--border) solid var(--step-review);
-  border-radius: var(--radius-lg);
-  background: var(--step-review);
-  color: var(--step-review-on);
-  font: inherit;
-  font-weight: var(--weight-strong);
-  cursor: pointer;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .panel,
   .backdrop,

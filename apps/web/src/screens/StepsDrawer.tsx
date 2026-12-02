@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { RunStep, StaffApi, WorkingProject } from '../api/staff'
 import {
@@ -32,23 +32,21 @@ const detailText = (detail: Record<string, unknown>) => JSON.stringify(detail, n
  * One bar shows how far along the run is, and says how many of the five stages are done (each
  * stage has one to four steps, shown under it). A ring turns while this project is being
  * processed; if another one is, it says so and waits. The steps are read every 1.5 seconds; the
- * drawer closes with its ✕, Esc, or a click outside it, and processing carries on. If the AI or
- * the pictures were busy, it offers to run the project again.
+ * drawer closes with its ✕, Esc, or a click outside it (processing carries on), and by itself
+ * when the draft it watched being made is ready. If the AI or the pictures were busy, it offers
+ * to run the project again.
  */
 export function StepsDrawer({
   api,
   contractId,
   runner,
   onClose,
-  onReview,
   onRunAgain,
 }: {
   api: StaffApi
   contractId: string
   runner: RunnerStatus
   onClose: () => void
-  /** Go to the project's page to review its draft (none: the drawer is already on that page). */
-  onReview?: () => void
   /** Queue the project again (every step runs again). */
   onRunAgain: () => void
 }) {
@@ -81,6 +79,14 @@ export function StepsDrawer({
   const state = project?.state
   const waiting = !mine && (state === 'queued' || state === 'running')
   const done = state === 'draft'
+
+  // Once the work this drawer watched is finished and the draft is ready, it closes by itself:
+  // the project's Review button is then the way in. Opened on a draft already made, it stays.
+  const watched = useRef(false)
+  useEffect(() => {
+    if (state === 'queued' || state === 'running') watched.current = true
+    else if (state === 'draft' && watched.current) onClose()
+  }, [state, onClose])
 
   // The steps in each stage, and the stage being worked on (the first not yet complete).
   const grouped = useMemo(() => {
@@ -278,12 +284,6 @@ export function StepsDrawer({
               Run again
             </button>
           </div>
-        )}
-        {done && onReview && (
-          <button type="button" className={styles.review} onClick={onReview}>
-            Review the draft
-            <span aria-hidden="true">→</span>
-          </button>
         )}
       </aside>
     </div>,

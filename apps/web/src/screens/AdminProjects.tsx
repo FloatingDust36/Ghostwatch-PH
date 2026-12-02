@@ -87,6 +87,7 @@ export function ProjectsTab({
   const [version, setVersion] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
   const [picked, setPicked] = useState<Stage | null>(null)
+  const searchBox = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [change, setChange] = useState('')
   const [since, setSince] = useState<Since>('any')
@@ -262,10 +263,6 @@ export function ProjectsTab({
           contractId={stepsFor}
           runner={runner}
           onClose={() => setStepsFor(null)}
-          onReview={() => {
-            setStepsFor(null)
-            onOpen(stepsFor)
-          }}
           onRunAgain={() => void process(stepsFor)}
         />
       )}
@@ -286,58 +283,97 @@ export function ProjectsTab({
             {notice}
           </p>
         )}
+        <div className={styles.toolbar}>
+          <form
+            className={styles.search}
+            role="search"
+            data-empty={projects.length === 0}
+            onSubmit={(event) => {
+              event.preventDefault()
+              searchBox.current?.focus()
+            }}
+          >
+            <input
+              ref={searchBox}
+              type="search"
+              className={styles.searchInput}
+              placeholder="Search projects"
+              aria-label="Search the projects"
+              value={query}
+              disabled={projects.length === 0}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <button
+              type="submit"
+              className={styles.searchButton}
+              aria-label="Search"
+              disabled={projects.length === 0}
+            >
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                <circle
+                  cx="8.5"
+                  cy="8.5"
+                  r="5.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M12.7 12.7 17 17"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </form>
+          <StageFilter
+            counts={counts}
+            picked={picked}
+            onPick={setPicked}
+            fetching={fetching}
+            processing={runner.contractId !== null}
+            disabled={projects.length === 0}
+          />
+          <select
+            className={styles.select}
+            aria-label="Filter by what changed"
+            value={change}
+            disabled={projects.length === 0}
+            onChange={(event) => setChange(event.target.value)}
+          >
+            {changes.map((choice) => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
+              </option>
+            ))}
+          </select>
+          <select
+            className={styles.select}
+            aria-label="Filter by when it was updated"
+            value={since}
+            disabled={projects.length === 0}
+            onChange={(event) => setSince(event.target.value as Since)}
+          >
+            {SINCE_CHOICES.map((choice) => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
+              </option>
+            ))}
+          </select>
+        </div>
         {projects.length === 0 ? (
           <p className={styles.empty}>
             Nothing yet. New and changed projects appear here as the fetch finds them.
           </p>
         ) : (
           <>
-            <div className={styles.toolbar}>
-              <input
-                type="search"
-                className={styles.search}
-                placeholder="Search ID or description"
-                aria-label="Search the projects"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <StageFilter
-                counts={counts}
-                picked={picked}
-                onPick={setPicked}
-                fetching={fetching}
-                processing={runner.contractId !== null}
-              />
-              <select
-                className={styles.select}
-                aria-label="Filter by what changed"
-                value={change}
-                onChange={(event) => setChange(event.target.value)}
-              >
-                {changes.map((choice) => (
-                  <option key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={styles.select}
-                aria-label="Filter by when it was updated"
-                value={since}
-                onChange={(event) => setSince(event.target.value as Since)}
-              >
-                {SINCE_CHOICES.map((choice) => (
-                  <option key={choice.value} value={choice.value}>
-                    {choice.value === 'any' ? 'Updated: any time' : `Updated: ${choice.label}`}
-                  </option>
-                ))}
-              </select>
-              {filtered && (
-                <span className={styles.showing} role="status">
-                  Showing {shown.length} of {projects.length}
-                </span>
-              )}
-            </div>
+            <p className={styles.showing} role="status">
+              {filtered
+                ? `Showing ${shown.length} of ${projects.length}`
+                : `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`}
+            </p>
             {shown.length === 0 ? (
               <p className={styles.empty}>
                 No project matches.{' '}
