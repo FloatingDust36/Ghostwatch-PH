@@ -3,8 +3,8 @@
 The administrator's open page reads the project list through the site's Worker
 (`apps/web/worker/index.js`, which asks DPWH politely and stops at any check) and sends each page's
 contract IDs; it fetches each project's record the same way and sends it here, where it is compared
-with the map's data: only a record that is new or changed joins the Import Project list, with what
-changed. The page gets a fetch key when the fetch starts; the key works for one fetch, for 12
+with what the map shows: only a record that is new or changed joins the Import Project list, with
+what changed. The page gets a fetch key when the fetch starts; the key works for one fetch, for 12
 hours, and only on these endpoints and the Worker. This server never asks DPWH for anything.
 """
 
@@ -12,7 +12,6 @@ import datetime as dt
 import hashlib
 import json
 import logging
-import math
 import secrets
 from typing import Annotated, Any
 
@@ -28,14 +27,16 @@ from ghostwatch_core.dpwh import (
 from pydantic import BaseModel, Field
 
 from ghostwatch_api.auth import staff_member
+from ghostwatch_api.changes import source_record, what_changed
 from ghostwatch_api.projects import projects
-from ghostwatch_api.runs import map_record, source_record
 from ghostwatch_api.supabase import Supabase, SupabaseError
 from ghostwatch_api.working import MAX_IMPORT_BYTES, import_answer
 
 log = logging.getLogger(__name__)
 KEY_LIFE = dt.timedelta(hours=12)
-KEPT_STATES = {"queued", "running", "draft", "published"}
+# Work in progress a fetch leaves alone. A published project is not one: it comes back when DPWH's
+# record differs from the one published.
+KEPT_STATES = {"queued", "running", "draft"}
 MAX_PAGE = 1000  # summaries in one list page
 
 
@@ -55,108 +56,6 @@ class Record(BaseModel):
     page: int = Field(default=0, ge=0)
     page_done: int = Field(default=0, ge=0)
     page_size: int = Field(default=0, ge=0, le=MAX_PAGE)
-
-
-def _shown(value: Any) -> str:
-    """A value as a person reads it in "what changed": numbers with separators, dates by day."""
-    if value in (None, ""):
-        return "none"
-    if isinstance(value, bool):
-        return "yes" if value else "no"
-    if isinstance(value, int | float):
-        return f"{value:,.2f}".removesuffix(".00")
-    return str(value)[:10] if str(value)[:4].isdigit() and "-" in str(value)[:8] else str(value)
-
-
-# Every column the fingerprint reads, in plain words, in the order a person looks for them. The
-# first group are single values, shown "was → now"; the lists are shown by their counts.
-VALUE_WORDS = {
-    "status": "status", "progress": "progress", "budget": "budget", "amountPaid": "amount paid",
-    "awardAmount": "contract amount", "abc": "approved budget", "contractor": "contractor",
-    "startDate": "start date", "completionDate": "completion date",
-    "contractEffectivityDate": "effectivity date", "expiryDate": "expiry date",
-    "dateOfAward": "award date", "advertisementDate": "advertisement date",
-    "bidSubmissionDeadline": "bid deadline", "description": "description",
-    "contractName": "contract name", "category": "category", "infraType": "type of work",
-    "infraType_1": "type of work", "infraYear": "year", "programName": "program",
-    "sourceOfFunds": "source of funds", "fundingInstrument": "funding instrument",
-    "status_1": "procurement status", "region": "region", "province": "province",
-    "nysReason": "reason for non-start", "winnerNames": "winner", "verified": "location verified",
-    "isVerifiedByDpwh": "verified by DPWH", "isVerifiedByPublic": "verified by the public",
-}  # fmt: skip
-LIST_WORDS = {"bidders": "bidders", "components": "components"}
-POINT = {"latitude", "longitude", "latitude_1", "longitude_1", "coordinates"}
-
-
-def _metres(a: tuple[float, float], b: tuple[float, float]) -> float:
-    """Straight-line distance between two (latitude, longitude) points, in metres."""
-    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
-    h = (
-        math.sin((la2 - la1) / 2) ** 2
-        + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
-    )
-    return 2 * 6_371_000 * math.asin(math.sqrt(h))
-
-
-def _far(metres: float) -> str:
-    return f"{metres / 1000:.1f} km" if metres >= 1000 else f"{max(1, round(metres))} m"
-
-
-def _point(record: dict) -> tuple[float, float] | None:
-    try:
-        return float(record["latitude"]), float(record["longitude"])
-    except (KeyError, TypeError, ValueError):
-        return None
-
-
-def _places_only(a: Any, b: Any) -> bool:
-    """Whether two component lists differ only in where they put their points."""
-
-    def bare(items: Any) -> Any:
-        return [
-            {k: v for k, v in item.items() if k != "coordinates"}
-            if isinstance(item, dict)
-            else item
-            for item in items or []
-        ]
-
-    return bare(a) == bare(b)
-
-
-def what_changed(record: dict, comparison: str) -> list[str]:
-    """In words, how a fetched record differs from the data the map was built from, by the very
-    columns the fingerprint reads: "status: Ongoing → Completed" for a value, "location: moved
-    about 40 m" for a point, "bidders: 3 → 4" for a list. Nothing is left as a vague catch-all."""
-    contract_id = record["contractId"].upper()
-    if comparison == "new" or map_record(contract_id) is None:
-        return ["New to the map"]
-    original = source_record(contract_id)
-    if original is None:
-        return ["Some details differ: open Compare to see which"]
-    ours, theirs = comparable(original), comparable(record)
-    named = [
-        f"{label}: {_shown(ours.get(column))} → {_shown(theirs.get(column))}"
-        for column, label in VALUE_WORDS.items()
-        if column in theirs and ours.get(column) != theirs[column]
-    ]
-    for column, label in LIST_WORDS.items():
-        a, b = ours.get(column) or [], theirs.get(column) or []
-        if a == b or (column == "components" and _places_only(a, b)):
-            continue
-        named.append(
-            f"{label}: {len(a)} → {len(b)}" if len(a) != len(b) else f"{label}: details differ"
-        )
-    moved = any(ours.get(c) != theirs.get(c) for c in POINT) or (
-        ours.get("components") != theirs.get("components")
-        and _places_only(ours.get("components"), theirs.get("components"))
-    )
-    if moved:
-        before, after = _point(ours), _point(theirs)
-        if before and after:
-            named.append(f"location: moved about {_far(_metres(before, after))}")
-        else:
-            named.append("location: a point was added or taken away")
-    return named or ["Some details differ: open Compare to see which"]
 
 
 class Stop(BaseModel):
@@ -203,19 +102,21 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
 
     @app.get("/staff/projects/{contract_id}/comparison")
     def comparison(contract_id: str, request: Request) -> dict:
-        """A fetched project's record beside the one the map was built from, each written the one
-        way the fingerprint reads it: what a person sees when they ask what changed."""
+        """A fetched project's record beside the one behind what the map shows (the published
+        one, or the map's own data), each written the one way the fingerprint reads it: what a
+        person sees when they ask what changed."""
         staff_member(db, request, need="administrator")
         contract_id = contract_id.upper()
         if not CONTRACT_ID.match(contract_id):
             raise HTTPException(422, "Not a contract ID.")
         rows = db.select(
-            "working_projects", {"contract_id": f"eq.{contract_id}", "select": "record"}
+            "working_projects",
+            {"contract_id": f"eq.{contract_id}", "select": "record,published_record"},
         )
         if not rows or not rows[0].get("record"):
             raise HTTPException(404, "This project has no fetched record.")
         theirs = comparable(rows[0]["record"])
-        original = source_record(contract_id)
+        original = rows[0].get("published_record") or source_record(contract_id)
         ours = comparable(original) if original else None
         return {
             "contract_id": contract_id,
@@ -338,10 +239,13 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
             "judge_record", {"p_contract_id": contract_id, "p_fingerprint": fingerprint(flat)}
         )
         result: dict = {"contract_id": contract_id, "comparison": verdict, "changes": []}
-        # A project already being run, in review, or published is left as it is: fetching it
-        # again must not send it back to "ready".
+        # A project already being run or in review is left as it is: fetching it again must not
+        # send it back to "ready".
         held = (
-            db.select("working_projects", {"contract_id": f"eq.{contract_id}", "select": "state"})
+            db.select(
+                "working_projects",
+                {"contract_id": f"eq.{contract_id}", "select": "state,published_record"},
+            )
             if verdict != "unchanged"
             else []
         )
@@ -350,7 +254,7 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
             result = {"contract_id": contract_id, "comparison": verdict, "changes": [],
                       "kept": held[0]["state"]}  # fmt: skip
         elif verdict != "unchanged":
-            changes = what_changed(flat, verdict)
+            changes = what_changed(flat, verdict, held[0]["published_record"] if held else None)
             result = import_answer(
                 db, fetch["started_by"], f"{contract_id}.json", body.answer.encode("utf-8"),
                 changes=changes,

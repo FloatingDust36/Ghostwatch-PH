@@ -1,9 +1,8 @@
 """The AI review of a project's whole record (ADR 0051): a run's step after the rules' checks.
 
-A free model reads the project's Contract Details as DPWH published them (an imported project's
-whole record, flattened: amounts, amount paid, dates, places, components, bidders, status; a
-project from the map's data, its record as the map has it) and names what in it warrants a closer look, beyond the red flags the rules
-already raised. Each finding must rest on fields of the record, named by their path and value;
+A free model reads the project's Contract Details as DPWH published them (the whole fetched
+record, flattened: amounts, amount paid, dates, places, components, bidders, status) and names
+what in it warrants a closer look, beyond the red flags the rules already raised. Each finding must rest on fields of the record, named by their path and value;
 a finding whose fields aren't in the record with those values, or that uses words of accusation,
 is dropped. What is kept is a draft: an administrator marks each one as holding up or not, and
 only those that hold up are published on the project's card.

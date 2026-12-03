@@ -5,11 +5,13 @@ On real data: DPWH's response for 24MC0100 as an administrator saved it, its not
 scan), the text the admin screen's OCR read from it, and the AI's answer for that text, replayed
 (conftest.py). The map's data must be published (data/public)."""
 
-import re
+import json
 from pathlib import Path
 
 import pytest
+from ghostwatch_api.changes import source_record, what_changed
 from ghostwatch_api.projects import data_source
+from ghostwatch_core.dpwh import fingerprint
 
 
 def have_map_data() -> bool:
@@ -72,15 +74,31 @@ def test_an_imported_project_and_its_scan_are_read_and_the_run_drafts_the_card(
     )
 
 
-def test_a_project_on_the_map_is_read_as_the_map_has_it(client, accounts, db, drive, offline):
-    # 15FL0081: on the map, not imported. Its components labelled SORSOGON are in Northern Samar.
+def test_a_changed_project_is_checked_whole_again_and_says_what_changed(
+    client, accounts, db, drive, offline, forget
+):
+    # 15FL0081: its components labelled SORSOGON are in Northern Samar. DPWH's record for it, with
+    # only the status moved on since the map's data.
     admin = as_(accounts, "administrator")
+    original = source_record("15FL0081")
+    now = "On-Going" if original["status"] != "On-Going" else "Completed"
+    record = original | {"status": now}
+    forget("15FL0081")
     db.rpc(
         "load_known_projects",
         {"p_rows": [{"contract_id": "15FL0081", "fingerprint": "x"}], "p_snapshot_id": "test"},
     )
     db.rpc(
-        "add_current_projects", {"p_actor": accounts["ids"]["administrator"], "p_ids": ["15FL0081"]}
+        "import_project",
+        {
+            "p_actor": accounts["ids"]["administrator"],
+            "p_contract_id": "15FL0081",
+            "p_storage_path": "test/15FL0081-as-fetched.json",
+            "p_sha256": "0" * 64,
+            "p_record": json.loads(json.dumps(record, default=str)),
+            "p_fingerprint": fingerprint(record),
+            "p_changes": what_changed(record, "changed"),
+        },
     )
     assert client.post(
         "/staff/projects/run", headers=admin, json={"contract_ids": ["15FL0081"]}
@@ -92,12 +110,15 @@ def test_a_project_on_the_map_is_read_as_the_map_has_it(client, accounts, db, dr
     drive(admin, taken["run_id"], lambda k: "")
 
     opened = client.get("/staff/projects/15FL0081", headers=admin).json()
-    first = opened["run"]["steps"][0]
-    assert re.match(
-        r"As the map has it \(ledger v\d+, checked when it was built:", first["summary"]
+    steps = opened["run"]["steps"]
+    assert (
+        steps[0]["summary"] == f"Changed since the map's data: status: {original['status']} → {now}"
     )
+    assert steps[0]["detail"]["changes"] == [f"status: {original['status']} → {now}"]
+    assert [s["name"] for s in steps[:4]] == [
+        "Read the record", "Build the record", "Place the sites", "Check the record",
+    ]  # fmt: skip
     assert "location_mismatch" in opened["draft"]["entry"]["row"]["red_flags"]
-    assert {d["status"] for d in opened["draft"]["documents"]} == {"unreadable"}
 
 
 def test_only_administrators_drive_runs(client, accounts):

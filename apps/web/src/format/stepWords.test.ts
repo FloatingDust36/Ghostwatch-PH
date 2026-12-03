@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canRetry,
+  changesOf,
   itemsOf,
   plainName,
   plainSummary,
@@ -105,5 +106,14 @@ describe('took', () => {
     expect(took('2026-11-30T10:00:00Z', '2026-11-30T10:03:00Z')).toBe('3 min')
     expect(took('2026-11-30T10:00:00Z', '2026-11-30T10:00:00Z')).toBe('')
     expect(took(null, '2026-11-30T10:00:00Z')).toBe('')
+  })
+})
+
+describe('a changed project’s first step', () => {
+  it('lists the changes exactly as recorded', () => {
+    const changes = ['location: 7.2546019, 124.998024 → 7.32358977777778, 125.207496638889']
+    expect(changesOf({ comparison: 'changed', changes })?.items).toEqual(changes)
+    expect(changesOf({ comparison: 'new', changes: ['New to the map'] })).toBeNull()
+    expect(changesOf({ red_flags: [] })).toBeNull()
   })
 })

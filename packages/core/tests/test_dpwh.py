@@ -61,17 +61,21 @@ def test_a_project_dpwh_changed_since_the_snapshot_shows_what_changed(response):
     record = flatten(response)
     # DPWH has since refined all twelve components' coordinates; nothing else changed.
     assert fingerprint(record) != fingerprint(snapshot)
-    assert differences(record, snapshot) == ["components", "coordinates"]
+    assert differences(record, snapshot) == [
+        "latitude", "longitude", "components", "latitude_1", "longitude_1", "coordinates",
+    ]  # fmt: skip
     assert snapshot["components"][0]["coordinates"]["latitude"] == 7.2546019
 
 
-def test_the_fingerprint_ignores_links_and_photos_but_not_the_record(response):
+def test_the_fingerprint_sees_documents_and_the_record_but_not_photos(response):
     record = flatten(response)
+    assert fingerprint(copy.deepcopy(record) | {"totalImages": 52}) == fingerprint(record)
     moved = copy.deepcopy(record) | {
-        "noticeOfAward": "https://www.dpwh.gov.ph/notice_of_award/24MC0100.pdf",
-        "totalImages": 52,
+        "noticeOfAward": "https://www.dpwh.gov.ph/notice_of_award/24MC0100.pdf"
     }
-    assert fingerprint(moved) == fingerprint(record)
+    assert differences(moved, record) == ["noticeOfAward"]
+    nudged = copy.deepcopy(record) | {"latitude": record["latitude"] + 1e-9}
+    assert differences(nudged, record) == ["latitude"]  # any decimal counts
     changed = copy.deepcopy(record) | {"status": "On-Going", "progress": 80.0}
     assert fingerprint(changed) != fingerprint(record)
     assert differences(changed, record) == ["status", "progress"]
@@ -81,7 +85,7 @@ def test_numbers_and_dates_are_written_one_way(response):
     record = flatten(response)
     # The snapshot stores dates as dates and whole numbers as floats; the API writes text and ints.
     as_snapshot = record | {
-        "budget": 2885000.010,
+        "budget": float(record["budget"]),
         "startDate": dt.date(2024, 6, 20),
         "progress": 100.0,
     }

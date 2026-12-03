@@ -13,13 +13,10 @@ Every step is recorded in Supabase as it finishes (the live trail), with the run
 any administrator's page can carry on a run left halfway.
 """
 
-import copy
 import datetime as dt
-import gzip
 import hashlib
 import json
 import tempfile
-from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -52,8 +49,8 @@ from ghostwatch_core.ledger.sites import place_components
 from pydantic import BaseModel, Field, StringConstraints
 
 from ghostwatch_api.auth import staff_member
-from ghostwatch_api.projects import data_source, projects, read_data
-from ghostwatch_api.reference import map_manifest, reference
+from ghostwatch_api.changes import map_record, what_changed
+from ghostwatch_api.reference import reference
 from ghostwatch_api.review import review
 from ghostwatch_api.satellite import VISION_CHAIN, NoPictures, Sky
 from ghostwatch_api.satellite import check as satellite_check
@@ -64,10 +61,6 @@ API = "https://api.transparency.dpwh.gov.ph/projects/"
 GOVERNMENT_WORK = "No copyright: a work of the Philippine government (RA 8293, sec. 176)"
 FOLDER = Path(tempfile.gettempdir()) / "ghostwatch-documents"  # fetched PDFs, while runs need them
 UPLOADED = "uploaded-documents"
-# What changed since the map's data, for an imported record (named in the trail).
-COMPARED = ("status", "progress", "award_amount", "contractor_raw", "start_date",
-            "completion_date", "contract_effectivity_date", "date_of_award", "budget")  # fmt: skip
-
 PageText = Annotated[str, StringConstraints(max_length=40_000)]
 
 
@@ -81,36 +74,6 @@ def _plural(n: int, word: str) -> str:
 
 def _json(value: Any) -> Any:
     return json.loads(json.dumps(value, default=str))
-
-
-@lru_cache(maxsize=8)
-def _details(chunk: int) -> list[dict]:
-    return json.loads(read_data(data_source(), f"details/{chunk:04d}.json"))
-
-
-@lru_cache(maxsize=8)
-def _source_chunk(chunk: int) -> list[dict]:
-    folder = map_manifest().get("source_records")
-    return json.loads(gzip.decompress(read_data(data_source(), f"{folder}/{chunk:04d}.json.gz")))
-
-
-def source_record(contract_id: str) -> dict | None:
-    """The project's original record in the data the map was built from (the raw columns, as
-    DPWH's data gave them), or None if it isn't on the map or the data holds no originals."""
-    index = projects().index.get(contract_id)
-    if index is None or not map_manifest().get("source_records"):
-        return None
-    size = map_manifest()["chunk_size"]
-    return copy.deepcopy(_source_chunk(index // size)[index % size])
-
-
-def map_record(contract_id: str) -> dict | None:
-    """The project's full record as the map has it (its details chunk), or None if not on it."""
-    index = projects().index.get(contract_id)
-    if index is None:
-        return None
-    size = map_manifest()["chunk_size"]
-    return copy.deepcopy(_details(index // size)[index % size])
 
 
 class Runner:
@@ -175,11 +138,11 @@ class Runner:
     def review_record(self, run: dict) -> None:
         work = run["work"]
         work["review_done"] = True
-        # The Contract Details as DPWH published them, when imported; else the map's record.
-        details = run.get("record") if run["source"] == "import" and run.get("record") else None
         flags = [f["code"] for f in work["record"].get("red_flags", [])]
         try:
-            findings, model, dropped = review(self.chain, details or work["record"], flags)
+            findings, model, dropped = review(
+                self.chain, run["record"], flags
+            )  # as DPWH published it
         except AllBusy as busy:
             work["review"] = {
                 "findings": [],
@@ -235,40 +198,20 @@ class Runner:
 
     def check_record(self, run: dict) -> None:
         ref = reference(self.db)
-        published = map_record(run["contract_id"])
-        if run["source"] == "current":
-            if published is None:
-                raise HTTPException(409, "This project isn't on the map's data.")
-            codes = sorted({f["code"] for f in published["red_flags"]})
-            self.record(
-                run,
-                "Read the record",
-                "done",
-                f"As the map has it (ledger {published['snapshot_id']}, checked when it was built: "
-                + (f"{_plural(len(published['red_flags']), 'red flag')}: {', '.join(codes)})"
-                   if codes else "no red flags)"),
-            )  # fmt: skip
-            run["work"] = {"record_done": True, "record": published, "documents_done": []}
-            self.record(run, None)
-            return
-
+        changes = what_changed(run["record"], run["comparison"], run.get("published_record"))
         with tempfile.TemporaryDirectory(prefix="ghostwatch-run-") as folder:
             raw = self._raw(run, Path(folder))
             con = connect(raw, f"run-{run['run_id']}")
             projects_report = build_projects(con)
             bidders = build_bidders(con)
             components = build_components(con)
-            cursor = con.execute(f"select {', '.join(COMPARED)} from projects")
-            imported = plain(dict(zip(COMPARED, cursor.fetchone(), strict=True)))
-            changed = _changes(published, imported) if published else []
-            summary = {
-                "new": "Imported record: a project not on the map",
-                "unchanged": "Imported record: the same as the map's",
-                "changed": "Imported record: changed since the map's data"
-                + (f" ({', '.join(changed)})" if changed else ""),
-            }[run["comparison"]]
-            self.record(run, "Read the record", "done", summary,
-                        {"comparison": run["comparison"], "changed": changed})  # fmt: skip
+            summary = (
+                "A project not on the map"
+                if run["comparison"] == "new"
+                else f"Changed since the map's data: {'; '.join(changes)}"
+            )
+            self.record(run, "Read the record", "done", summary[:500],
+                        {"comparison": run["comparison"], "changes": changes})  # fmt: skip
             self.record(
                 run,
                 "Build the record",
@@ -510,15 +453,6 @@ class Runner:
             {"p_run_id": run["run_id"], "p_draft": _json({"entry": entry, "documents": documents}),
              "p_error": None},
         )  # fmt: skip
-
-
-def _changes(published: dict, card: dict) -> list[str]:
-    def same(a, b) -> bool:
-        if isinstance(a, int | float) and isinstance(b, int | float):
-            return abs(float(a) - float(b)) < 0.005
-        return a == b
-
-    return [f for f in COMPARED if not same(published.get(f), card.get(f))]
 
 
 def add_run_routes(app: FastAPI, db: Supabase) -> None:

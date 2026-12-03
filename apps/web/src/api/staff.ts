@@ -106,13 +106,12 @@ export const REJECT_REASONS: Record<RejectReason, string> = {
 
 /** The admin screen's projects (A17, docs/specs/A17-import-run-publish.md). */
 export type WorkingState = 'ready' | 'queued' | 'running' | 'draft' | 'failed' | 'published'
-export type Comparison = 'new' | 'changed' | 'unchanged' | 'current'
+export type Comparison = 'new' | 'changed' | 'unchanged'
 export type DocType = DocumentFinding['doc_type']
 export type ReviewStatus = 'new' | 'reviewed' | 'dismissed' | 'escalated'
 
 export interface WorkingItem {
   contract_id: string
-  source: 'import' | 'current'
   comparison: Comparison
   description: string | null
   state: WorkingState
@@ -196,7 +195,6 @@ export interface Review {
 
 export interface WorkingProject {
   contract_id: string
-  source: 'import' | 'current'
   comparison: Comparison
   description: string | null
   state: WorkingState

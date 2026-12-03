@@ -5,7 +5,6 @@ export const COMPARISON_LABELS: Record<Comparison, string> = {
   new: 'New',
   changed: 'Changed',
   unchanged: 'Unchanged',
-  current: 'On the map',
 }
 
 export const STATE_LABELS: Record<WorkingState, string> = {

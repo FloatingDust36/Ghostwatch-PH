@@ -89,7 +89,9 @@ def test_a_fetched_record_joins_the_list_only_if_new_or_changed_and_says_what(
     assert client.get("/staff/projects/NOSUCH1/record", headers=head).status_code == 404
     moved_fields = {c.split(":")[0] for c in by_id["24MC0100"]["changes"]}
     assert {"status", "progress"} <= moved_fields
-    assert all(" → " in c or c.startswith("location:") for c in by_id["24MC0100"]["changes"])
+    # DPWH has since moved all twelve components' points: said with the count, beside the values.
+    assert "component locations: 12 of 12 differ" in by_id["24MC0100"]["changes"]
+    assert all(": " in c for c in by_id["24MC0100"]["changes"])
     # The unchanged answer was only counted: it is kept nowhere.
     assert len(rows("imports", f"select=id&sha256=eq.{sha}")) == before  # the unchanged one: none
     stored = rows("imports", f"select=storage_path&contract_id=eq.{fresh}")[0]["storage_path"]
@@ -105,7 +107,9 @@ def test_a_fetched_record_joins_the_list_only_if_new_or_changed_and_says_what(
     )
 
 
-def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_project):
+def test_a_project_runs_is_reviewed_published_and_comes_back_when_dpwh_changes_it(
+    client, accounts, rows, run_project, fetch_in, response_for, drive, notice
+):
     admin = as_(accounts, "administrator")
     fresh = new_id()
     run_project(fresh)
@@ -168,6 +172,37 @@ def test_a_project_runs_is_reviewed_and_published(client, accounts, rows, run_pr
     assert "notice_of_award" in [f["doc_type"] for f in findings]
     actions = [a["action"] for a in rows("audit_log", "select=action&order=id.desc&limit=5")]
     assert "publish_project" in actions and "review_flag" in actions
+
+    # Fetched again as published: nothing new, and it stays published.
+    again = fetch_in(fresh, response_for(fresh)).json()
+    assert again["comparison"] == "unchanged"
+    assert client.get(f"/staff/projects/{fresh}", headers=admin).json()["state"] == "published"
+
+    # DPWH changes it: it is back in the list, measured against what was published, while the
+    # map still shows the published card.
+    moved = fetch_in(fresh, response_for(fresh, status="Terminated")).json()
+    assert moved["comparison"] == "changed"
+    assert [c.split(":")[0] for c in moved["changes"]] == ["status"]
+    assert moved["changes"][0].endswith(" → Terminated")
+    back = client.get(f"/staff/projects/{fresh}", headers=admin).json()
+    assert back["state"] == "ready" and back["draft"] is None
+    beside = client.get(f"/staff/projects/{fresh}/comparison", headers=admin).json()
+    assert beside["differs"] == ["status"]
+    assert httpx.get(read, headers=anon).json() == shown
+
+    # Its new draft starts unmarked: nothing marked on the old one carries over.
+    queued = client.post("/staff/projects/run", headers=admin, json={"contract_ids": [fresh]})
+    assert queued.json() == {"queued": 1}
+    taken = client.post("/staff/runs/take", headers=admin).json()["run"]
+    while taken and taken["contract_id"] != fresh:
+        drive(admin, taken["run_id"], lambda k: "")
+        taken = client.post("/staff/runs/take", headers=admin).json()["run"]
+    pages = notice["pages"]
+    drive(admin, taken["run_id"], lambda k: pages[k] if k < len(pages) else "")
+    redrafted = client.get(f"/staff/projects/{fresh}", headers=admin).json()
+    assert redrafted["state"] == "draft" and redrafted["reviews"] == {}
+    first = redrafted["run"]["steps"][0]
+    assert first["detail"]["changes"] == moved["changes"]
 
 
 def test_a_document_can_be_uploaded_for_a_blocked_link(

@@ -24,6 +24,12 @@ const LABELS: Record<string, string> = {
   description: 'Description',
   latitude: 'Latitude',
   longitude: 'Longitude',
+  contractAgreement: 'Contract agreement',
+  noticeOfAward: 'Notice of award',
+  noticeToProceed: 'Notice to proceed',
+  advertisement: 'Advertisement',
+  programOfWork: 'Program of work',
+  engineeringDesign: 'Engineering design',
 }
 
 type Field = { key: string; before: unknown; after: unknown; differs: boolean }

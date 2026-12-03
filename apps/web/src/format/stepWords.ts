@@ -70,6 +70,16 @@ export function itemsOf(summary: string): { headline: string; items: string[] } 
   return items.length ? { headline: found[1], items } : null
 }
 
+/** The first step of a changed project: its changes as a list, each exactly as the Changes column
+ *  words it, taken from the step's detail so no value is reworded or cut (null for any other step). */
+export function changesOf(
+  detail: Record<string, unknown> | null | undefined,
+): { headline: string; items: string[] } | null {
+  const changes = detail?.changes
+  if (detail?.comparison !== 'changed' || !Array.isArray(changes) || !changes.length) return null
+  return { headline: 'Changed since the map’s data', items: changes.map(String) }
+}
+
 /** A skipped step that running the project again could fill in (no model, or the pictures' source, answered). */
 export const canRetry = (status: string, summary: string): boolean =>
   status === 'skipped' && /gave an answer|didn.t answer/i.test(summary)

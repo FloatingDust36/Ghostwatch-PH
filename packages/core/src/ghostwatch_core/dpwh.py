@@ -5,9 +5,10 @@
 `links`, and `imageSummary`. The ledger reads the flat columns of the raw snapshot (the
 BetterGov export of the same API), so an imported record is flattened into exactly those columns.
 
-The fingerprint tells whether an imported record differs from the current data. It leaves out
-what changes without the project changing: the document links (the snapshot points them at a
-mirror), the photo counts, and the livestream fields.
+The fingerprint tells whether an imported record differs from the current data. Every value is
+compared exactly as recorded, with no rounding, and the document links are compared too (ADR
+0062). It leaves out only what changes without the project changing: the photo counts and the
+livestream fields.
 """
 
 import datetime as dt
@@ -34,17 +35,9 @@ RAW_COLUMNS = (
 )  # fmt: skip
 
 NOT_FINGERPRINTED = {
-    "advertisement", "contractAgreement", "noticeOfAward", "noticeToProceed", "programOfWork",
-    "engineeringDesign", "totalImages", "latestImageDate", "hasImages", "isLive",
-    "livestreamUrl", "livestreamVideoId", "livestreamDetectedAt",
+    "totalImages", "latestImageDate", "hasImages", "isLive", "livestreamUrl",
+    "livestreamVideoId", "livestreamDetectedAt",
 }  # fmt: skip
-
-# Columns worth naming when an import differs from the current data, in the order people read.
-COMPARED = (
-    "status", "progress", "budget", "awardAmount", "abc", "contractor", "startDate",
-    "completionDate", "contractEffectivityDate", "expiryDate", "dateOfAward", "description",
-    "components", "bidders", "coordinates",
-)  # fmt: skip
 
 
 class NotAProject(ValueError):
@@ -177,8 +170,10 @@ def _normal(value: Any, key: str = "") -> Any:
             return _normal(json.loads(value))
         except ValueError:
             return value.strip()
-    if isinstance(value, int | float | decimal.Decimal):
-        number = round(float(value), 4)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float | decimal.Decimal):
+        number = float(value)  # exact: never rounded; 100.0 and 100 are the same number
         return int(number) if number.is_integer() else number
     if isinstance(value, dt.date):  # dates and times (a datetime is a date too)
         return value.isoformat()
@@ -202,9 +197,9 @@ def fingerprint(record: dict) -> str:
 
 
 def differences(imported: dict, current: dict) -> list[str]:
-    """The columns (of COMPARED) where an imported record differs from the current one."""
+    """The fingerprinted columns where an imported record differs from the current one."""
     a, b = comparable(imported), comparable(current)
-    return [k for k in COMPARED if a.get(k) != b.get(k)]
+    return [k for k in a if a[k] != b[k]]
 
 
 # A list page's summary (`/projects?page=…`): the fields that change only when the project does.

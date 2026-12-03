@@ -83,7 +83,6 @@ const KEPT_WORDS: Record<string, string> = {
   queued: 'waiting to run',
   running: 'running',
   draft: 'in review',
-  published: 'published',
 }
 
 let current: FetchProgress = IDLE

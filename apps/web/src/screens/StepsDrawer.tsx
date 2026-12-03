@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { RunStep, StaffApi, WorkingProject } from '../api/staff'
 import {
   canRetry,
+  changesOf,
   itemsOf,
   plainName,
   plainSummary,
@@ -218,7 +219,10 @@ export function StepsDrawer({
                     {inStage.map((s) => {
                       const hasDetail = Object.keys(s.detail ?? {}).length > 0
                       const summary = plainSummary(s.summary)
-                      const listed = s.name === 'AI review of the record' ? itemsOf(summary) : null
+                      const listed =
+                        s.name === 'AI review of the record'
+                          ? itemsOf(summary)
+                          : changesOf(s.detail)
                       const time = duration(s)
                       return (
                         <li key={s.position} data-status={s.status}>

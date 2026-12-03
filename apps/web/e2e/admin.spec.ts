@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -52,6 +53,52 @@ async function throwawayAdmin(): Promise<{ id: string; email: string; password: 
   return { id, email, password }
 }
 
+/** Puts a project on the map into the list as a fetch would: its original record (from the map's
+ *  own data), judged changed. The fetch itself is tested in fetch.spec.ts. */
+async function asFetched(contractId: string, actor: string) {
+  const script = [
+    'import json, sys',
+    'from ghostwatch_api.changes import source_record, what_changed',
+    'record = source_record(sys.argv[1])',
+    'print(json.dumps({"record": record, "changes": what_changed(record, "changed")}, default=str))',
+  ].join('\n')
+  const found = JSON.parse(
+    execFileSync('uv', ['run', '--package', 'ghostwatch-api', 'python', '-c', script, contractId], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    }),
+  ) as { record: Record<string, unknown>; changes: string[] }
+  const call = async (path: string, init: RequestInit) => {
+    const answer = await fetch(`${SUPABASE}/rest/v1/${path}`, {
+      ...init,
+      headers: { ...admin, 'Content-Profile': 'test' },
+    })
+    expect(answer.ok, `${path}: ${answer.status}`).toBe(true)
+  }
+  // What earlier runs of this test marked goes too, so nothing starts already checked.
+  await call(`fact_checks?contract_id=eq.${contractId}`, { method: 'DELETE' })
+  await call(`working_projects?contract_id=eq.${contractId}`, { method: 'DELETE' })
+  await call('rpc/load_known_projects', {
+    method: 'POST',
+    body: JSON.stringify({
+      p_rows: [{ contract_id: contractId, fingerprint: 'x' }],
+      p_snapshot_id: 'test',
+    }),
+  })
+  await call('rpc/import_project', {
+    method: 'POST',
+    body: JSON.stringify({
+      p_actor: actor,
+      p_contract_id: contractId,
+      p_storage_path: `test/${contractId}-as-fetched.json`,
+      p_sha256: '0'.repeat(64),
+      p_record: found.record,
+      p_fingerprint: 'as-fetched',
+      p_changes: found.changes,
+    }),
+  })
+}
+
 async function signIn(page: Page, email: string, password: string) {
   await page.goto('/watchers')
   await page.getByLabel('Email').fill(email)
@@ -81,17 +128,8 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     })
 
     // Running a real project already on the map: 21MD0026, whose documents are scans on
-    // dcs.infrawatch.ph. It joins the working set straight in the database (the screen lists what
-    // the fetch tool finds: tested in fetch.spec.ts), then the tab is reloaded to list it.
-    await fetch(`${SUPABASE}/rest/v1/working_projects?contract_id=eq.21MD0026`, {
-      method: 'DELETE',
-      headers: { ...admin, 'Content-Profile': 'test' },
-    })
-    await fetch(`${SUPABASE}/rest/v1/rpc/add_current_projects`, {
-      method: 'POST',
-      headers: { ...admin, 'Content-Profile': 'test' },
-      body: JSON.stringify({ p_actor: account.id, p_ids: ['21MD0026'] }),
-    })
+    // dcs.infrawatch.ph, put in the list as a fetch would; then the tab is reloaded to list it.
+    await asFetched('21MD0026', account.id)
     await page.reload()
     await page.getByRole('tab', { name: 'Import Project' }).click()
     await page.getByRole('button', { name: 'Process 21MD0026' }).click()
@@ -122,7 +160,11 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
 
     // A fact the AI read, checked by a person.
     const facts = page.getByRole('region', { name: 'Check the facts' })
-    const right = facts.getByRole('button', { name: /is right$/ }).first()
+    // A document with many facts starts folded: open the first one to reach its buttons.
+    const group = facts.locator('details').first()
+    await expect(group).toBeVisible()
+    if ((await group.getAttribute('open')) === null) await group.locator('summary').click()
+    const right = group.getByRole('button', { name: /is right$/ }).first()
     await right.click()
     await expect(right).toHaveAttribute('aria-pressed', 'true')
 
