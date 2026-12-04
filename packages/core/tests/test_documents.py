@@ -446,6 +446,42 @@ def test_a_scan_is_left_to_the_browsers_ocr_as_page_pictures(tmp_path):
         text_inside(broken)
 
 
+def test_a_passage_is_placed_on_the_lines_it_runs_over():
+    from ghostwatch_core.documents.text import quote_boxes
+
+    lines = [
+        {"text": "NOTICE OF AWARD", "box": [0.3, 0.1, 0.7, 0.12]},
+        {"text": "The contract amount is Php 48,913,717.30 for", "box": [0.1, 0.4, 0.9, 0.42]},
+        {"text": "the flood control along Libungan River.", "box": [0.1, 0.43, 0.8, 0.45]},
+        {"text": "Very truly yours,", "box": [0.1, 0.8, 0.3, 0.82]},
+    ]
+    assert quote_boxes("Php 48,913,717.30 for the Flood Control", lines) == [
+        lines[1]["box"],
+        lines[2]["box"],
+    ]
+    assert quote_boxes("notice of award", lines) == [lines[0]["box"]]
+    # Read in another order, the lines that are pieces of the passage are marked.
+    assert quote_boxes("Very truly yours NOTICE OF AWARD", lines) == [
+        lines[0]["box"],
+        lines[3]["box"],
+    ]
+    # Words that aren't there, or too few to be sure of, mark nothing.
+    assert quote_boxes("a signature that this page does not have", lines) == []
+    assert quote_boxes("of", lines) == []
+
+
+def test_the_pdfs_own_text_is_placed_on_the_pages_picture(tmp_path):
+    from ghostwatch_core.documents.text import page_lines, quote_boxes
+
+    path = tmp_path / "text.pdf"
+    path.write_bytes(text_pdf("CONTRACT ID 24MC0100"))
+    pages = page_lines(path)
+    assert len(pages) == 1
+    [box] = quote_boxes("contract id 24MC0100", pages[0])
+    left, top, right, bottom = box
+    assert 0 <= left < right <= 1 and 0 <= top < bottom <= 1
+
+
 def test_ai_scope_flags_that_only_rename_the_records_places_are_dropped(places):
     from ghostwatch_core.documents.compare import check_ai_flags
 

@@ -1,4 +1,4 @@
-import { StaffError, type Comparison, type WorkingState } from '../api/staff'
+import { StaffError, type Comparison, type ReviewStatus, type WorkingState } from '../api/staff'
 
 /** How the Import Project list and a project's page word a project's comparison and state. */
 export const COMPARISON_LABELS: Record<Comparison, string> = {
@@ -14,6 +14,13 @@ export const STATE_LABELS: Record<WorkingState, string> = {
   draft: 'Draft: review it',
   failed: 'Failed',
   published: 'Published',
+}
+
+/** How one of the AI's findings stands. */
+export const REVIEW_LABELS: Record<ReviewStatus, string> = {
+  new: 'Not marked yet',
+  accepted: 'Accepted',
+  dismissed: 'Dismissed',
 }
 
 /** An administrator's page that looked for runs this recently is running projects. */

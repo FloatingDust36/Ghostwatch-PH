@@ -3,8 +3,7 @@ import { createPortal } from 'react-dom'
 import type { RunStep, StaffApi, WorkingProject } from '../api/staff'
 import {
   canRetry,
-  changesOf,
-  itemsOf,
+  listOf,
   plainName,
   plainSummary,
   stageFromDoing,
@@ -25,7 +24,7 @@ const MARKS: Record<RunStep['status'], string> = {
 
 /**
  * The steps of processing one project, in a drawer that slides in from the right (as the changes
- * do), grouped into five stages (Record, AI review, Photos, Documents, Draft): each stage with
+ * do), grouped into five stages (Record, AI Review, Photos, Documents, Draft): each stage with
  * its steps as they finish, each saying what it found and how long it took.
  * One bar shows how far along the run is, and says how many of the five stages are done (each
  * stage has one to four steps, shown under it). A ring turns while this project is being
@@ -213,11 +212,7 @@ export function StepsDrawer({
                 {inStage.length > 0 && (
                   <ol className={styles.steps}>
                     {inStage.map((s) => {
-                      const summary = plainSummary(s.summary)
-                      const listed =
-                        s.name === 'AI review of the record'
-                          ? itemsOf(summary)
-                          : changesOf(s.detail)
+                      const listed = listOf(s.summary, s.detail)
                       const time = duration(s)
                       return (
                         <li key={s.position} data-status={s.status}>
@@ -237,7 +232,7 @@ export function StepsDrawer({
                                   </ul>
                                 </>
                               ) : (
-                                <span>{summary}</span>
+                                <span>{plainSummary(s.summary)}</span>
                               )}
                             </span>
                             <span className={styles.time}>{time}</span>

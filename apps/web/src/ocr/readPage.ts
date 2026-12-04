@@ -1,4 +1,5 @@
 import { init, type initType } from 'esearch-ocr'
+import { onPage, type PageLine } from './positions'
 
 /**
  * Reading a scanned page in the admin's browser (A17, ADR 0031): PaddleOCR's models (v6 small,
@@ -41,8 +42,14 @@ export function ocrEngine(): Promise<initType> {
   return engine
 }
 
-/** A page picture's text, in reading order: one line of text per paragraph line. */
-export async function readPage(image: HTMLImageElement | HTMLCanvasElement | ImageData) {
+/** A page picture's text, in reading order (one line of text per paragraph), and each line read,
+ *  in the same order, with where it is on the page: a finding's passage is marked there. */
+export async function readPage(
+  image: HTMLCanvasElement,
+): Promise<{ text: string; lines: PageLine[] }> {
   const result = await (await ocrEngine()).ocr(image)
-  return result.parragraphs.map((line) => line.text).join('\n')
+  const lines = result.columns
+    .flatMap((column) => column.parragraphs.flatMap((paragraph) => paragraph.src))
+    .map((line) => ({ text: line.text, box: onPage(line.box, image, result.docDir) }))
+  return { text: result.parragraphs.map((line) => line.text).join('\n'), lines }
 }

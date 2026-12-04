@@ -35,7 +35,7 @@ export function Landing() {
       <Backdrop />
       <PageBar theme={theme} onToggleTheme={toggle}>
         <Link to="/map" className={page.secondary}>
-          Open the map
+          Open the Map
         </Link>
       </PageBar>
 
@@ -54,10 +54,10 @@ export function Landing() {
             </p>
             <div className={styles.ctas}>
               <Link to="/map" className={`${page.primary} ${styles.big}`}>
-                Explore the map
+                Explore the Map
               </Link>
               <Link to="/report" className={`${page.secondary} ${styles.big}`}>
-                Report a project
+                Report a Project
               </Link>
             </div>
           </div>
@@ -109,7 +109,7 @@ export function Landing() {
 
         <section className={styles.how} aria-labelledby="how">
           <div className={styles.inner}>
-            <Kicker fil="Paano ito gumagana" eng="How it works" />
+            <Kicker fil="Paano ito gumagana" eng="How It Works" />
             <h2 id="how">From a public record to a reason to look</h2>
             <ol className={styles.flow}>
               <li className={styles.step}>
@@ -123,14 +123,14 @@ export function Landing() {
                     <path d="M4.5 12v6.5c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8V12" />
                   </svg>
                 </span>
-                <h3>The records</h3>
+                <h3>The Records</h3>
                 <p>
                   Every project DPWH has published: where it is, who won it, how much, and when. The
                   same open data anyone can download.
                 </p>
                 <div className={styles.links}>
                   <Link to="/map" className={styles.go}>
-                    Open the map <Arrow />
+                    Open the Map <Arrow />
                   </Link>
                 </div>
               </li>
@@ -144,7 +144,7 @@ export function Landing() {
                     <path d="M5 4h11l-2 4 2 4H5" />
                   </svg>
                 </span>
-                <h3>The red flags</h3>
+                <h3>The Red Flags</h3>
                 <p>
                   Simple checks on each record: coordinates in another province than its labels, no
                   location at all, a zero budget, dates in an impossible order. Each one shown with
@@ -152,7 +152,7 @@ export function Landing() {
                 </p>
                 <div className={styles.links}>
                   <Link to="/map" search={{ view: 'table' }} className={styles.go}>
-                    Every project, in a table <Arrow />
+                    Every Project, in a Table <Arrow />
                   </Link>
                 </div>
               </li>
@@ -176,10 +176,10 @@ export function Landing() {
                 </p>
                 <div className={styles.links}>
                   <Link to="/map" search={{ view: 'reports' }} className={styles.go}>
-                    Read the reports <Arrow />
+                    Read the Reports <Arrow />
                   </Link>
                   <Link to="/track" className={styles.go}>
-                    Track yours <Arrow />
+                    Track Yours <Arrow />
                   </Link>
                 </div>
               </li>
@@ -189,7 +189,7 @@ export function Landing() {
 
         <section className={styles.flag} aria-labelledby="flag">
           <div className={styles.inner}>
-            <Kicker fil="Ano ang red flag" eng="What a red flag is, and isn’t" />
+            <Kicker fil="Ano ang red flag" eng="What a Red Flag Is, and Isn’t" />
             <h2 id="flag">A reason to look, never a verdict</h2>
             <div className={styles.verdict}>
               <div className={styles.side} data-side="is">
@@ -246,14 +246,14 @@ export function Landing() {
               </p>
               <div className={styles.ctas}>
                 <Link to="/report" className={`${page.primary} ${styles.big}`}>
-                  Report a project
+                  Report a Project
                 </Link>
                 <Link
                   to="/map"
                   search={{ view: 'reports' }}
                   className={`${styles.onNight} ${styles.big}`}
                 >
-                  Read citizen reports
+                  Read Citizen Reports
                 </Link>
               </div>
             </div>
@@ -295,7 +295,7 @@ function WhatTheRecordsSay() {
   return (
     <section className={styles.records} aria-label="What the records say">
       <div className={styles.inner}>
-        <Kicker fil="Ang sinasabi ng mga record" eng="What the records say" />
+        <Kicker fil="Ang sinasabi ng mga record" eng="What the Records Say" />
         <h2>From all {number.format(facts.projects)} DPWH projects</h2>
         <div className={styles.placards}>
           <article className={styles.placard}>
@@ -358,12 +358,12 @@ function LatestReports() {
       <div className={styles.inner}>
         <div className={styles.seenHead}>
           <div>
-            <Kicker fil="Ang nakikita ng mga tao" eng="What people see" />
-            <h2 id="seen">The newest citizen reports</h2>
+            <Kicker fil="Ang nakikita ng mga tao" eng="What People See" />
+            <h2 id="seen">The Newest Citizen Reports</h2>
             <p className={styles.sub}>Each one checked by a reviewer before it was published.</p>
           </div>
           <Link to="/map" search={{ view: 'reports' }} className={page.secondary}>
-            All citizen reports
+            All Citizen Reports
           </Link>
         </div>
         <ol className={styles.seenList} aria-label="Newest citizen reports">
@@ -382,17 +382,13 @@ function LatestReports() {
                   {shortDate(report.published_at.slice(0, 10))}
                 </p>
                 <p className={styles.seenBody}>{report.body}</p>
-                <p className={styles.seenMeta}>
-                  {report.contract_id && (
-                    <>
-                      <Link to="/map" search={{ project: report.contract_id }}>
-                        Project {report.contract_id}
-                      </Link>{' '}
-                      ·{' '}
-                    </>
-                  )}
-                  One citizen’s account, not a finding
-                </p>
+                {report.contract_id && (
+                  <p className={styles.seenMeta}>
+                    <Link to="/map" search={{ project: report.contract_id }}>
+                      Project {report.contract_id}
+                    </Link>
+                  </p>
+                )}
               </div>
             </li>
           ))}
@@ -447,7 +443,7 @@ function LitRecord() {
         It may well exist. The record should still say where, so anyone can check. That gap is the
         red flag; it is not a finding of wrongdoing.{' '}
         <Link to="/map" search={{ project: project.contract_id }}>
-          Open its record
+          Open Its Record
         </Link>
       </p>
     </article>

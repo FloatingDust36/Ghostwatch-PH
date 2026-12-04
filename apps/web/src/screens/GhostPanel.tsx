@@ -338,7 +338,7 @@ export function GhostPanel({ deps, onClose }: { deps: LoopDeps; onClose: () => v
         </div>
         {conversation.turns.length > 0 && (
           <button type="button" className={styles.text} onClick={startOver} disabled={!!running}>
-            New conversation
+            New Conversation
           </button>
         )}
         <button type="button" className={styles.close} aria-label="Close Ghost" onClick={onClose}>

@@ -45,7 +45,7 @@ export function FilterChips({
       {chips.length > 1 && (
         <li>
           <button type="button" className={styles.clear} onClick={() => onChange(NO_FILTERS)}>
-            Clear all
+            Clear All
           </button>
         </li>
       )}

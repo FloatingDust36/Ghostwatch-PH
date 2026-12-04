@@ -18,4 +18,7 @@ export const watchersSearchSchema = z.object({
     )
     .optional()
     .catch(undefined),
+  /** The part of that project's page picked. With none (out of the address) it opens on the red
+   *  flags beside the card, or on the card itself on a narrow screen. */
+  section: z.enum(['flags', 'ai', 'photos', 'documents']).optional().catch(undefined),
 })

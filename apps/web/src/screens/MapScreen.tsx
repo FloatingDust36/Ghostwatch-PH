@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapProvider, useMap } from 'react-map-gl/maplibre'
@@ -43,7 +43,7 @@ import {
   searchFromFilters,
   type Filters,
 } from '../state/filters'
-import { documentFindings } from '../api/documents'
+import { findingCount, processingReports } from '../api/processing'
 import { ghostStep } from '../api/ghost'
 import { trackReport } from '../api/reports'
 import { act, isAction, type MapActions } from '../ghost/actions'
@@ -57,11 +57,13 @@ import { FilterChips } from './FilterChips'
 import { FilterButton, FilterPanel } from './FilterPanel'
 import { GhostButton, GhostPanel } from './GhostPanel'
 import { ProjectCard } from './ProjectCard'
+import { ProjectReports } from './ProjectReports'
 import { UnpinnedBadge, UnpinnedList } from './Unpinned'
 import { projectPlace, useOpenProject } from './useOpenProject'
 import { publishedCount, reportCounts } from '../api/feed'
 import { usePublishedVersion } from '../api/live'
 import { ProjectTable, ViewSwitch, type View as ScreenView } from './ProjectTable'
+import { feedMemory } from './kinds'
 import { ReportsView } from './ReportsView'
 import { MapLoading } from './MapLoading'
 
@@ -81,7 +83,7 @@ export function MapScreen() {
           <StatusPanel
             title="The map data couldn’t load"
             action={{
-              label: 'Try again',
+              label: 'Try Again',
               onClick: () => {
                 retryPublicData()
                 setAttempt((n) => n + 1)
@@ -131,11 +133,18 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const onMap = screenView === 'map'
   const showView = (view: ScreenView) =>
     void navigate({ search: (prev) => ({ ...prev, view: view === 'map' ? undefined : view }) })
-  // The Reports view's search, kept here so a card can open it on its project (a link to a
-  // project's reports, as the track page's "See it on the map", starts on that project).
-  const [reportQuery, setReportQuery] = useState(() =>
-    search.view === 'reports' && search.project ? search.project.toUpperCase() : '',
-  )
+  // The drawer of the open project's reports. Closing it goes back over the step that opened it
+  // (so Back and ✕ agree); opened from a link, it just leaves the address.
+  const router = useRouter()
+  const closeReports = useCallback(() => {
+    if (router.history.location.state.drawer) router.history.back()
+    else void navigate({ search: (prev) => ({ ...prev, reports: undefined }), replace: true })
+  }, [router, navigate])
+  // The Reports view's search, kept here so a report's mark on the map can open it on its project.
+  const [reportQuery, setReportQuery] = useState('')
+
+  // Where the visitor was in the Reports feed, so coming back from the map lands there.
+  const [feedPlace] = useState(feedMemory)
 
   const [filters, setFiltersState] = useState(() => filtersFromSearch(search, data.manifest))
   const [filtering, setFiltering] = useState(false) // the panel is open
@@ -275,7 +284,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     return null
   })()
 
-  const { open, returnTo, show, showSite, close } = useOpenProject({
+  const { open, returnTo, show, showSite, close, dismiss } = useOpenProject({
     data,
     map,
     mapped: allMapped,
@@ -286,6 +295,15 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     onNotice: setNotice,
     onFocus: setFocus,
   })
+  // The Reports tab shows the feed by itself: an open card (and its drawer) goes. One step, so
+  // Back brings both back.
+  const pickView = (view: ScreenView) => {
+    if (view !== 'reports') return showView(view)
+    dismiss()
+    void navigate({
+      search: (prev) => ({ ...prev, view, project: undefined, reports: undefined }),
+    })
+  }
   useEffect(() => setCardOpen(open !== null), [open])
   // How many published citizen reports the open project has (shown on its card).
   const [reportCount, setReportCount] = useState<{ id: string; count: number } | null>(null)
@@ -293,10 +311,13 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   useEffect(() => {
     if (!openId) return
     let cancelled = false
-    publishedCount(openId)
-      .then((count) => !cancelled && setReportCount({ id: openId, count }))
+    Promise.all([publishedCount(openId), processingReports(openId)])
+      .then(([citizen, found]) => {
+        const count = found.reduce((n, report) => n + findingCount(report), citizen)
+        if (!cancelled) setReportCount({ id: openId, count })
+      })
       .catch(() => {
-        // The count is extra: the card works without it.
+        // The counts are extra: the card works without them.
       })
     return () => {
       cancelled = true
@@ -313,9 +334,13 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       onMap: !Number.isNaN(data.sites.lng[first + k]),
     }))
   }, [open, data, lookup])
-  const openProject = (index: number) => {
+  // A project chosen by name opens its card. From the Reports tab it opens on the map instead
+  // (ADR 0074), as one step, so Back returns to the feed.
+  const openProject = (index: number, site: number | null = null) => {
     setUnpinnedList(null)
-    show(index, null, 'fly')
+    const leaving = screenView === 'reports'
+    if (leaving) showView('map')
+    show(index, null, 'fly', site, leaving)
   }
 
   // Ghost's actions (A18): the same handlers as the controls, kept current for its loop.
@@ -340,13 +365,10 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         duration: flightDuration(),
       })
     },
-    openProject: (index, site) => {
-      setUnpinnedList(null)
-      show(index, null, 'fly', site)
-    },
+    openProject,
     setFilters,
     filters: () => filters,
-    showView,
+    showView: pickView,
     showNotPinned: (place, projects) => setUnpinnedList({ place, projects }),
     locateMe: async () => {
       await currentPosition()
@@ -370,7 +392,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       filters,
       focus: summaryArea && summaryArea.kind !== 'country' ? summaryArea : null,
       searchDescriptions: (words: string, limit: number) => descriptionSearch.search(words, limit),
-      documentFindings,
+      processingReports,
       publishedCount,
       trackReport: (code: string) => trackReport(code),
     } satisfies ToolContext,
@@ -447,9 +469,8 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         reportMarks={reportMarks}
         onPickReports={(project) => {
           void data.ids().then((ids) => {
-            close()
             setReportQuery(ids[project])
-            showView('reports')
+            pickView('reports')
           })
         }}
       >
@@ -476,8 +497,8 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           keep={matched?.projects ?? null}
           query={reportQuery}
           onQuery={setReportQuery}
-          onOpen={(index) => show(index, null, 'stay')}
-          beside={open !== null}
+          onOpen={openProject}
+          memory={feedPlace}
           mine={search.mine}
         />
       )}
@@ -497,16 +518,29 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             band={openBand}
             bandLabel={openBand === null ? '' : data.manifest.lookups.bands[openBand]}
             place={projectPlace(data, lookup, open.index, open.project, open.site)}
-            publishedReports={reportCount && reportCount.id === openId ? reportCount.count : null}
-            onShowReports={() => {
-              setReportQuery(open.project?.contract_id ?? '')
-              showView('reports')
-            }}
+            reports={reportCount && reportCount.id === openId ? reportCount.count : null}
+            onShowReports={() =>
+              void navigate({
+                search: (prev) => ({ ...prev, reports: true }),
+                state: { drawer: true },
+              })
+            }
             sites={openSites}
             currentSite={open.site}
             onShowSite={showSite}
             from={open.from}
             onClose={close}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {search.reports && openId && (
+          <ProjectReports
+            key={openId}
+            data={data}
+            contractId={openId}
+            onClose={closeReports}
+            mine={search.mine}
           />
         )}
       </AnimatePresence>
@@ -537,7 +571,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
           />
         }
       >
-        <ViewSwitch view={screenView} onChange={showView} />
+        <ViewSwitch view={screenView} onChange={pickView} />
         <FilterButton
           active={activeCount}
           open={filtering}

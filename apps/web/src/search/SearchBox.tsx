@@ -15,7 +15,7 @@ const PROJECT_ROWS = 6
 const GROUPS = [
   'Regions',
   'Provinces',
-  'Cities and municipalities',
+  'Cities and Municipalities',
   'Barangays',
   'Projects',
 ] as const
@@ -129,7 +129,7 @@ export function SearchBox({
     for (const t of searchMunicipalities(data.places, q, 3)) {
       items.push({
         key: `municipality-${t.index}`,
-        group: 'Cities and municipalities',
+        group: 'Cities and Municipalities',
         label: t.name,
         detail: t.province,
         pick: choose(() => onPickPlace('municipality', t.index)),

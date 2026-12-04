@@ -5,9 +5,6 @@ import type { SiteItem } from './CardDetails'
 import { ProjectCard } from './ProjectCard'
 import { projectPlace } from './useOpenProject'
 
-// No network in unit tests: no project's documents have been read here.
-vi.mock('../api/documents', () => ({ documentFindings: async () => [] }))
-
 /** The card as the map opens it for a real project: its band, place, and sites. */
 async function setup(
   contractId: string,
@@ -57,6 +54,21 @@ describe.skipIf(!hasRealData)('ProjectCard, on real projects', () => {
     expect(card).toHaveTextContent('They are not findings of wrongdoing.')
   })
 
+  it('offers its reports beside reporting it (22FC0015)', async () => {
+    const onShowReports = vi.fn()
+    await setup('22FC0015', { reports: 5, onShowReports })
+    expect(
+      screen.getByRole('link', { name: 'Report what you see at this project' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'View Reports' }))
+    expect(onShowReports).toHaveBeenCalled()
+  })
+
+  it('says when a project has no reports yet (22FC0015)', async () => {
+    await setup('22FC0015', { reports: 0 })
+    expect(screen.getByRole('button', { name: 'No Reports Yet' })).toBeDisabled()
+  })
+
   it('says "Not recorded" for a missing contract amount (15CN0118)', async () => {
     await setup('15CN0118')
     expect(screen.getByText('Contract amount').nextSibling).toHaveTextContent('Not recorded')
@@ -70,7 +82,7 @@ describe.skipIf(!hasRealData)('ProjectCard, on real projects', () => {
   it('leaves "not on the map" to its Red flags section, with no note of its own (15AD0157)', async () => {
     await setup('15AD0157')
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Red flags/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Red Flags/ })).toBeInTheDocument()
   })
 
   it('lists a contract’s sites, each going to its spot on the map (24MC0100, 12)', async () => {

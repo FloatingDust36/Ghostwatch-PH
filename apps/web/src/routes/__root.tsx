@@ -14,7 +14,7 @@ export const Route = createRootRoute({
   notFoundComponent: () => (
     <StatusPanel
       title="This page doesn’t exist"
-      action={{ label: 'Go to the map', onClick: () => window.location.assign('/map') }}
+      action={{ label: 'Go to the Map', onClick: () => window.location.assign('/map') }}
     />
   ),
 })

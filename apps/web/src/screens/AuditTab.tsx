@@ -168,7 +168,7 @@ export function AuditTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
           </label>
           {filtered && (
             <button type="button" className={styles.clear} onClick={() => choose(WHOLE_LOG)}>
-              Clear filters
+              Clear Filters
             </button>
           )}
         </div>
@@ -199,7 +199,7 @@ export function AuditTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
                 <tr>
                   <th scope="col">Time</th>
                   <th scope="col">Who</th>
-                  <th scope="col">What happened</th>
+                  <th scope="col">What Happened</th>
                 </tr>
               </thead>
               {byDay(entries).map((day) => (
@@ -228,7 +228,7 @@ export function AuditTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
                 </p>
               ) : (
                 <button type="button" className={styles.older} disabled={busy} onClick={older}>
-                  {busy ? <Busy>Loading…</Busy> : 'Show older'}
+                  {busy ? <Busy>Loading…</Busy> : 'Show Older'}
                 </button>
               )}
             </div>

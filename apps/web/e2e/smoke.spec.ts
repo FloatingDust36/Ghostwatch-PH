@@ -20,6 +20,6 @@ test('the app loads and the theme toggle is remembered', async ({ page }) => {
 test('an unknown address shows a way back to the map', async ({ page }) => {
   await page.goto('/no-such-page')
   await expect(page.getByRole('alert')).toContainText('This page doesn’t exist')
-  await page.getByRole('button', { name: 'Go to the map' }).click()
+  await page.getByRole('button', { name: 'Go to the Map' }).click()
   await expect(page).toHaveURL(/\/map$/)
 })

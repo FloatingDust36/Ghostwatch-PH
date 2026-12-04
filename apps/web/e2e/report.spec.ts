@@ -21,7 +21,7 @@ test('a report about a project is sent from its card’s link, and tracked by it
   await page
     .getByLabel('Describe it in your own words')
     .fill('The rainwater collector listed for this project is not at the barangay hall.')
-  await page.getByRole('button', { name: 'Send report' }).click()
+  await page.getByRole('button', { name: 'Send Report' }).click()
 
   const code = page.getByTestId('tracking-code')
   await expect(code).toHaveText(/^GW-[0-9A-Z]{5}-[0-9A-Z]{5}$/, { timeout: 20_000 })
@@ -29,17 +29,17 @@ test('a report about a project is sent from its card’s link, and tracked by it
   // Named from its card, so the project is the match, told at once (ADR 0027).
   await expect(page.getByTestId('report-match')).toContainText('24MC0100')
 
-  await page.getByRole('link', { name: 'Track it' }).click()
+  await page.getByRole('link', { name: 'Track It' }).click()
   await expect(page).toHaveURL(new RegExp(`/track\\?code=${sent}`))
   await expect(page.getByTestId('track-result')).toContainText('Received')
   await expect(page.getByTestId('track-match')).toContainText('24MC0100')
   // My reports: a row for the code with its status and project, the opened one marked.
-  const mine = page.getByRole('region', { name: 'My reports' })
+  const mine = page.getByRole('region', { name: 'My Reports' })
   const row = mine.getByRole('row').filter({ hasText: sent })
   await expect(row).toContainText('Received')
   await expect(row).toContainText('24MC0100')
   await expect(row).toHaveAttribute('aria-current', 'true')
-  await expect(mine.getByRole('link', { name: 'Send another report' })).toHaveAttribute(
+  await expect(mine.getByRole('link', { name: 'Send Another Report' })).toHaveAttribute(
     'href',
     '/report',
   )
@@ -48,7 +48,7 @@ test('a report about a project is sent from its card’s link, and tracked by it
 test('the form asks for a place and enough detail before sending', async ({ page }) => {
   await page.goto('/report')
   await page.getByLabel('Describe it in your own words').fill('Too short.')
-  await page.getByRole('button', { name: 'Send report' }).click()
+  await page.getByRole('button', { name: 'Send Report' }).click()
   await expect(page.getByRole('alert')).toContainText('pin is on the spot')
 })
 

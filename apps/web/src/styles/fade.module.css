@@ -1,0 +1,26 @@
+/* A box that scrolls with no scrollbar: its edge fades where there is more to see
+   (components/useFades.ts marks which). The box says itself whether it scrolls. */
+
+.fades {
+  --fade-above: 0px;
+  --fade-below: 0px;
+  scrollbar-width: none;
+}
+
+.fades[data-above] {
+  --fade-above: 28px;
+}
+
+.fades[data-below] {
+  --fade-below: 44px;
+}
+
+.fades[data-above],
+.fades[data-below] {
+  mask-image: linear-gradient(
+    transparent,
+    black var(--fade-above),
+    black calc(100% - var(--fade-below)),
+    transparent
+  );
+}

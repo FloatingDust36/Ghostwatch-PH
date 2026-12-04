@@ -78,7 +78,7 @@ test('a busy Ghost says so, and the map keeps working', async ({ page }) => {
   )
   await page.getByRole('button', { name: /^Filters/ }).click()
   await expect(ghost).toHaveCount(0) // one panel at a time
-  await expect(page.getByRole('dialog', { name: 'Filter projects' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Filter Projects' })).toBeVisible()
 })
 
 test.describe('on a phone', () => {

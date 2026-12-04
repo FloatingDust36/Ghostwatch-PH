@@ -53,12 +53,12 @@ export function ReportScreen() {
       <Backdrop />
       <PageBar theme={theme} onToggleTheme={toggle}>
         <Link to="/track" className={page.secondary}>
-          Track a report
+          Track a Report
         </Link>
       </PageBar>
       <main className={styles.main}>
         <Kicker fil="Mag-ulat" eng="Report" />
-        <h1 className={styles.title}>Report a project</h1>
+        <h1 className={styles.title}>Report a Project</h1>
         <p className={styles.lead}>
           Tell us what you see at a public works project. You don’t need an account, nothing you
           send shows who you are, and a reviewer checks every report before it is published.
@@ -286,7 +286,7 @@ function ReportForm({ theme }: { theme: Theme }) {
               }
             }}
           >
-            {locating ? <Busy>Finding you…</Busy> : 'Use my location'}
+            {locating ? <Busy>Finding you…</Busy> : 'Use My Location'}
           </button>
         </div>
         <div className={styles.map}>
@@ -384,7 +384,7 @@ function ReportForm({ theme }: { theme: Theme }) {
           </p>
         )}
         <button type="submit" className={page.primary} disabled={sending}>
-          {sending ? <Busy>Sending…</Busy> : 'Send report'}
+          {sending ? <Busy>Sending…</Busy> : 'Send Report'}
         </button>
       </section>
     </form>
@@ -416,10 +416,10 @@ function Sent({ code, match, named }: SentReport & { named: boolean }) {
             void navigator.clipboard?.writeText(code).then(() => setCopied(true))
           }}
         >
-          {copied ? 'Copied' : 'Copy the code'}
+          {copied ? 'Copied' : 'Copy the Code'}
         </button>
         <Link to="/track" search={{ code }} className={page.primary}>
-          Track it
+          Track It
         </Link>
       </div>
       <div className={styles.field} data-testid="report-match">
@@ -443,7 +443,7 @@ function Sent({ code, match, named }: SentReport & { named: boolean }) {
         )}
       </div>
       <div className={styles.field}>
-        <span className={styles.fieldLabel}>What happens next</span>
+        <span className={styles.fieldLabel}>What Happens Next</span>
         <p className={styles.hint}>
           A reviewer reads it and removes anything that could identify someone. Once published, it
           shows on the project’s card and under Reports, for everyone to see.

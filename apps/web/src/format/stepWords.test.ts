@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canRetry,
-  changesOf,
-  itemsOf,
+  listOf,
   plainName,
   plainSummary,
   stageFromDoing,
@@ -21,8 +20,8 @@ describe('the stages', () => {
     expect(stageOf('AI review of the record')).toBe('ai')
     expect(stageOf('Read the notice of award')).toBe('documents')
     expect(stageOf('Prepare the card')).toBe('draft')
-    expect(plainName('Read the record')).toBe('Compare with the map')
-    expect(plainName('Read the notice to proceed')).toBe('Notice to proceed')
+    expect(plainName('Read the record')).toBe('Compare with the Map')
+    expect(plainName('Read the notice to proceed')).toBe('Notice to Proceed')
     expect(plainName('Something new')).toBe('Something new')
   })
 })
@@ -51,6 +50,12 @@ describe('plainSummary', () => {
     expect(
       plainSummary('A change is visible: x (pictures from 2024-06-19 and 2025-09-02, by groq/m)'),
     ).toBe('A change is visible: x (pictures from 2024-06-19 and 2025-09-02)')
+    expect(plainSummary('Nothing wrong seen in 3 photos, by openrouter/nvidia/x-vl:free')).toBe(
+      'Nothing wrong seen in 3 photos',
+    )
+    expect(plainSummary('1 thing to look at in 3 photos, by openrouter/a/b:free: One')).toBe(
+      '1 thing to look at in 3 photos: One',
+    )
   })
 
   it('writes flag codes in words, and leaves other words alone', () => {
@@ -64,17 +69,41 @@ describe('plainSummary', () => {
   })
 })
 
-describe('itemsOf', () => {
-  it('splits the AI review into its headline and its things to look at', () => {
-    expect(itemsOf('2 things to look at: Award differs; Dates odd')).toEqual({
-      headline: '2 things to look at',
-      items: ['Award differs', 'Dates odd'],
+describe('listOf', () => {
+  it('lists the AI’s findings under the summary’s headline, whichever step found them', () => {
+    const findings = [{ title: 'Award differs' }, { title: 'Dates odd; or so' }]
+    expect(
+      listOf('2 things to look at, by groq/m: Award differs; Dates odd', { findings }),
+    ).toEqual({ headline: '2 things to look at', items: ['Award differs', 'Dates odd; or so'] })
+    expect(
+      listOf('2 things to look at in 3 photos, by openrouter/a/b:free: Award', { findings })
+        ?.headline,
+    ).toBe('2 things to look at in 3 photos')
+    expect(
+      listOf('2 things to look at in 4 pages; read from its link (its text) by a/b:free: Aw', {
+        status: 'read',
+        red_flags: findings,
+      })?.headline,
+    ).toBe('2 things to look at in 4 pages; read from its link (its text)')
+  })
+
+  it('lists each kind of red flag once', () => {
+    const red_flags = [{ code: 'few_bidders' }, { code: 'no_photos' }, { code: 'no_photos' }]
+    expect(listOf('3 red flags: few_bidders, no_photos', { red_flags })).toEqual({
+      headline: '3 red flags',
+      items: ['Only one bidder', 'No site photos'],
     })
-    expect(itemsOf('1 thing to look at: Only one')).toEqual({
-      headline: '1 thing to look at',
-      items: ['Only one'],
-    })
-    expect(itemsOf('No red flags')).toBeNull()
+  })
+
+  it('lists a changed project’s changes exactly as recorded', () => {
+    const changes = ['location: 7.2546019, 124.998024 → 7.32358977777778, 125.207496638889']
+    expect(listOf('Changed', { comparison: 'changed', changes })?.items).toEqual(changes)
+    expect(listOf('A project not on the map', { comparison: 'new', changes })).toBeNull()
+  })
+
+  it('leaves a step with nothing to list as its summary', () => {
+    expect(listOf('No red flags', { red_flags: [] })).toBeNull()
+    expect(listOf('No link in the record', {})).toBeNull()
   })
 })
 
@@ -100,14 +129,5 @@ describe('took', () => {
     expect(took('2026-11-30T10:00:00Z', '2026-11-30T10:03:00Z')).toBe('3 min')
     expect(took('2026-11-30T10:00:00Z', '2026-11-30T10:00:00Z')).toBe('')
     expect(took(null, '2026-11-30T10:00:00Z')).toBe('')
-  })
-})
-
-describe('a changed project’s first step', () => {
-  it('lists the changes exactly as recorded', () => {
-    const changes = ['location: 7.2546019, 124.998024 → 7.32358977777778, 125.207496638889']
-    expect(changesOf({ comparison: 'changed', changes })?.items).toEqual(changes)
-    expect(changesOf({ comparison: 'new', changes: ['New to the map'] })).toBeNull()
-    expect(changesOf({ red_flags: [] })).toBeNull()
   })
 })

@@ -9,9 +9,9 @@ const number = new Intl.NumberFormat('en-PH')
 type Kind = keyof Filters
 
 const SECTIONS: { kind: Kind; title: string }[] = [
-  { kind: 'groups', title: 'Kind of project' },
+  { kind: 'groups', title: 'Kind of Project' },
   { kind: 'bands', title: 'Risk' },
-  { kind: 'redFlags', title: 'Red flags' },
+  { kind: 'redFlags', title: 'Red Flags' },
   { kind: 'regions', title: 'Region' },
 ]
 
@@ -73,10 +73,10 @@ export function FilterPanel({
       exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.15 } }}
     >
       <header className={styles.head}>
-        <h2 id={`${id}-title`}>Filter projects</h2>
+        <h2 id={`${id}-title`}>Filter Projects</h2>
         {isFiltering(filters) && (
           <button type="button" className={styles.clear} onClick={() => onChange(NO_FILTERS)}>
-            Clear all
+            Clear All
           </button>
         )}
       </header>

@@ -387,7 +387,7 @@ export function ProjectsTab({
                     setSince('any')
                   }}
                 >
-                  Show all
+                  Show All
                 </button>
               </p>
             ) : (
@@ -510,7 +510,7 @@ function ActionButton({
           aria-label={label('Publish')}
           onClick={onPublish}
         >
-          {confirming ? 'Publish? Press again' : 'Publish'}
+          {confirming ? 'Publish? Press Again' : 'Publish'}
         </button>
       ) : (
         <button

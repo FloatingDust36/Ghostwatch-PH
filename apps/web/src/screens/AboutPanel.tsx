@@ -4,7 +4,7 @@ import type { Manifest } from '../data'
 import { BAND_RULES, BASEMAP, BORDERS, RED_FLAGS_ARE_NOT_FINDINGS } from '../format/siteText'
 import styles from './AboutPanel.module.css'
 
-/** "About this map": the columns and bands, each red flag, the borders, and every source. */
+/** "About This Map": the columns and bands, each red flag, the borders, and every source. */
 export function AboutPanel({ manifest, onClose }: { manifest: Manifest; onClose: () => void }) {
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
@@ -48,7 +48,7 @@ export function AboutPanel({ manifest, onClose }: { manifest: Manifest; onClose:
       exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.15 } }}
     >
       <header className={styles.head}>
-        <h2 id={`${id}-title`}>About this map</h2>
+        <h2 id={`${id}-title`}>About This Map</h2>
         <button type="button" className={styles.close} aria-label="Close" onClick={onClose}>
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d="M6 6l12 12M18 6L6 18" />
@@ -63,7 +63,7 @@ export function AboutPanel({ manifest, onClose }: { manifest: Manifest; onClose:
         </p>
 
         <section aria-labelledby={`${id}-columns`}>
-          <h3 id={`${id}-columns`}>Columns and colors</h3>
+          <h3 id={`${id}-columns`}>Columns and Colors</h3>
           <p>
             Each column is one site of a project. Each kind of red flag in the project’s record
             makes it taller, and its color gives the band:
@@ -86,7 +86,7 @@ export function AboutPanel({ manifest, onClose }: { manifest: Manifest; onClose:
         </section>
 
         <section aria-labelledby={`${id}-borders`}>
-          <h3 id={`${id}-borders`}>Borders and place names</h3>
+          <h3 id={`${id}-borders`}>Borders and Place Names</h3>
           <p>{BORDERS}</p>
         </section>
 
@@ -124,7 +124,7 @@ export function AboutButton({ open, onClick }: { open: boolean; onClick: () => v
       className={styles.button}
       data-about-button
       aria-expanded={open}
-      aria-label="About this map"
+      aria-label="About This Map"
       onClick={onClick}
     >
       <svg viewBox="0 0 24 24" aria-hidden>

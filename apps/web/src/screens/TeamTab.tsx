@@ -47,7 +47,7 @@ function LinkToPassOn({
           setCopied(true)
         }}
       >
-        {copied ? '✓ Copied' : 'Copy the link'}
+        {copied ? '✓ Copied' : 'Copy the Link'}
       </button>
     </div>
   )
@@ -82,7 +82,7 @@ function InviteForm({ api, onInvited }: { api: StaffApi; onInvited: () => void }
 
   return (
     <form className={styles.card} onSubmit={invite} noValidate>
-      <h2>Invite someone</h2>
+      <h2>Invite Someone</h2>
       <p className={form.hint}>
         They get an email with a link to choose a password and join. The link works once, for 24
         hours.
@@ -128,7 +128,7 @@ function InviteForm({ api, onInvited }: { api: StaffApi; onInvited: () => void }
         </p>
       )}
       <button type="submit" className={page.primary} disabled={busy || !email.trim()}>
-        {busy ? <Busy>Sending…</Busy> : 'Send invite'}
+        {busy ? <Busy>Sending…</Busy> : 'Send Invite'}
       </button>
       {result?.sent.emailed && (
         <p className={styles.sent} role="status">
@@ -216,14 +216,14 @@ function MemberRow({
                     )
                   }
                 >
-                  Yes, cancel it
+                  Yes, Cancel It
                 </button>
                 <button
                   type="button"
                   className={styles.action}
                   onClick={() => setConfirming(false)}
                 >
-                  Keep it
+                  Keep It
                 </button>
               </>
             ) : (
@@ -239,10 +239,10 @@ function MemberRow({
                     )
                   }
                 >
-                  {busy ? <Busy>Sending…</Busy> : 'Resend invite'}
+                  {busy ? <Busy>Sending…</Busy> : 'Resend Invite'}
                 </button>
                 <button type="button" className={styles.action} onClick={() => setConfirming(true)}>
-                  Cancel invite
+                  Cancel Invite
                 </button>
               </>
             ))}
@@ -276,7 +276,7 @@ function MemberRow({
                   )
                 }
               >
-                {member.active ? 'Remove access' : 'Give access back'}
+                {member.active ? 'Remove Access' : 'Give Access Back'}
               </button>
             </>
           )}

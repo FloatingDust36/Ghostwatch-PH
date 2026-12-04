@@ -130,12 +130,12 @@ def test_a_project_runs_is_reviewed_published_and_comes_back_when_dpwh_changes_i
     assert {f["path"] for f in ai[0]["fields"]} == {"status", "amountPaid"}
     reviewed_ai = client.post(
         f"/staff/projects/{fresh}/reviews", headers=staff,
-        json={"flag_key": "ai:1", "status": "accepted", "note": "Checked: nothing paid yet."},
+        json={"flag_key": "ai:1", "status": "accepted"},
     )  # fmt: skip
     assert reviewed_ai.status_code == 200
     assert pending() == to_mark - 1
     marked = client.get(f"/staff/projects/{fresh}", headers=staff).json()["reviews"]["ai:1"]
-    assert marked["status"] == "accepted" and marked["note"] == "Checked: nothing paid yet."
+    assert marked["status"] == "accepted"
     seen = opened["draft"]["entry"]["record"]["photo_review"]
     assert [(f["key"], f["photos"]) for f in seen["findings"]] == [("photo:1", [1])]
     # The first and latest photo of each stage in the list: the ones the page is asked to load.
@@ -149,11 +149,15 @@ def test_a_project_runs_is_reviewed_published_and_comes_back_when_dpwh_changes_i
     anon = {"apikey": public.supabase_publishable_key, "Accept-Profile": "test"}
     read = f"{public.supabase_url}/rest/v1/published_projects?contract_id=eq.{fresh}"
     assert httpx.get(read, headers=anon).json() == []
+    received = f"{public.supabase_url}/rest/v1/published_records?contract_id=eq.{fresh}"
+    assert httpx.get(received, headers=anon).json() == []
 
     assert client.post(f"/staff/projects/{fresh}/publish", headers=admin).json() == {
         "status": "published"
     }
     shown = httpx.get(read, headers=anon).json()
+    # DPWH's answer goes public with the project, exactly as received.
+    assert httpx.get(received, headers=anon).json()[0]["record"] == response_for(fresh).decode()
     # The AI's finding an administrator checked is on the public card.
     assert [f["key"] for f in shown[0]["entry"]["record"]["ai_review"]] == ["ai:1"]
     # Nothing in the photos was accepted: neither the finding nor the photos are public.

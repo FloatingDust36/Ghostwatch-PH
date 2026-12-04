@@ -90,7 +90,7 @@ async function drive(runId: number, contractId: string) {
       step = await api.runDocument(runId, step.doc_type)
     } else if (step.step === 'read_pages') {
       const { readPage } = await import('../ocr/readPage')
-      const pages: string[] = []
+      const pages: Awaited<ReturnType<typeof readPage>>[] = []
       for (let k = 0; k < step.pages; k++) {
         show({
           doing: `reading the ${documentName(step.doc_type)}, page ${k + 1} of ${step.pages}`,
@@ -99,7 +99,12 @@ async function drive(runId: number, contractId: string) {
         pages.push(await readPage(await pictureOf(await api.runPage(runId, step.doc_type, k))))
       }
       show({ doing: `asking the AI about the ${documentName(step.doc_type)}`, contractId })
-      step = await api.runText(runId, step.doc_type, pages)
+      step = await api.runText(
+        runId,
+        step.doc_type,
+        pages.map((p) => p.text),
+        pages.map((p) => p.lines),
+      )
     } else {
       show({ doing: 'preparing the card', contractId })
       step = await api.runFinish(runId)

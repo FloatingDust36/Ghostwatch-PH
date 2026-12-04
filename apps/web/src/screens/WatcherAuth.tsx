@@ -109,11 +109,11 @@ export function NoAccess({
       <p className={form.hint}>{message}</p>
       {onRetry && (
         <button type="button" className={page.primary} onClick={onRetry}>
-          Try again
+          Try Again
         </button>
       )}
       <button type="button" className={onRetry ? styles.link : page.primary} onClick={onSignOut}>
-        Sign out
+        Sign Out
       </button>
     </div>
   )
@@ -154,14 +154,14 @@ export function SignIn({ linkFailed = false }: { linkFailed?: boolean }) {
   if (mode === 'sent') {
     return (
       <div className={styles.card}>
-        <h2>Check your email</h2>
+        <h2>Check Your Email</h2>
         <p className={form.hint}>
           If <strong>{email.trim()}</strong> has a watcher account, a link to choose a new password
           is on its way. It works once, within an hour. Look in your spam folder if it doesn’t
           arrive in a few minutes.
         </p>
         <button type="button" className={styles.link} onClick={() => setMode('sign-in')}>
-          Back to sign in
+          Back to Sign In
         </button>
       </div>
     )
@@ -170,7 +170,7 @@ export function SignIn({ linkFailed = false }: { linkFailed?: boolean }) {
   const forgot = mode === 'forgot'
   return (
     <form className={styles.card} onSubmit={forgot ? sendLink : signIn} noValidate>
-      <h2>{forgot ? 'Forgot your password?' : 'Watcher sign-in'}</h2>
+      <h2>{forgot ? 'Forgot your password?' : 'Watcher Sign-In'}</h2>
       <p className={form.hint}>
         {forgot
           ? 'Enter the email you sign in with, and we’ll send you a link to choose a new password.'
@@ -217,12 +217,12 @@ export function SignIn({ linkFailed = false }: { linkFailed?: boolean }) {
           busy ? (
             <Busy>Sending…</Busy>
           ) : (
-            'Send the link'
+            'Send the Link'
           )
         ) : busy ? (
           <Busy>Signing in…</Busy>
         ) : (
-          'Sign in'
+          'Sign In'
         )}
       </button>
       <button
@@ -233,7 +233,7 @@ export function SignIn({ linkFailed = false }: { linkFailed?: boolean }) {
           setMode(forgot ? 'sign-in' : 'forgot')
         }}
       >
-        {forgot ? 'Back to sign in' : 'Forgot your password?'}
+        {forgot ? 'Back to Sign In' : 'Forgot your password?'}
       </button>
     </form>
   )
@@ -295,9 +295,9 @@ export function ChoosePassword({
   }
 
   const title = {
-    invite: 'Choose your password',
-    recovery: 'Choose a new password',
-    change: 'Change your password',
+    invite: 'Choose Your Password',
+    recovery: 'Choose a New Password',
+    change: 'Change Your Password',
   }[mode]
   return (
     <form className={styles.card} onSubmit={submit} noValidate>
@@ -356,7 +356,7 @@ export function ChoosePassword({
         </p>
       )}
       <button type="submit" className={page.primary} disabled={busy || !ok || !matches}>
-        {busy ? <Busy>Saving…</Busy> : 'Save password'}
+        {busy ? <Busy>Saving…</Busy> : 'Save Password'}
       </button>
       {onCancel && (
         <button type="button" className={styles.link} onClick={onCancel}>

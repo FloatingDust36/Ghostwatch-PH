@@ -44,9 +44,9 @@ test('the table follows the filters and sorts by a column', async ({ page }) => 
     timeout: 20_000,
   })
   await table(page)
-    .getByRole('button', { name: /^Contract amount/ })
+    .getByRole('button', { name: /^Contract Amount/ })
     .click()
-  await expect(table(page).getByRole('columnheader', { name: /Contract amount/ })).toHaveAttribute(
+  await expect(table(page).getByRole('columnheader', { name: /Contract Amount/ })).toHaveAttribute(
     'aria-sort',
     'descending',
   )

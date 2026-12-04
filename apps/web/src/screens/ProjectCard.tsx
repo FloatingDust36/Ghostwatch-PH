@@ -106,7 +106,7 @@ export function ProjectCard({
   sites = [],
   currentSite = null,
   onShowSite = () => {},
-  publishedReports = null,
+  reports = null,
   onShowReports = () => {},
   from,
   onClose,
@@ -122,9 +122,9 @@ export function ProjectCard({
   sites?: SiteItem[]
   currentSite?: number | null
   onShowSite?: (row: number) => void
-  /** How many citizen reports about it are published (null until known). */
-  publishedReports?: number | null
-  /** Show those reports (the Reports view, searched for this project). */
+  /** How many published citizen reports and processing findings it has (null until known). */
+  reports?: number | null
+  /** Show them (the Reports view, searched for this project). */
   onShowReports?: () => void
   /** The clicked column on screen, for the grow animation; null when opened from a link. */
   from: ScreenPoint | null
@@ -180,20 +180,23 @@ export function ProjectCard({
             currentSite={currentSite}
             onShowSite={onShowSite}
           />
-          <a
-            className={styles.report}
-            href={`/report?project=${encodeURIComponent(project.contract_id)}`}
-            aria-label="Report what you see at this project"
-          >
-            Report
-          </a>
-          {publishedReports !== null && publishedReports > 0 && (
-            <button type="button" className={styles.reports} onClick={onShowReports}>
-              {publishedReports === 1
-                ? '1 published citizen report'
-                : `${publishedReports} published citizen reports`}
+          <div className={styles.actions}>
+            <a
+              className={styles.report}
+              href={`/report?project=${encodeURIComponent(project.contract_id)}`}
+              aria-label="Report what you see at this project"
+            >
+              Report
+            </a>
+            <button
+              type="button"
+              className={styles.reports}
+              disabled={reports === 0}
+              onClick={onShowReports}
+            >
+              {reports === 0 ? 'No Reports Yet' : 'View Reports'}
             </button>
-          )}
+          </div>
         </>
       ) : (
         <div className={styles.loading} aria-label="Loading the project">

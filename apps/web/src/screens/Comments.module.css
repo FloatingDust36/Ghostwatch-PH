@@ -1,0 +1,161 @@
+/* The comments under a post, and the box to write one. */
+.comments {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--edge);
+}
+
+.comments p {
+  margin: 0;
+}
+
+.all {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.all:hover {
+  color: var(--accent);
+}
+
+.comments ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.comments li,
+.write {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.avatar svg {
+  width: 18px;
+  height: 18px;
+}
+
+.comments li > div {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  font-size: var(--text-sm);
+}
+
+.comments li strong {
+  margin-right: var(--space-2);
+  font-weight: var(--weight-strong);
+}
+
+.comments time {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.write {
+  align-items: center;
+}
+
+.box {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border: var(--border) solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.box:focus-within {
+  border-color: var(--accent);
+}
+
+.box input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.left {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.box button {
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.box button:disabled {
+  background: var(--raised);
+  color: var(--muted);
+  cursor: default;
+}
+
+.said {
+  padding-left: 40px;
+  font-size: var(--text-sm);
+  color: var(--step-publish-ink);
+  font-weight: var(--weight-label);
+}
+
+.said:empty {
+  display: none;
+}
+
+.said[data-ok='false'] {
+  color: var(--b2);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

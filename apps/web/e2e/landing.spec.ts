@@ -33,14 +33,14 @@ test('the home page asks where the projects are, with the records’ own numbers
   await expect(page.getByRole('contentinfo')).toContainText('CC0-1.0')
   await expect(page.getByRole('contentinfo')).toContainText('not findings of wrongdoing')
 
-  await page.getByRole('link', { name: 'Explore the map' }).click()
+  await page.getByRole('link', { name: 'Explore the Map' }).click()
   await expect(page).toHaveURL(/\/map/)
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
 })
 
 test('the home page opens the table too', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'Every project, in a table' }).click()
+  await page.getByRole('link', { name: 'Every Project, in a Table' }).click()
   await expect(page).toHaveURL(/\/map\?view=table/)
   await expect(page.getByTestId('table-count')).toContainText(
     new RegExp(`${ALL_PROJECTS.source} projects`),

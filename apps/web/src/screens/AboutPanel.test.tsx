@@ -13,7 +13,7 @@ beforeAll(async () => {
 describe.skipIf(!hasRealData)('About this map, with the real snapshot', () => {
   it('explains the bands, and says red flags are not findings', () => {
     render(<AboutPanel manifest={manifest} onClose={() => {}} />)
-    expect(screen.getByRole('dialog', { name: 'About this map' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'About This Map' })).toBeInTheDocument()
     for (const band of manifest.lookups.bands) expect(screen.getByText(band)).toBeInTheDocument()
     expect(screen.getByText(BAND_RULES[1])).toBeInTheDocument()
     expect(screen.getByText(/they are not findings of wrongdoing/)).toBeInTheDocument()

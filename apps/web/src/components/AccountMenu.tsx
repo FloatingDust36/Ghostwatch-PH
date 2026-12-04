@@ -106,7 +106,7 @@ export function AccountMenu({
             className={styles.item}
             onClick={() => choose(onChangePassword)}
           >
-            Change password
+            Change Password
           </button>
           <button
             ref={(el) => {
@@ -117,7 +117,7 @@ export function AccountMenu({
             className={styles.item}
             onClick={() => choose(onSignOut)}
           >
-            Sign out
+            Sign Out
           </button>
         </div>
       )}

@@ -1,4 +1,4 @@
-/* A project's page: the draft's card, beside what to mark on it. */
+/* A project's page: its tabs, then the draft's card with one part of the draft beside it. */
 
 .page {
   display: grid;
@@ -6,27 +6,261 @@
   justify-items: stretch;
 }
 
+/* Back, the page's tabs in the middle, and what can be done with the project. */
 .bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.back {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.tabs {
+  grid-column: 2;
+  justify-self: center;
+}
+
+.barActions {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Narrower: Back and the actions on one row, the tabs under them (scrolling sideways if need be). */
+@media (max-width: 1180px) {
+  .bar {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .barActions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .tabs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-width: 100%;
+  }
+}
+
+/* Phones: smaller, so the actions stay on the row with Back. */
+@media (max-width: 560px) {
+  .bar .back,
+  .barActions button {
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+  }
+}
+
+/* A tab's number of red flags (the AI's findings to mark use the watchers page's own badge). */
+.tally,
+.tick {
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  line-height: 20px;
+  text-align: center;
+}
+
+.tally {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.tick {
+  background: var(--step-publish);
+  color: var(--step-publish-on);
+}
+
+/* The draft: its card, the part picked, and the marking bar. One column on a narrow screen, the
+   bar held at the bottom of the screen. */
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  width: min(100%, 60rem);
+  justify-self: center;
+}
+
+.cardColumn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, var(--card-width));
+  justify-self: center;
+}
+
+.cardColumn,
+.part {
+  animation: arrive 250ms ease;
+}
+
+.part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-content: start;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* The parts of a tab: what is found, and on Documents the viewer beside it. */
+.findings {
+  composes: tile from '../styles/tile.module.css';
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  container-type: inline-size;
+}
+
+.findingsBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-content: start;
+  padding: var(--space-5);
+}
+
+/* How far the marking is, and Publish. */
+.dock {
+  composes: tile from '../styles/tile.module.css';
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
 }
 
-.barActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+/* Wide: the card stays at the left with the marking bar under it; the part picked is beside it. */
+@media (min-width: 1000px) {
+  .review {
+    grid-template-columns: var(--card-width) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'card part'
+      'dock part';
+    align-items: start;
+    width: 100%;
+  }
+
+  .cardColumn {
+    grid-area: card;
+    width: 100%;
+  }
+
+  .part {
+    grid-area: part;
+    width: min(100%, 60rem);
+  }
+
+  .dock {
+    grid-area: dock;
+    position: relative;
+    bottom: auto;
+  }
+
+  main:has(.workspace.workspace) {
+    max-width: 1760px;
+  }
 }
 
-/* The bar above the draft: how far the marking is, and Publish. */
-.hero {
-  composes: tile from '../styles/tile.module.css';
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-xl);
+/* Room for the documents beside what was found in them. */
+@media (min-width: 1200px) {
+  .part.withViewer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: var(--space-4);
+    width: 100%;
+  }
+}
+
+/* With the height for it, the draft fills the window: the card and the part beside it stand still
+   and what is in each scrolls inside it, with no scrollbar, and the tabs and the marking bar stay
+   where they are. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  main:has(.workspace.workspace) {
+    padding-top: var(--space-4);
+    padding-bottom: var(--space-4);
+  }
+
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--bar-bottom) - 2 * var(--space-4));
+  }
+
+  .workspace .review {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .workspace .cardColumn {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .workspace .card,
+  .workspace .findings {
+    min-height: 0;
+  }
+
+  .workspace .cardBody,
+  .workspace .findingsBody {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* A card with little in it is only as tall as that. */
+  .workspace .part {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+}
+
+/* Not yet wide enough for the viewer beside the findings: the two scroll together. */
+@media (min-width: 1000px) and (max-width: 1199.98px) and (min-height: 560px) {
+  .workspace .part.withViewer {
+    overflow-y: auto;
+    padding-bottom: var(--space-2);
+  }
+
+  .workspace .part.withViewer > * {
+    flex: none;
+  }
+}
+
+/* Side by side and filling the window, the findings and the viewer each scroll by themselves. */
+@media (min-width: 1200px) and (min-height: 560px) {
+  .workspace .part.withViewer {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+  }
+
+  .workspace .withViewer > section {
+    height: auto;
+  }
 }
 
 /* Which project: its ID and kind, how it stands, and its description. */
@@ -49,59 +283,15 @@
   color: var(--faint);
 }
 
-.ready {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4) var(--space-7);
-}
-
-.meter {
-  flex: 1 1 18rem;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.meter p {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-.meter .hint {
-  color: var(--muted);
-}
-
 .hint {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--muted);
 }
 
-.track {
-  height: 10px;
-  border-radius: var(--radius-pill);
-  background: var(--raised);
-  overflow: hidden;
-}
-
-.track > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--step-review);
-  transition:
-    width 300ms ease,
-    background-color 300ms;
-}
-
-.ready[data-done='true'] .track > span {
-  background: var(--step-publish);
-}
-
 .publish {
   composes: press from '../styles/tile.module.css';
-  padding: var(--space-3) var(--space-7);
+  padding: var(--space-2) var(--space-4);
   border: var(--border) solid var(--step-publish);
   border-radius: var(--radius-lg);
   background: var(--step-publish);
@@ -146,40 +336,30 @@
   margin-top: var(--space-2);
 }
 
-/* The body: the card on the left, what to mark on the right (stacked on narrow screens). */
-.body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
-  gap: var(--space-5);
-  align-items: start;
-}
-
-@media (max-width: 1000px) {
-  .body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.main {
-  display: grid;
-  gap: var(--space-5);
-  min-width: 0;
-}
-
-.section,
-.card {
-  composes: tile from '../styles/tile.module.css';
+/* One kind of thing in the findings' card. */
+.section {
   display: grid;
   gap: var(--space-4);
   align-content: start;
-  padding: var(--space-5) var(--space-5);
-  border-radius: var(--radius-xl);
   min-width: 0;
 }
 
-/* The draft's card is spaced by its own parts, as on the map. */
+.section + .section {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--edge);
+}
+
 .card {
-  display: block;
+  composes: tile from '../styles/tile.module.css';
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+}
+
+/* The draft's card is spaced by its own parts, as on the map. */
+.cardBody {
   padding: var(--space-4) var(--space-5) var(--space-5);
 }
 
@@ -204,30 +384,6 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--text-sm);
-}
-
-/* A card of things to mark: its name, and how many are marked. */
-.cardHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-.cardHead h3 {
-  margin: 0;
-  font-size: var(--text-lg);
-}
-
-.cardHead span {
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-
-.cardHead span[data-done='true'] {
-  color: var(--step-publish-ink);
-  font-weight: var(--weight-strong);
 }
 
 .items {
@@ -267,8 +423,24 @@
 }
 
 .item[data-status='dismissed'] {
-  --mark: var(--muted);
-  background: var(--raised);
+  --mark: var(--step-retry);
+  background: color-mix(in srgb, var(--step-retry) 5%, var(--surface));
+}
+
+.item[data-opens='true'] {
+  cursor: pointer;
+}
+
+/* The finding last gone to, or whose page is shown. */
+.item[data-spot='true'] {
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.item:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
 }
 
 .itemHead {
@@ -302,6 +474,11 @@
 .badge[data-status='accepted'] {
   background: color-mix(in srgb, var(--step-publish) 20%, var(--surface));
   color: var(--step-publish-ink);
+}
+
+.badge[data-status='dismissed'] {
+  background: color-mix(in srgb, var(--step-retry) 16%, var(--surface));
+  color: var(--step-retry-ink);
 }
 
 .detail {
@@ -343,7 +520,8 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 560px) {
+/* In a narrow column (a phone, or beside the document viewer) a value goes under its name. */
+@container (max-width: 520px) {
   .evidence > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -357,13 +535,20 @@
   gap: var(--space-2);
 }
 
-/* A choice: outlined until pressed, then filled in its own colour. */
+/* A choice, in its own colour (green to accept, red to dismiss): tinted until pressed, then
+   filled. */
 .choice {
+  --tone: var(--step-publish);
+  --tone-on: var(--step-publish-on);
+  --tone-ink: var(--step-publish-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: 5px var(--space-4);
-  border: var(--border) solid var(--edge);
+  border: var(--border) solid color-mix(in srgb, var(--tone) 55%, var(--edge));
   border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text);
+  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
+  color: var(--tone-ink);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);
@@ -374,49 +559,24 @@
     color 150ms;
 }
 
+.choice[data-choice='dismissed'] {
+  --tone: var(--step-retry);
+  --tone-on: var(--step-retry-on);
+  --tone-ink: var(--step-retry-ink);
+}
+
 .choice:hover {
-  border-color: var(--accent);
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 20%, var(--surface));
 }
 
-.choice[aria-pressed='true'][data-choice='accepted'] {
-  background: var(--step-publish);
-  border-color: var(--step-publish);
-  color: var(--step-publish-on);
+.choice[aria-pressed='true'] {
+  border-color: var(--tone);
+  background: var(--tone);
+  color: var(--tone-on);
 }
 
-.choice[aria-pressed='true'][data-choice='dismissed'] {
-  background: var(--muted);
-  border-color: var(--muted);
-  color: var(--surface);
-}
-
-.noteLink {
-  margin-left: auto;
-  padding: 4px var(--space-2);
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.note {
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: var(--border) solid var(--edge);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-sm);
-  resize: vertical;
-}
-
-.note:focus-visible {
+.choice:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -427,54 +587,40 @@
   color: var(--muted);
 }
 
-/* One document in the Documents card: its name, what was found in it, and what was read. */
+/* One document in the Documents card: its name and what was found in it. */
 .document {
   display: grid;
   gap: var(--space-3);
+}
+
+.document + .document {
   padding-top: var(--space-3);
   border-top: 1px solid var(--edge);
 }
 
-.documentHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-.documentHead h4 {
+.document h4 {
   margin: 0;
   font-size: var(--text-md);
 }
 
-/* The page a finding rests on: short enough to read beside its finding; a press enlarges it. */
-.sheet {
-  display: block;
-  width: 100%;
+/* A name that shows its page or document in the viewer. */
+.opens {
   padding: 0;
-  border: var(--border) solid var(--edge);
-  border-radius: var(--radius-sm);
-  background: white;
-  cursor: zoom-in;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
-.sheet img {
-  display: block;
-  width: 100%;
-  height: 26rem;
-  object-fit: contain;
+.opens:hover {
+  color: var(--accent);
 }
 
-.sheet[data-large='true'] {
-  cursor: zoom-out;
-}
-
-.sheet[data-large='true'] img {
-  height: auto;
-}
-
-.sheet:focus-visible {
+.opens:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -487,10 +633,20 @@
   overflow-wrap: anywhere;
 }
 
-.source {
-  font-size: var(--text-sm);
+.read {
+  composes: tile press from '../styles/tile.module.css';
+  justify-self: start;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  font: inherit;
   font-weight: var(--weight-strong);
-  color: var(--accent);
+  cursor: pointer;
+}
+
+.read:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .upload {
@@ -506,9 +662,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .track > span,
   .item,
   .choice {
     transition: none;
+  }
+
+  .cardColumn,
+  .part {
+    animation: none;
   }
 }

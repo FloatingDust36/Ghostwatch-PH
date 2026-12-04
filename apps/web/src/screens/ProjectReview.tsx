@@ -1,35 +1,72 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import type { DocumentFinding } from '../api/documents'
+import { DocumentLink } from '../components/DocumentLink'
+import { useFades } from '../components/useFades'
 import { Skeleton } from '../components/Skeleton'
-import type { DocType, DraftDocument, ReviewStatus, StaffApi, WorkingProject } from '../api/staff'
-import type { Project } from '../data'
-import { documentName, RED_FLAG_LABELS } from '../format/redFlags'
+import {
+  StaffError,
+  type DocType,
+  type DraftDocument,
+  type ReviewStatus,
+  type StaffApi,
+  type WorkingProject,
+} from '../api/staff'
+import { documentTitle, RED_FLAG_LABELS } from '../format/redFlags'
 import { shortDate } from '../format/timeline'
 import { useRunner } from '../state/runner'
 import page from '../components/Page.module.css'
 import form from './ReportScreen.module.css'
 import { RunnerSeen } from './AdminProjects'
-import { CardDetails, SitePhotos } from './CardDetails'
+import { SitePhotos } from '../components/SitePhotos'
+import { CardDetails } from './CardDetails'
+import { DocumentViewer, type PageSpot } from './DocumentViewer'
+import { MarkList } from './MarkList'
 import { CardBand, CardDisclaimer, CardEssentials } from './ProjectCard'
 import { useDraftCard } from './useDraftCard'
-import { messageOf, runnerSeen } from './projectWords'
+import { messageOf, REVIEW_LABELS, runnerSeen } from './projectWords'
 import styles from './ProjectReview.module.css'
+import fade from '../styles/fade.module.css'
+import staff from './StaffScreen.module.css'
 import { StepsDrawer } from './StepsDrawer'
 
 /**
- * One project's page, where its draft is reviewed (A17): a bar with how much is marked and the
- * Publish button; on the left the draft's card, exactly as the map's card shows a project; on the
- * right a card each for the red flags, the documents (what the AI found in them, each beside its
- * page), DPWH's photos (the ones the AI reviewed) and the AI's review of the record,
- * each item Accepted or Dismissed with one press. How the project was processed is one press away
- * (the same steps drawer the list uses).
+ * One project's page, where its draft is reviewed (A17): its own tabs where the watchers page's
+ * tabs sit, then the draft's card at the left, exactly as the map's card shows a project, and
+ * beside it one part at a time: the red flags; the AI's review of the record; DPWH's photos (the
+ * ones the AI reviewed); and the documents (what the AI found in them, with the documents
+ * themselves open beside it, and the ones to upload). Under the card are how much is marked, which
+ * opens into the list of what to mark, and the Publish button. Each of the AI's findings is
+ * Accepted or Dismissed with one press. How the project was processed is one press away (the same
+ * steps drawer the list uses). A narrow screen has no room at the side: there the card is a tab of
+ * its own and the marking bar stays at the bottom.
  */
 
-const REVIEW_LABELS: Record<ReviewStatus, string> = {
-  new: 'Not marked yet',
-  accepted: 'Accepted',
-  dismissed: 'Dismissed',
+/** A part of the page. 'card' is where it opens: beside the card, that is the red flags. */
+export type Section = 'card' | 'flags' | 'ai' | 'photos' | 'documents'
+const SECTIONS: { key: Section; name: string; group?: Group }[] = [
+  { key: 'card', name: 'Project Card' },
+  { key: 'flags', name: 'Red Flags', group: 'record' },
+  { key: 'ai', name: 'AI Review', group: 'ai' },
+  { key: 'photos', name: 'Photo Review', group: 'photos' },
+  { key: 'documents', name: 'Documents', group: 'documents' },
+]
+
+/** The width from which the card stays at the left (the stylesheet's own breakpoint). */
+const WIDE = '(min-width: 1000px)'
+function onWidth(changed: () => void) {
+  const query = window.matchMedia?.(WIDE)
+  query?.addEventListener('change', changed)
+  return () => query?.removeEventListener('change', changed)
 }
+const useWide = () => useSyncExternalStore(onWidth, () => window.matchMedia?.(WIDE).matches ?? true)
 
 /** What each choice means, shown as the button's hint. */
 const CHOICES: { status: Exclude<ReviewStatus, 'new'>; hint: string }[] = [
@@ -49,14 +86,24 @@ interface ReviewItem {
   document?: DraftDocument['doc_type']
   page?: number
   quote?: string | null
+  /** Where that passage is on the page. */
+  marks?: DocumentFinding['red_flags'][number]['marks']
 }
 
-const GROUPS: { key: Group; name: string }[] = [
-  { key: 'record', name: 'Red flags in the record' },
-  { key: 'documents', name: 'Documents' },
-  { key: 'photos', name: 'Photos' },
-  { key: 'ai', name: 'AI review of the record' },
-]
+/** Each group's name, and what its part says when it has nothing. */
+const GROUPS: Record<Group, { name: string; none: string }> = {
+  record: { name: 'Red Flags in the Record', none: 'No red flags in this record.' },
+  documents: { name: 'Documents', none: 'No documents were reviewed. View the Process says why.' },
+  photos: { name: 'Photos', none: 'No photos were reviewed. View the Process says why.' },
+  ai: {
+    name: 'AI Review of the Record',
+    none: 'The AI’s review of the record has nothing to mark. View the Process says what it did.',
+  },
+}
+
+/** What was last gone to: a finding (from the marked list), or a page (by pressing a finding or a
+ *  document). */
+type Spot = { n: number; key: string | null; to: 'finding' | 'page'; page: PageSpot | null }
 
 const asFinding = (d: DraftDocument): DocumentFinding | null =>
   d.status === 'not_fetched'
@@ -98,6 +145,7 @@ function reviewItems(project: WorkingProject): ReviewItem[] {
         document: d.doc_type,
         page: f.page,
         quote: f.quote,
+        marks: f.marks,
         evidence: [
           { name: 'page', value: String(f.page) },
           ...f.fields.map((x) => ({ name: x.path, value: x.value })),
@@ -123,43 +171,20 @@ function reviewItems(project: WorkingProject): ReviewItem[] {
   ]
 }
 
-/** The draft's record as the public card would have it now: the AI's findings on the record and
- * in the photos only once accepted (as publishing does). */
-function asPublished(project: WorkingProject): Project | null {
-  const record = project.draft?.entry.record
-  if (!record) return null
-  const held = (key: string) => project.reviews[key]?.status === 'accepted'
-  return {
-    ...record,
-    photo_review: record.photo_review && {
-      ...record.photo_review,
-      findings: record.photo_review.findings.filter((f) => held(f.key)),
-    },
-    ai_review: record.ai_review?.filter((f) => held(f.key)),
-  }
-}
-
-/** The documents as the public card would show them now: only the findings accepted. */
-function documentsAsPublished(project: WorkingProject): DocumentFinding[] {
-  return (project.draft?.documents ?? [])
-    .map(asFinding)
-    .filter((d): d is DocumentFinding => d !== null)
-    .map((d) => ({
-      ...d,
-      red_flags: d.red_flags.filter((f) => project.reviews[f.key]?.status === 'accepted'),
-    }))
-}
-
 /** One project: its draft to review, and Publish. */
 export function ProjectRun({
   api,
   admin,
   contractId,
+  section,
+  onSection,
   onBack,
 }: {
   api: StaffApi
   admin: boolean
   contractId: string
+  section: Section
+  onSection: (section: Section) => void
   onBack: () => void
 }) {
   const [loaded, setLoaded] = useState<{ value: WorkingProject; runner: boolean } | null>(null)
@@ -167,7 +192,12 @@ export function ProjectRun({
   const [version, setVersion] = useState(0)
   const [busy, setBusy] = useState(false)
   const [steps, setSteps] = useState(false)
+  const [spot, setSpot] = useState<Spot | null>(null)
   const runner = useRunner(api, admin)
+  // The boxes that scroll by themselves, with no scrollbar.
+  const cardBox = useFades()
+  const partBox = useFades()
+  const findingsBox = useFades()
   const refresh = () => setVersion((v) => v + 1)
 
   const active = loaded?.value.run?.state === 'queued' || loaded?.value.run?.state === 'running'
@@ -190,7 +220,21 @@ export function ProjectRun({
   const project = loaded?.value ?? null
   const items = useMemo(() => (project ? reviewItems(project) : []), [project])
   const card = useDraftCard(project?.draft?.entry.record)
-  const shown = useMemo(() => (project ? asPublished(project) : null), [project])
+  const shown = project?.draft?.entry.record ?? null
+  const wide = useWide()
+  const part: Section = wide && section === 'card' ? 'flags' : section
+  const parts = wide ? SECTIONS.filter((s) => s.key !== 'card') : SECTIONS
+
+  /** DPWH's answer as it was kept with the fetch, for the card's record buttons. */
+  const fetchedRecord = async (id: string) => {
+    try {
+      const kept = await (await api.fetchedRecord(id)).text()
+      return JSON.parse(kept) as Record<string, unknown>
+    } catch (error) {
+      if (error instanceof StaffError && error.status === 404) return null
+      throw error
+    }
+  }
 
   const act = async (action: () => Promise<unknown>) => {
     setBusy(true)
@@ -205,88 +249,112 @@ export function ProjectRun({
     }
   }
 
-  if (!loaded && problem) return <p className={form.problem}>{problem}</p>
-  if (!loaded || !project) return <Skeleton label="Loading the project" shape="columns" />
+  const back = (
+    <button type="button" className={`${page.secondary} ${styles.back}`} onClick={onBack}>
+      ← Back
+    </button>
+  )
+  if (!loaded || !project)
+    return (
+      <div className={styles.page}>
+        <div className={styles.bar}>{back}</div>
+        {problem ? (
+          <p className={form.problem}>{problem}</p>
+        ) : (
+          <Skeleton label="Loading the project" shape="columns" />
+        )}
+      </div>
+    )
   const p = project
   const run = p.run
   const draft = p.draft
   const canPublish = admin && p.state === 'draft' && draft !== null
   // The red flags come from fixed rules: only the AI's work is marked.
   const toMark = items.filter((i) => i.group !== 'record')
-  const marked = toMark.filter((i) => (p.reviews[i.key]?.status ?? 'new') !== 'new').length
-  const left = toMark.length - marked
+  /** A part's tab says how many it holds to mark (a tick once all are), or how many red flags. */
+  const badge = (group: Group) => {
+    const inGroup = items.filter((i) => i.group === group)
+    if (inGroup.length === 0) return null
+    if (group === 'record')
+      return (
+        <span className={styles.tally} aria-label={`${inGroup.length} found`}>
+          {inGroup.length}
+        </span>
+      )
+    const open = inGroup.filter((i) => (p.reviews[i.key]?.status ?? 'new') === 'new').length
+    return open > 0 ? (
+      <span className={staff.count} aria-label={`${open} to mark`}>
+        {open}
+      </span>
+    ) : (
+      <span className={styles.tick} aria-label="all marked">
+        ✓
+      </span>
+    )
+  }
+
+  const sectionOf = (group: Group) => SECTIONS.find((s) => s.group === group)!
+  const statusOf = (key: string) => p.reviews[key]?.status ?? 'new'
+  const entries = SECTIONS.flatMap((s) =>
+    toMark
+      .filter((i) => i.group === s.group)
+      .map((i) => ({ key: i.key, tab: s.name, title: i.title, status: statusOf(i.key) })),
+  )
+  /** Goes to something to mark: its tab, the finding, and for a document its page. */
+  const goTo = (key: string) => {
+    const item = items.find((i) => i.key === key)
+    if (!item) return
+    setSpot((was) => {
+      const n = (was?.n ?? 0) + 1
+      const at =
+        item.document && item.page
+          ? { doc: item.document, page: item.page, marks: item.marks }
+          : null
+      return { n, key, to: 'finding', page: at && { ...at, n, reveal: false } }
+    })
+    const target = sectionOf(item.group).key
+    if (part !== target) onSection(target)
+  }
+  /** Brings a document's page into the viewer. */
+  const showPage = (doc: DraftDocument['doc_type'], page: number, key: string | null) =>
+    setSpot((was) => {
+      const n = (was?.n ?? 0) + 1
+      const marks = items.find((i) => i.key === key)?.marks
+      return { n, key, to: 'page', page: { doc, page, marks, n, reveal: true } }
+    })
+  const reviewed = draft?.documents.filter((d) => d.status !== 'not_fetched') ?? []
 
   return (
-    <div className={styles.page}>
+    <div className={draft ? `${styles.page} ${styles.workspace}` : styles.page}>
       <div className={styles.bar}>
-        <button type="button" className={page.secondary} onClick={onBack}>
-          ← Back
-        </button>
+        {back}
+        {draft && (
+          <div className={`${staff.tabs} ${styles.tabs}`} role="tablist" aria-label="The draft">
+            {parts.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                role="tab"
+                aria-selected={part === s.key}
+                onClick={() => {
+                  setSpot(null)
+                  if (part !== s.key) onSection(s.key)
+                }}
+              >
+                {s.name}
+                {s.group && badge(s.group)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className={styles.barActions}>
           {run && (
             <button type="button" className={page.secondary} onClick={() => setSteps(true)}>
               View the Process
             </button>
           )}
-          {admin && (
-            <button
-              type="button"
-              className={page.secondary}
-              disabled={busy || active}
-              onClick={() => void act(() => api.run([p.contract_id]))}
-            >
-              {run ? 'Run Again' : 'Run'}
-            </button>
-          )}
         </div>
       </div>
-
-      {draft && (
-        <header className={styles.hero}>
-          {p.state === 'published' ? (
-            <p className={styles.hint}>
-              This draft is on the public map. <a href={`/map?project=${p.contract_id}`}>Open it</a>
-            </p>
-          ) : (
-            <div className={styles.ready} data-done={left === 0}>
-              <div className={styles.meter}>
-                <p>
-                  {toMark.length === 0 ? (
-                    <strong>Nothing to mark</strong>
-                  ) : (
-                    <>
-                      <strong>
-                        {marked} of {toMark.length}
-                      </strong>{' '}
-                      marked
-                    </>
-                  )}
-                </p>
-                <div className={styles.track} aria-hidden="true">
-                  <span
-                    style={{ width: `${toMark.length ? (marked / toMark.length) * 100 : 100}%` }}
-                  />
-                </div>
-                <p className={styles.hint}>
-                  {left === 0
-                    ? 'Everything is marked: it is ready to publish.'
-                    : `${left} not marked yet. The AI’s findings go to the map only once accepted.`}
-                </p>
-              </div>
-              {admin && (
-                <button
-                  type="button"
-                  className={styles.publish}
-                  disabled={busy || !canPublish}
-                  onClick={() => void act(() => api.publishProject(p.contract_id))}
-                >
-                  Publish to Map
-                </button>
-              )}
-            </div>
-          )}
-        </header>
-      )}
 
       {problem && (
         <p className={form.problem} role="alert">
@@ -320,30 +388,100 @@ export function ProjectRun({
         </section>
       ) : (
         shown && (
-          <div className={styles.body}>
-            <section className={styles.card} aria-label="Draft card">
-              <div>{card && <CardBand band={shown.band} label={card.bandLabel} />}</div>
-              <CardEssentials
-                project={shown}
-                place={card?.place ?? ''}
-                siteCount={shown.sites.length}
-              />
-              <CardDetails
-                project={shown}
-                sites={card?.sites}
-                draftFindings={documentsAsPublished(p)}
-              />
-              <CardDisclaimer />
-            </section>
-            <div className={styles.main}>
-              <ReviewList api={api} project={p} items={items} onChanged={refresh} />
-              <Uploads
-                api={api}
-                admin={admin}
-                project={p}
-                documents={draft.documents}
-                onChanged={refresh}
-              />
+          <div className={styles.review}>
+            {(wide || part === 'card') && (
+              <div
+                className={styles.cardColumn}
+                role={wide ? undefined : 'tabpanel'}
+                aria-label={wide ? undefined : 'Project Card'}
+              >
+                <section className={styles.card} aria-label="Draft card">
+                  <div ref={cardBox} className={`${styles.cardBody} ${fade.fades}`}>
+                    <div>{card && <CardBand band={shown.band} label={card.bandLabel} />}</div>
+                    <CardEssentials
+                      project={shown}
+                      place={card?.place ?? ''}
+                      siteCount={shown.sites.length}
+                    />
+                    <CardDetails
+                      project={shown}
+                      sites={card?.sites}
+                      sourceRecord={admin ? fetchedRecord : undefined}
+                    />
+                    <CardDisclaimer />
+                  </div>
+                </section>
+              </div>
+            )}
+            {part !== 'card' && (
+              // Keyed by the part shown, so each fades in and starts at its top.
+              <div
+                key={part}
+                ref={partBox}
+                className={[
+                  styles.part,
+                  part === 'documents' && reviewed.length > 0 ? styles.withViewer : '',
+                  fade.fades,
+                ].join(' ')}
+                role="tabpanel"
+                aria-label={SECTIONS.find((s) => s.key === part)?.name}
+              >
+                <div className={styles.findings}>
+                  <div ref={findingsBox} className={`${styles.findingsBody} ${fade.fades}`}>
+                    <ReviewGroup
+                      api={api}
+                      project={p}
+                      group={SECTIONS.find((s) => s.key === part)!.group!}
+                      items={items}
+                      spot={spot}
+                      onShowPage={showPage}
+                      onChanged={refresh}
+                    />
+                    {part === 'documents' && (
+                      <Uploads
+                        api={api}
+                        admin={admin}
+                        project={p}
+                        documents={draft.documents}
+                        reading={busy || active}
+                        onRead={() => void act(() => api.run([p.contract_id]))}
+                        onChanged={refresh}
+                      />
+                    )}
+                  </div>
+                </div>
+                {part === 'documents' && reviewed.length > 0 && (
+                  <DocumentViewer
+                    api={api}
+                    contractId={p.contract_id}
+                    documents={reviewed}
+                    at={spot?.page ?? null}
+                  />
+                )}
+              </div>
+            )}
+            <div className={styles.dock}>
+              {p.state === 'published' ? (
+                <p className={styles.hint}>
+                  This draft is on the public map.{' '}
+                  <a href={`/map?project=${p.contract_id}`}>Open it</a>
+                </p>
+              ) : (
+                <>
+                  <MarkList entries={entries} onPick={goTo} />
+                  {admin && (
+                    <button
+                      type="button"
+                      className={styles.publish}
+                      title="Only the AI’s findings you accept go to the project’s Reports."
+                      disabled={busy || !canPublish}
+                      onClick={() => void act(() => api.publishProject(p.contract_id))}
+                    >
+                      Publish to Map
+                    </button>
+                  )}
+                </>
+              )}
             </div>
           </div>
         )
@@ -375,85 +513,91 @@ function Identity({ project: p }: { project: WorkingProject }) {
   )
 }
 
-/** What to mark, a card for each kind, each item decided with one press. */
-function ReviewList({
+/** One kind of thing to look at, in its card; the AI's items are each decided with one press. */
+function ReviewGroup({
   api,
   project,
+  group,
   items,
+  spot,
+  onShowPage,
   onChanged,
 }: {
   api: StaffApi
   project: WorkingProject
+  group: Group
   items: ReviewItem[]
+  spot: Spot | null
+  onShowPage: (doc: DraftDocument['doc_type'], page: number, key: string | null) => void
   onChanged: () => void
 }) {
   const photos = project.draft?.entry.record.photo_review
-  const documents = (project.draft?.documents ?? []).filter((d) => d.status !== 'not_fetched')
-  if (items.length === 0 && documents.length === 0 && !photos)
+  const all = project.draft?.documents ?? []
+  const documents = all.filter((d) => d.status !== 'not_fetched')
+  const { name, none } = GROUPS[group]
+  const inGroup = items.filter((i) => i.group === group)
+  const empty =
+    group === 'documents'
+      ? documents.length === 0
+      : group === 'photos'
+        ? !photos
+        : inGroup.length === 0
+  if (empty) {
+    // With only documents to upload, the card that asks for them says enough.
+    if (group === 'documents' && all.length > 0) return null
     return (
-      <section className={styles.section} aria-label="Nothing to mark">
-        <p className={styles.quiet}>No red flags, findings or checks to mark.</p>
+      <section className={styles.section} aria-label={name}>
+        <p className={styles.quiet}>{none}</p>
       </section>
     )
-  return GROUPS.map((group) => {
-    const inGroup = items.filter((i) => i.group === group.key)
-    const empty =
-      group.key === 'documents'
-        ? documents.length === 0
-        : group.key === 'photos'
-          ? !photos
-          : inGroup.length === 0
-    if (empty) return null
-    const card = (item: ReviewItem) => (
-      <ReviewCard
-        key={item.key}
-        api={api}
-        contractId={project.contract_id}
-        item={item}
-        review={project.reviews[item.key]}
-        onSaved={onChanged}
-      />
-    )
-    const fact = (item: ReviewItem) => (
-      <li key={item.key} className={styles.item} data-status="rule">
-        <div className={styles.itemHead}>
-          <strong>{item.title}</strong>
-        </div>
-        <Evidence item={item} />
-      </li>
-    )
-    const marks = group.key !== 'record'
-    const done = inGroup.filter((i) => (project.reviews[i.key]?.status ?? 'new') !== 'new').length
-    return (
-      <section key={group.key} className={styles.section} aria-label={group.name}>
-        <header className={styles.cardHead}>
-          <h3>{group.name}</h3>
-          {marks && inGroup.length > 0 && (
-            <span data-done={done === inGroup.length}>
-              {done === inGroup.length ? 'All marked' : `${done} of ${inGroup.length} marked`}
-            </span>
+  }
+  const card = (item: ReviewItem) => (
+    <ReviewCard
+      key={item.key}
+      api={api}
+      contractId={project.contract_id}
+      item={item}
+      review={project.reviews[item.key]}
+      spot={spot?.key === item.key ? spot : null}
+      onShowPage={onShowPage}
+      onSaved={onChanged}
+    />
+  )
+  const fact = (item: ReviewItem) => (
+    <li key={item.key} className={styles.item} data-status="rule">
+      <div className={styles.itemHead}>
+        <strong>{item.title}</strong>
+      </div>
+      <Evidence item={item} />
+    </li>
+  )
+  const marks = group !== 'record'
+  return (
+    // The tab already says what this is, so the card has no heading of its own.
+    <section className={styles.section} aria-label={name}>
+      {group === 'photos' && photos && (
+        <>
+          <SitePhotos review={photos} />
+          {inGroup.length === 0 && (
+            <p className={styles.quiet}>The AI saw nothing wrong in these photos.</p>
           )}
-        </header>
-        {group.key === 'photos' && photos && (
-          <>
-            <SitePhotos review={photos} />
-            {inGroup.length === 0 && (
-              <p className={styles.quiet}>The AI saw nothing wrong in these photos.</p>
-            )}
-          </>
-        )}
-        {group.key === 'documents' ? (
-          documents.map((d) => (
-            <DocumentBlock key={d.doc_type} document={d}>
-              {inGroup.filter((i) => i.document === d.doc_type).map(card)}
-            </DocumentBlock>
-          ))
-        ) : (
-          <ul className={styles.items}>{inGroup.map(marks ? card : fact)}</ul>
-        )}
-      </section>
-    )
-  })
+        </>
+      )}
+      {group === 'documents' ? (
+        documents.map((d) => (
+          <DocumentBlock
+            key={d.doc_type}
+            document={d}
+            onShow={() => onShowPage(d.doc_type, 1, null)}
+          >
+            {inGroup.filter((i) => i.document === d.doc_type).map(card)}
+          </DocumentBlock>
+        ))
+      ) : (
+        <ul className={styles.items}>{inGroup.map(marks ? card : fact)}</ul>
+      )}
+    </section>
+  )
 }
 
 /** What a finding says, the passage it came from, and the fields it rests on. */
@@ -481,47 +625,77 @@ function ReviewCard({
   contractId,
   item,
   review,
+  spot,
+  onShowPage,
   onSaved,
 }: {
   api: StaffApi
   contractId: string
   item: ReviewItem
   review: WorkingProject['reviews'][string] | undefined
+  /** Set while this is the finding last gone to. */
+  spot: Spot | null
+  onShowPage: (doc: DraftDocument['doc_type'], page: number, key: string) => void
   onSaved: () => void
 }) {
-  const id = useId()
   const marked = review?.status ?? 'new'
   // The choice shows the moment it is pressed, for as long as the saved mark is still the one it
   // was pressed over; the page's copy catches up a moment later.
   const [picked, setPicked] = useState<{ status: ReviewStatus; over: ReviewStatus } | null>(null)
   const status = picked && picked.over === marked ? picked.status : marked
-  const saved = review?.note ?? ''
-  const [note, setNote] = useState(saved)
-  const [noteOpen, setNoteOpen] = useState(saved !== '')
   const [problem, setProblem] = useState<string | null>(null)
-  const save = async (next: ReviewStatus, text: string) => {
+  const save = async (next: ReviewStatus) => {
     setProblem(null)
     setPicked({ status: next, over: marked })
     try {
-      await api.review(contractId, item.key, next, text)
+      await api.review(contractId, item.key, next)
       onSaved()
     } catch (error) {
       setPicked(null)
       setProblem(messageOf(error))
     }
   }
+  // Gone to from the marked list: into view, and ready for the keyboard.
+  const row = useRef<HTMLLIElement>(null)
+  const arrived = spot?.to === 'finding' ? spot.n : null
+  useEffect(() => {
+    if (arrived === null) return
+    row.current?.focus({ preventScroll: true })
+    row.current?.scrollIntoView?.({ block: 'center' })
+  }, [arrived])
+  const { document: doc, page: at } = item
+  const showPage = doc && at ? () => onShowPage(doc, at, item.key) : undefined
   return (
-    <li className={styles.item} data-status={status}>
+    <li
+      ref={row}
+      tabIndex={-1}
+      className={styles.item}
+      data-status={status}
+      data-spot={spot !== null}
+      data-opens={showPage !== undefined}
+      // A press anywhere on a document's finding shows its page (its title does it by keyboard).
+      onClick={(event) => {
+        if (!(event.target as Element).closest('button, a')) showPage?.()
+      }}
+    >
       <div className={styles.itemHead}>
-        <strong>{item.title}</strong>
+        {showPage ? (
+          <button
+            type="button"
+            className={styles.opens}
+            title={`Show page ${at}`}
+            onClick={showPage}
+          >
+            {item.title}
+          </button>
+        ) : (
+          <strong>{item.title}</strong>
+        )}
         <span className={styles.badge} data-status={status}>
           {REVIEW_LABELS[status]}
         </span>
       </div>
       <Evidence item={item} />
-      {item.document && item.page && (
-        <DocumentPage api={api} contractId={contractId} docType={item.document} page={item.page} />
-      )}
       <div className={styles.decide} role="group" aria-label={`Mark: ${item.title}`}>
         {CHOICES.map((choice) => (
           <button
@@ -532,34 +706,13 @@ function ReviewCard({
             aria-pressed={status === choice.status}
             title={choice.hint}
             // Pressing the marked choice again takes the mark off.
-            onClick={() => void save(status === choice.status ? 'new' : choice.status, note)}
+            onClick={() => void save(status === choice.status ? 'new' : choice.status)}
           >
+            <span aria-hidden="true">{choice.status === 'accepted' ? '✓' : '✕'}</span>
             {REVIEW_LABELS[choice.status]}
           </button>
         ))}
-        <button
-          type="button"
-          className={styles.noteLink}
-          aria-expanded={noteOpen}
-          aria-controls={`${id}-note`}
-          onClick={() => setNoteOpen((open) => !open)}
-        >
-          {saved ? 'Note' : 'Add a note'}
-        </button>
       </div>
-      {noteOpen && (
-        <textarea
-          id={`${id}-note`}
-          className={styles.note}
-          rows={2}
-          value={note}
-          maxLength={1000}
-          placeholder="A note for the next person who looks (saved when you click away)"
-          aria-label={`Note on ${item.title}`}
-          onChange={(event) => setNote(event.target.value)}
-          onBlur={() => note !== saved && void save(status, note)}
-        />
-      )}
       {review && status !== 'new' && (
         <p className={styles.meta}>
           {REVIEW_LABELS[status]} by {review.reviewed_by ?? 'a former watcher'} on{' '}
@@ -574,20 +727,20 @@ function ReviewCard({
 /** One document the AI reviewed, with what it found there to accept or dismiss. */
 function DocumentBlock({
   document: d,
+  onShow,
   children,
 }: {
   document: DraftDocument
+  onShow: () => void
   children: ReactNode[]
 }) {
-  const name = documentName(d.doc_type)
   return (
     <div className={styles.document}>
-      <div className={styles.documentHead}>
-        <h4>{name[0].toUpperCase() + name.slice(1)}</h4>
-        <a href={d.url} target="_blank" rel="noopener noreferrer" className={styles.source}>
-          Open the document
-        </a>
-      </div>
+      <h4>
+        <button type="button" className={styles.opens} title="Show this document" onClick={onShow}>
+          {documentTitle(d.doc_type)}
+        </button>
+      </h4>
       {children.length > 0 ? (
         <ul className={styles.items}>{children}</ul>
       ) : (
@@ -603,65 +756,23 @@ function DocumentBlock({
   )
 }
 
-/** The page a finding rests on, from the same file the review read. */
-function DocumentPage({
-  api,
-  contractId,
-  docType,
-  page,
-}: {
-  api: StaffApi
-  contractId: string
-  docType: DraftDocument['doc_type']
-  page: number
-}) {
-  const [shown, setShown] = useState<string | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const [large, setLarge] = useState(false)
-  useEffect(() => {
-    let live = true
-    let url = ''
-    api
-      .documentPage(contractId, docType as DocType, page - 1)
-      .then((blob) => {
-        if (!live) return
-        url = URL.createObjectURL(blob)
-        setShown(url)
-      })
-      .catch((error: unknown) => live && setProblem(messageOf(error)))
-    return () => {
-      live = false
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [api, contractId, docType, page])
-  if (problem) return <p className={styles.quiet}>{problem}</p>
-  if (!shown) return <p className={styles.quiet}>Loading page {page}…</p>
-  return (
-    <button
-      type="button"
-      className={styles.sheet}
-      data-large={large}
-      aria-pressed={large}
-      title={large ? 'Make the page smaller' : 'Make the page larger'}
-      onClick={() => setLarge((now) => !now)}
-    >
-      <img src={shown} alt={`Page ${page} of the ${documentName(docType)}`} />
-    </button>
-  )
-}
-
 /** Documents on a site that blocks automated requests: the admin saves the PDF and uploads it. */
 function Uploads({
   api,
   admin,
   project,
   documents,
+  reading,
+  onRead,
   onChanged,
 }: {
   api: StaffApi
   admin: boolean
   project: WorkingProject
   documents: DraftDocument[]
+  /** The project is being processed (or asked to be). */
+  reading: boolean
+  onRead: () => void
   onChanged: () => void
 }) {
   const blocked = documents.filter((d) => d.status === 'not_fetched')
@@ -669,10 +780,11 @@ function Uploads({
   return (
     <section className={styles.section} aria-label="Documents not fetched">
       <header className={styles.sectionHead}>
-        <h3>Documents to upload</h3>
+        <h3>Documents to Upload</h3>
         <p>
           These links are on a site that blocks automated requests, so GhostWatch never fetches
-          them. Open each in your browser, save the PDF, and upload it; then run again.
+          them. Open each in your browser, save the PDF, and upload it; then have it read, which
+          processes the project again.
         </p>
       </header>
       <ul className={styles.items}>
@@ -688,6 +800,11 @@ function Uploads({
           />
         ))}
       </ul>
+      {admin && blocked.some((d) => project.uploaded_documents.includes(d.doc_type)) && (
+        <button type="button" className={styles.read} disabled={reading} onClick={onRead}>
+          {reading ? 'Being Processed…' : 'Read the Uploaded PDFs'}
+        </button>
+      )}
     </section>
   )
 }
@@ -710,7 +827,6 @@ function UploadDocument({
   const id = useId()
   const [file, setFile] = useState<File | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const name = documentName(d.doc_type)
   const upload = async () => {
     if (!file) return
     setProblem(null)
@@ -724,12 +840,10 @@ function UploadDocument({
   return (
     <li className={styles.item} data-status="new">
       <div className={styles.itemHead}>
-        <strong>{name[0].toUpperCase() + name.slice(1)}</strong>
-        <a href={d.url} target="_blank" rel="noopener noreferrer" className={styles.source}>
-          Open the link
-        </a>
+        <strong>{documentTitle(d.doc_type)}</strong>
+        <DocumentLink href={d.url}>Open the Link</DocumentLink>
       </div>
-      {uploaded && <p className={styles.meta}>Uploaded: run again to read it.</p>}
+      {uploaded && <p className={styles.meta}>Uploaded.</p>}
       {admin && (
         <div className={styles.upload}>
           <label htmlFor={id}>The saved PDF</label>

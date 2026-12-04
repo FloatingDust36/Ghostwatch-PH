@@ -66,11 +66,11 @@ export function PlaceCard({
       )}
       <div className={styles.actions}>
         <button type="button" className={styles.primary} onClick={onReport}>
-          Report what you see here
+          Report What You See Here
         </button>
         {!none && (
           <button type="button" className={styles.secondary} onClick={onSeeProjects}>
-            See these projects
+            See These Projects
           </button>
         )}
       </div>

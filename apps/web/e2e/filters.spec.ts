@@ -8,7 +8,7 @@ async function waitForMap(page: Page) {
 }
 
 const filterButton = (page: Page) => page.getByRole('button', { name: /^Filters/ })
-const panel = (page: Page) => page.getByRole('dialog', { name: 'Filter projects' })
+const panel = (page: Page) => page.getByRole('dialog', { name: 'Filter Projects' })
 const chips = (page: Page) => page.getByRole('list', { name: 'Active filters' })
 const summary = (page: Page) => page.getByTestId('area-summary')
 
@@ -41,14 +41,14 @@ test('filters in a link come back, and chips remove them one by one', async ({ p
     'Roads',
     'Bridges',
     'Worth a closer look',
-    'Clear all',
+    'Clear All',
   ])
 
   await chips(page).getByRole('button', { name: 'Remove filter: Bridges' }).click()
   await expect(page).toHaveURL(/category=roads&/)
   await expect(page).not.toHaveURL(/bridges/)
 
-  await chips(page).getByRole('button', { name: 'Clear all' }).click()
+  await chips(page).getByRole('button', { name: 'Clear All' }).click()
   await expect(chips(page)).toHaveCount(0)
   await expect(page).not.toHaveURL(/category=|band=/)
   await expect(filterButton(page)).toHaveAccessibleName('Filters')
@@ -68,7 +68,7 @@ test('the panel closes on a click outside and its toggles add up', async ({ page
   await panel(page).getByRole('button', { name: 'Roads' }).click()
   await panel(page).getByRole('button', { name: 'Bridges' }).click()
   await expect(page).toHaveURL(/category=roads,bridges/)
-  await panel(page).getByRole('button', { name: 'Clear all' }).click()
+  await panel(page).getByRole('button', { name: 'Clear All' }).click()
   await expect(page).not.toHaveURL(/category=/)
   await page.mouse.click(400, 500)
   await expect(panel(page)).toHaveCount(0)

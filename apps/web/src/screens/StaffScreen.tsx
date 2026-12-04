@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { STATUS_LABELS } from '../api/reports'
 import {
@@ -26,7 +26,7 @@ import { shortDate } from '../format/timeline'
 import { searchAndSort, type ReportSort } from '../state/reportList'
 import { useTheme } from '../theme/useTheme'
 import { ProjectsArea, ProjectsTab } from './AdminProjects'
-import { ProjectRun } from './ProjectReview'
+import { ProjectRun, type Section } from './ProjectReview'
 import { AuditTab } from './AuditTab'
 import { TeamTab } from './TeamTab'
 import form from './ReportScreen.module.css'
@@ -128,6 +128,9 @@ function StaffHome({
   // Forward move between them.
   const search = useSearch({ from: '/watchers' })
   const navigate = useNavigate({ from: '/watchers' })
+  const router = useRouter()
+  /** How many steps of the history the open project's page has taken since the list. */
+  const stepsIn = () => router.state.location.state.stepsIn
   const opened = search.report ?? null
   const openedProject = search.project ?? null
   // Whether the open item was added as a step of its own: closing it then goes Back.
@@ -207,43 +210,60 @@ function StaffHome({
     void navigate({ search: (prev) => ({ ...prev, report: id }) })
   }
   const openProject = (id: string) => {
-    addedStep.current = true
-    void navigate({ search: (prev) => ({ ...prev, project: id }) })
+    void navigate({ search: (prev) => ({ ...prev, project: id }), state: { stepsIn: 1 } })
   }
+  // A part of the project's page is a step too, so Back returns to the one before it.
+  const goSection = (section: Section) => {
+    const steps = stepsIn()
+    void navigate({
+      search: (prev) => ({ ...prev, section: section === 'card' ? undefined : section }),
+      state: { stepsIn: steps && steps + 1 },
+    })
+  }
+  const clearOpened = () =>
+    void navigate({
+      search: (prev) => ({ ...prev, report: undefined, project: undefined, section: undefined }),
+      replace: true,
+    })
   const closeOpened = () => {
     if (addedStep.current) {
       addedStep.current = false
       window.history.back()
-    } else {
-      void navigate({
-        search: (prev) => ({ ...prev, report: undefined, project: undefined }),
-        replace: true,
-      })
-    }
+    } else clearOpened()
   }
+  // The project page's own Back goes to the list, past the parts looked at.
+  const closeProject = () => {
+    const steps = stepsIn()
+    if (steps) window.history.go(-steps)
+    else clearOpened()
+  }
+  // A project's page has its own tabs, where these sit.
+  const inProject = tab === 'projects' && openedProject !== null
   return (
     <div className={styles.home}>
-      <div className={styles.bar}>
-        <h1 className={styles.srOnly}>{TAB_LABELS[tab]}</h1>
-        <div className={styles.tabs} role="tablist" aria-label="Watcher work">
-          {tabs.map((name) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={tab === name}
-              onClick={() => goTab(name)}
-            >
-              {TAB_LABELS[name]}
-              {name === 'queue' && waiting !== null && waiting > 0 && (
-                <span className={styles.count} aria-label={`${waiting} waiting`}>
-                  {waiting}
-                </span>
-              )}
-            </button>
-          ))}
+      <h1 className={styles.srOnly}>{inProject ? `Project ${openedProject}` : TAB_LABELS[tab]}</h1>
+      {!inProject && (
+        <div className={styles.bar}>
+          <div className={styles.tabs} role="tablist" aria-label="Watcher work">
+            {tabs.map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                aria-selected={tab === name}
+                onClick={() => goTab(name)}
+              >
+                {TAB_LABELS[name]}
+                {name === 'queue' && waiting !== null && waiting > 0 && (
+                  <span className={styles.count} aria-label={`${waiting} waiting`}>
+                    {waiting}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       {/* Keyed by what is shown, so each tab and each opened report fades in. */}
       <div key={`${tab}-${opened ?? ''}-${openedProject ?? ''}`} className={styles.panel}>
         {tab === 'queue' &&
@@ -274,7 +294,14 @@ function StaffHome({
             {openedProject === null ? (
               <ProjectsTab api={api} admin={admin} onOpen={openProject} />
             ) : (
-              <ProjectRun api={api} admin={admin} contractId={openedProject} onBack={closeOpened} />
+              <ProjectRun
+                api={api}
+                admin={admin}
+                contractId={openedProject}
+                section={search.section ?? 'card'}
+                onSection={goSection}
+                onBack={closeProject}
+              />
             )}
           </ProjectsArea>
         )}
@@ -509,7 +536,7 @@ function Moderate({
       <svg viewBox="0 0 24 24" aria-hidden>
         <path d="M15 6l-6 6 6 6" />
       </svg>
-      All reports
+      All Reports
     </button>
   )
   if (!report) {
@@ -549,13 +576,13 @@ function Moderate({
             ? 'This report was just removed.'
             : `Another reviewer just decided this report: ${STATUS_LABELS[elsewhere as keyof typeof STATUS_LABELS] ?? elsewhere}.`}{' '}
           <button type="button" className={page.secondary} onClick={onDone}>
-            Back to the list
+            Back to the List
           </button>
         </p>
       )}
       <div className={styles.columns}>
         <div className={styles.card}>
-          <h2>As sent</h2>
+          <h2>As Sent</h2>
           <p className={form.hint}>Private: only watchers see the original.</p>
           <p className={styles.original}>{report.body}</p>
           <p className={form.hint}>
@@ -598,7 +625,7 @@ function Moderate({
           <Decision report={report} />
         ) : (
           <div className={styles.card}>
-            <h2>To publish</h2>
+            <h2>To Publish</h2>
             <p className={form.hint}>
               Remove names of private persons, house and plate numbers, and anything that could
               identify the reporter. Keep what can be checked.
@@ -729,7 +756,7 @@ function Moderate({
                   )
                 }
               >
-                Don’t publish
+                Don’t Publish
               </button>
             </div>
             {problem && (

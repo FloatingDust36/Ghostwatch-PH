@@ -110,7 +110,7 @@ test('a failed data load can be retried', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('The map data couldn’t load')
 
   await page.unroute('**/data/latest/manifest.json')
-  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.getByRole('button', { name: 'Try Again' }).click()
   await waitForMap(page)
   await expect(page.getByTestId('area-summary')).toBeVisible()
 })
@@ -120,7 +120,7 @@ test('the place card’s "Report what you see here" opens the form on that place
 }) => {
   await page.goto('/map?lat=11.00353&lng=123.93885&zoom=8&pitch=55&bearing=-18') // San Remigio
   await waitForMap(page)
-  await page.getByRole('button', { name: 'Report what you see here' }).click()
+  await page.getByRole('button', { name: 'Report What You See Here' }).click()
   // The place by its PSA code, so the form can outline it.
   await expect(page).toHaveURL(/\/report\?lat=11\.0\d*&lng=123\.9\d*&place=0702243014/)
   await expect(

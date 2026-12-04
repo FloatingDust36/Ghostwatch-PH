@@ -133,33 +133,31 @@
   overflow-wrap: anywhere;
 }
 
-/* "Report": opens the report form with the project filled in. */
-.report {
+/* The card's two actions, side by side: report what you see, or view what has been reported. */
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.report,
+.reports {
   composes: tile press from '../styles/tile.module.css';
   display: block;
-  margin-top: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-3);
   border-radius: var(--radius-md);
   text-align: center;
+  font: inherit;
   font-weight: var(--weight-strong);
   color: var(--accent);
   text-decoration: none;
+  cursor: pointer;
 }
 
-/* Published citizen reports about this project, in the feed. */
-.reports {
-  display: block;
-  width: 100%;
-  margin-top: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  text-decoration: underline;
-  cursor: pointer;
-  text-align: center;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-label);
-  color: var(--accent);
+.reports:disabled {
+  color: var(--muted);
+  cursor: default;
 }
 
 .disclaimer {

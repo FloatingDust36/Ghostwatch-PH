@@ -10,6 +10,8 @@ export function ReportListControls({
   onSort,
   shown,
   total,
+  count,
+  stacked = false,
 }: {
   query: string
   onQuery: (query: string) => void
@@ -17,14 +19,20 @@ export function ReportListControls({
   onSort: (sort: ReportSort) => void
   shown: number
   total: number
+  /** Said in place of "N reports", for a list of something else. */
+  count?: string
+  /** One under the other (a side column, on a wide window). */
+  stacked?: boolean
 }) {
   const id = useId()
   return (
-    <div className={styles.controls}>
+    <div className={styles.controls} data-stacked={stacked}>
       <input
         type="search"
         className={styles.search}
-        placeholder="Search reports: words, a place, a project ID"
+        placeholder={
+          stacked ? 'Words, place, or ID' : 'Search reports: words, a place, a project ID'
+        }
         aria-label="Search reports"
         value={query}
         onChange={(event) => onQuery(event.target.value)}
@@ -44,9 +52,10 @@ export function ReportListControls({
         </select>
       </label>
       <p className={styles.count} aria-live="polite">
-        {shown === total
-          ? `${total.toLocaleString('en-PH')} ${total === 1 ? 'report' : 'reports'}`
-          : `${shown.toLocaleString('en-PH')} of ${total.toLocaleString('en-PH')} reports`}
+        {count ??
+          (shown === total
+            ? `${total.toLocaleString('en-PH')} ${total === 1 ? 'report' : 'reports'}`
+            : `${shown.toLocaleString('en-PH')} of ${total.toLocaleString('en-PH')} reports`)}
       </p>
     </div>
   )

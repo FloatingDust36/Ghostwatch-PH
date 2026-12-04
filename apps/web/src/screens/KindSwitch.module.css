@@ -1,0 +1,98 @@
+/* The switch between the two kinds of report, each in its own colour when shown. */
+.kinds {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.kinds button {
+  --kind: var(--accent);
+  --kind-on: var(--on-accent);
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border) solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.kinds button[data-kind='processing'] {
+  --kind: var(--step-process);
+  --kind-on: var(--step-process-on);
+}
+
+.kinds button:hover {
+  border-color: var(--kind);
+}
+
+.kinds button[aria-pressed='true'] {
+  border-color: var(--kind);
+  background: var(--kind);
+  color: var(--kind-on);
+}
+
+.kinds svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.kinds span {
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  font-size: var(--text-xs);
+  line-height: 20px;
+  text-align: center;
+}
+
+.kinds[data-stacked='true'] {
+  flex-direction: column;
+}
+
+.kinds[data-stacked='true'] button {
+  justify-content: flex-start;
+  padding: var(--space-3);
+}
+
+.kinds[data-stacked='true'] span {
+  margin-left: auto;
+}
+
+/* Narrow: one row, without the pictures. */
+@container (max-width: 759px) {
+  .kinds[data-stacked='true'] {
+    flex-direction: row;
+  }
+
+  .kinds[data-stacked='true'] button {
+    justify-content: center;
+    padding: var(--space-2);
+  }
+
+  .kinds[data-stacked='true'] span {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .kinds button {
+    flex: 1 1 auto; /* the longer name gets the wider button */
+    white-space: nowrap;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-1);
+    font-size: var(--text-xs);
+  }
+
+  .kinds svg {
+    display: none;
+  }
+}

@@ -61,7 +61,7 @@ function FieldView({ field, onMap }: { field: Field; onMap: boolean }) {
           <p className={styles.now}>
             <span aria-hidden="true">+</span>
             <span className={styles.value}>{after[0]}</span>
-            <span className={styles.source}>DPWH now</span>
+            <span className={styles.source}>DPWH Now</span>
           </p>
         </div>
       ) : (
@@ -208,14 +208,14 @@ export function ComparePanel({
               <div className={styles.bar}>
                 <div className={styles.legend} aria-hidden="true">
                   <span data-side="was">the map</span>
-                  <span data-side="now">DPWH now</span>
+                  <span data-side="now">DPWH Now</span>
                 </div>
                 <div className={styles.switch} role="group" aria-label="Which fields">
                   <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>
                     Changed
                   </button>
                   <button type="button" aria-pressed={all} onClick={() => setAll(true)}>
-                    All fields
+                    All Fields
                   </button>
                 </div>
               </div>

@@ -23,8 +23,8 @@ const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: 'place', label: 'Where' },
   { key: 'category', label: 'Category' },
   { key: 'status', label: 'Status' },
-  { key: 'amount', label: 'Contract amount', numeric: true },
-  { key: 'redFlags', label: 'Red flags', numeric: true },
+  { key: 'amount', label: 'Contract Amount', numeric: true },
+  { key: 'redFlags', label: 'Red Flags', numeric: true },
 ]
 
 /**

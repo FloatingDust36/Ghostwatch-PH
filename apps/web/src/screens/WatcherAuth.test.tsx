@@ -53,7 +53,7 @@ describe('signing in', () => {
     fireEvent.change(screen.getByLabelText('Password', { exact: true }), {
       target: { value: 'wrong' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('don’t match a watcher account')
   })
 
@@ -63,8 +63,8 @@ describe('signing in', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Forgot your password?' }))
     expect(screen.queryByLabelText('Password', { exact: true })).toBeNull()
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'a@example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Send the link' }))
-    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Send the Link' }))
+    expect(await screen.findByRole('heading', { name: 'Check Your Email' })).toBeInTheDocument()
     expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('a@example.com', {
       redirectTo: `${window.location.origin}/watchers`,
     })
@@ -80,7 +80,7 @@ describe('choosing a password', () => {
     const onDone = vi.fn()
     render(<ChoosePassword mode="invite" onDone={onDone} />)
     const rules = screen.getByRole('list', { name: 'Password rules' })
-    const save = screen.getByRole('button', { name: 'Save password' })
+    const save = screen.getByRole('button', { name: 'Save Password' })
 
     type('New password', 'bantay')
     expect(rules).toHaveTextContent('A small letter (a–z) (done)')
@@ -110,7 +110,7 @@ describe('choosing a password', () => {
     render(<ChoosePassword mode="recovery" onDone={() => {}} />)
     type('New password', 'Bantay#2026')
     type('Type it again', 'Bantay#2026')
-    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save Password' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
 
@@ -122,7 +122,7 @@ describe('choosing a password', () => {
     type('Current password', 'not-it')
     type('New password', 'Bantay#2026')
     type('Type it again', 'Bantay#2026')
-    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save Password' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('current password isn’t right')
     expect(auth.updateUser).not.toHaveBeenCalled()
   })

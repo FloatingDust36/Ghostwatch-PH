@@ -1,0 +1,99 @@
+/* One project's posts, in from the right, the project's card staying at the left. */
+.drawer {
+  position: absolute;
+  /* A little past the map's controls on the right, so none peeks out round its corners. */
+  top: 82px;
+  right: calc(var(--gutter) - 6px);
+  bottom: calc(var(--gutter) - 6px);
+  width: min(640px, calc(100% - var(--card-width) - 2 * var(--gutter) - var(--space-3)));
+  z-index: 7; /* over the card (a phone's sheet too) and the map's controls */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border) solid var(--edge);
+  border-radius: var(--radius-xl);
+  background: var(--bg);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.28);
+}
+
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.top > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.top h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title);
+  outline: 0;
+}
+
+.top p {
+  margin: var(--space-1) 0 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.close {
+  composes: tile press from '../styles/tile.module.css';
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.close svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.scroll ol {
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (max-width: 720px) {
+  .drawer {
+    inset: 0; /* the whole screen */
+    width: 100%;
+    padding: var(--space-3);
+    border: 0;
+    border-radius: 0;
+  }
+}

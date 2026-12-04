@@ -25,7 +25,7 @@ test('the map’s panels, view switch, and theme work from the keyboard, with fo
   const outline = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)
   expect(outline).toBe('solid')
   await page.keyboard.press('Enter')
-  const filters = page.getByRole('dialog', { name: 'Filter projects' })
+  const filters = page.getByRole('dialog', { name: 'Filter Projects' })
   await expect(filters).toBeVisible()
   await tabTo(page, 'Roads')
   await page.keyboard.press('Space')
@@ -33,9 +33,9 @@ test('the map’s panels, view switch, and theme work from the keyboard, with fo
   await page.keyboard.press('Escape')
   await expect(filters).toHaveCount(0)
 
-  await tabTo(page, 'About this map')
+  await tabTo(page, 'About This Map')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('dialog', { name: 'About this map' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'About This Map' })).toBeVisible()
   await page.keyboard.press('Escape')
 
   await tabTo(page, 'Table')

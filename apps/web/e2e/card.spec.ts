@@ -79,7 +79,7 @@ test('the card opens its full record a section at a time', async ({ page }) => {
   await expect(card(page)).toContainText('24MC0100')
 
   await card(page)
-    .getByRole('button', { name: /Red flags/ })
+    .getByRole('button', { name: /Red Flags/ })
     .click()
   await expect(card(page)).toContainText('labelled CAPIZ, but their coordinates are in Cotabato')
   await card(page)

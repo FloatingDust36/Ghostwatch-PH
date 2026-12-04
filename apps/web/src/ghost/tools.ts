@@ -3,7 +3,7 @@
  * using the same search, filters, and area summary as the screen, so Ghost's numbers are the
  * screen's. Each returns a small, plain object for the model; every figure in it comes from here.
  */
-import type { DocumentFinding } from '../api/documents'
+import { findingCount, type ProcessingReport } from '../api/processing'
 import type { TrackedReport } from '../api/reports'
 import { STATUS_LABELS } from '../api/reports'
 import type { Barangay, PublicData, RedFlagCode } from '../data'
@@ -14,7 +14,7 @@ import {
   BASEMAP,
   BORDERS,
   COLUMNS,
-  DOCUMENT_CHECK,
+  PROCESSING_FINDINGS,
   RED_FLAGS_ARE_NOT_FINDINGS,
 } from '../format/siteText'
 import { municipalityName, provinceName, regionName } from '../map/places'
@@ -34,7 +34,7 @@ export interface ToolContext {
   /** The place in focus now, or null (the default place). */
   focus: Area | null
   searchDescriptions(words: string, limit: number): Promise<{ index: number }[]>
-  documentFindings(contractId: string): Promise<DocumentFinding[]>
+  processingReports(contractId: string): Promise<ProcessingReport[]>
   publishedCount(contractId: string): Promise<number>
   trackReport(code: string): Promise<TrackedReport | null>
 }
@@ -285,7 +285,7 @@ export async function getProject(ctx: ToolContext, contractId: string) {
   if (index === undefined) throw new ToolError(`No project has the contract ID ${contractId}.`)
   const project = await data.project(index)
   const [findings, reports] = await Promise.all([
-    ctx.documentFindings(project.contract_id).catch(() => null),
+    ctx.processingReports(project.contract_id).catch(() => null),
     ctx.publishedCount(project.contract_id).catch(() => null),
   ])
   const places = new Set(project.sites.map((_, k) => whereOfSite(data, index, k)))
@@ -305,17 +305,23 @@ export async function getProject(ctx: ToolContext, contractId: string) {
     handled_by: `${project.office} (${project.office_region})`,
     band: data.manifest.lookups.bands[project.band],
     red_flags: explainRedFlags(project).map((r) => ({ what: r.title, why: r.detail })),
-    document_check:
-      findings === null
-        ? 'Could not be loaded'
-        : findings.length === 0
-          ? 'No document check published'
-          : findings.map((d) => ({
-              document: documentName(d.doc_type),
-              status: d.status,
-              differences: d.red_flags.map((f) => `${f.title}: ${f.why} (page ${f.page})`),
-            })),
-    published_reports: reports,
+    processing_findings:
+      findings === null ? 'Could not be loaded' : processingWords(findings.find(findingCount)),
+    citizen_reports: reports,
+  }
+}
+
+/** What processing found in a project, as a watcher accepted it, in short. */
+function processingWords(report: ProcessingReport | undefined) {
+  if (!report) return 'None published'
+  const said = (f: { title: string; why: string }) => `${f.title}: ${f.why}`
+  return {
+    record: report.record.map(said),
+    photos: (report.photos?.findings ?? []).map(said),
+    documents: report.documents.map((d) => ({
+      document: documentName(d.doc_type),
+      found: d.red_flags.map((f) => `${said(f)} (page ${f.page})`),
+    })),
   }
 }
 
@@ -334,7 +340,7 @@ function whereOfSite(data: PublicData, project: number, k: number): string {
 export type Topic =
   | 'bands'
   | 'red_flags'
-  | 'document_check'
+  | 'processing_findings'
   | 'sources'
   | 'borders'
   | 'reports'
@@ -368,8 +374,8 @@ export function explain(data: PublicData, topic: Topic, redFlag?: string) {
         ),
         note: RED_FLAGS_ARE_NOT_FINDINGS,
       }
-    case 'document_check':
-      return { text: DOCUMENT_CHECK }
+    case 'processing_findings':
+      return { text: PROCESSING_FINDINGS }
     case 'sources':
       return {
         sources: [
@@ -389,7 +395,8 @@ export function explain(data: PublicData, topic: Topic, redFlag?: string) {
           'Anyone can report what they see at a project, without an account: the report form asks ' +
           'for the place, what is wrong, and up to three photos, and gives a tracking code. A ' +
           'reviewer removes names, faces, and house and plate numbers before anything is published ' +
-          'under the Reports view. A report is one person’s account, not a finding.',
+          'under the Reports view, among the citizen reports. A report is one person’s account, ' +
+          'not a finding.',
       }
     case 'tracking':
       return {
@@ -401,8 +408,9 @@ export function explain(data: PublicData, topic: Topic, redFlag?: string) {
       return {
         text:
           'A project’s card shows what it is, where, the contract, its status, and its red flags ' +
-          'in plain words first; its full record, timeline, bidders, document check, and citizen ' +
-          'reports open on request. "Not recorded" means the record leaves it blank.',
+          'in plain words first; its full record, timeline, bidders, and documents open on ' +
+          'request. View Reports shows its citizen reports and what processing found. "Not ' +
+          'recorded" means the record leaves it blank.',
       }
     case 'not_pinned':
       return {

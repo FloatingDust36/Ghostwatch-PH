@@ -33,8 +33,8 @@ it('says the place, its projects, pesos, and what to do', () => {
   expect(card).toHaveTextContent('₱89.3B sa kontrata')
   expect(card).toHaveTextContent('3 worth a closer look')
   fireEvent.click(screen.getByRole('button', { name: '2 not pinned' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Report what you see here' }))
-  fireEvent.click(screen.getByRole('button', { name: 'See these projects' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Report What You See Here' }))
+  fireEvent.click(screen.getByRole('button', { name: 'See These Projects' }))
   expect([onShowUnpinned, onReport, onSeeProjects].map((f) => f.mock.calls.length)).toEqual([
     1, 1, 1,
   ])
@@ -53,6 +53,6 @@ it('handles a place with no projects, and the country, which compares with nothi
   )
   expect(screen.getByText('No matching projects here.')).toBeInTheDocument()
   expect(screen.queryByText(/usual rate/)).toBeNull()
-  expect(screen.queryByRole('button', { name: 'See these projects' })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Report what you see here' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'See These Projects' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Report What You See Here' })).toBeInTheDocument()
 })

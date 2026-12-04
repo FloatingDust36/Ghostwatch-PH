@@ -75,7 +75,7 @@ beforeAll(async () => {
     focus: null,
     searchDescriptions: async (words, limit) =>
       searchDescriptions(lines, words, limit).map((index) => ({ index })),
-    documentFindings: () => Promise.reject(new Error('offline')),
+    processingReports: () => Promise.reject(new Error('offline')),
     publishedCount: () => Promise.reject(new Error('offline')),
     trackReport: async () => null,
   }

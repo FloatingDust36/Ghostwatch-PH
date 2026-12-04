@@ -118,7 +118,7 @@ export function PhotoPicker({
               accept={ACCEPT.join(',')}
               multiple
               className={styles.input}
-              aria-label="Add photos"
+              aria-label="Add Photos"
               disabled={adding}
               onChange={(event) => {
                 void add(Array.from(event.target.files ?? []))
@@ -131,7 +131,7 @@ export function PhotoPicker({
             </svg>
             <span className={styles.addText}>
               <strong>
-                {adding ? <Busy>Adding…</Busy> : photos.length === 0 ? 'Add photos' : 'Add more'}
+                {adding ? <Busy>Adding…</Busy> : photos.length === 0 ? 'Add Photos' : 'Add More'}
               </strong>
               {photos.length === 0 && <small>Take or choose as many as you like</small>}
             </span>

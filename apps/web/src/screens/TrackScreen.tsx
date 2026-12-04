@@ -29,7 +29,7 @@ const same = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpp
 type Known = Map<string, TrackedReport | null>
 
 /**
- * Follow reports by their tracking codes: "My reports" lists the codes sent from this browser
+ * Follow reports by their tracking codes: "My Reports" lists the codes sent from this browser
  * with their status, kept up to date while the page is open; one opens below with its history
  * and, once published, a way to see it on the map. Spec: docs/specs/A12-B8-reports.md (3).
  */
@@ -94,12 +94,12 @@ export function TrackScreen() {
       <Backdrop />
       <PageBar theme={theme} onToggleTheme={toggle}>
         <Link to="/report" className={page.secondary}>
-          Report a project
+          Report a Project
         </Link>
       </PageBar>
       <main className={styles.main}>
         <Kicker fil="Subaybayan" eng="Track" />
-        <h1 className={styles.title}>Track a report</h1>
+        <h1 className={styles.title}>Track a Report</h1>
         <p className={styles.lead}>Enter the code you got when you sent your report.</p>
 
         <form className={track.lookup} onSubmit={submit}>
@@ -176,9 +176,9 @@ function MyReports({
   return (
     <section className={track.mine} aria-labelledby="my-reports">
       <div className={track.mineHead}>
-        <h2 id="my-reports">My reports</h2>
+        <h2 id="my-reports">My Reports</h2>
         <Link to="/report" className={page.primary}>
-          Send another report
+          Send Another Report
         </Link>
       </div>
       <div className={track.scroll}>
@@ -192,7 +192,7 @@ function MyReports({
               <th scope="col">Status</th>
               <th scope="col">Project</th>
               <th scope="col" className={track.wide}>
-                Last change
+                Last Change
               </th>
               <th scope="col">
                 <span className={track.hidden}>Forget</span>
@@ -291,7 +291,7 @@ function Result({ code, report }: { code: string; report: TrackedReport }) {
       </ol>
       {published && (
         <div className={track.published}>
-          <h2>As published</h2>
+          <h2>As Published</h2>
           <p>{published.body}</p>
           <p className={styles.hint}>
             {[published.place_name, published.contract_id && `Project ${published.contract_id}`]
@@ -300,14 +300,14 @@ function Result({ code, report }: { code: string; report: TrackedReport }) {
           </p>
           <Link
             to="/map"
-            search={{
-              view: 'reports',
-              mine: published.report_id,
-              ...(published.contract_id ? { project: published.contract_id } : {}),
-            }}
+            search={
+              published.contract_id
+                ? { project: published.contract_id, reports: true, mine: published.report_id }
+                : { view: 'reports', mine: published.report_id } // no project: only the feed
+            }
             className={page.primary}
           >
-            See it on the map
+            See It on the Map
           </Link>
         </div>
       )}

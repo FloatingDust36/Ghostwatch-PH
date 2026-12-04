@@ -1,14 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useId, useState, type ReactNode } from 'react'
-import { loadPublicData, type AiFinding, type Project, type PhotoReview } from '../data'
+import { Fragment, useId, useState, type ReactNode } from 'react'
+import { publishedRecord } from '../api/published'
+import { loadPublicData, type Project } from '../data'
 import { contractorName, NOT_RECORDED, pesoExact } from '../format/record'
-import { documentName, explainRedFlags } from '../format/redFlags'
+import { documentTitle, explainRedFlags } from '../format/redFlags'
 import { gapHeight, gapText, shortDate, timeline } from '../format/timeline'
 import styles from './CardDetails.module.css'
 import page from '../components/Page.module.css'
-import type { DocumentFinding } from '../api/documents'
-import { useDocumentFindings } from '../state/documentFindings'
-import { DocumentCheck } from './DocumentCheck'
 import { Busy } from '../components/Busy'
 
 const reveal = {
@@ -17,83 +15,21 @@ const reveal = {
   exit: { height: 0, opacity: 0, transition: { duration: 0.25 } },
 } as const
 
-/** A row that opens to show more, and closes again (progressive disclosure). */
-/** DPWH's photos, each numbered, with its stage and date. `only` shows those numbers alone. */
-export function SitePhotos({ review, only }: { review: PhotoReview; only?: Set<number> }) {
-  return (
-    <div className={styles.pictures}>
-      {review.photos.map((photo, k) =>
-        only && !only.has(k + 1) ? null : (
-          <figure key={photo.url}>
-            <img
-              src={photo.url}
-              alt={`Photo ${k + 1}: ${photo.purpose || 'site'}, ${photo.captured_at.slice(0, 10)}`}
-              loading="lazy"
-            />
-            <figcaption>
-              {k + 1} · {photo.purpose || 'photo'}
-              {photo.captured_at && ` · ${shortDate(photo.captured_at.slice(0, 10))}`}
-            </figcaption>
-          </figure>
-        ),
+/** A field's name as the record has it, wrapping (when it must) only after a dot. */
+function FieldName({ name }: { name: string }) {
+  return name.split('.').map((part, k) => (
+    <Fragment key={k}>
+      {k > 0 && (
+        <>
+          .<wbr />
+        </>
       )}
-    </div>
-  )
+      {part}
+    </Fragment>
+  ))
 }
 
-/** What the AI found in DPWH's photos, as an administrator accepted it, with those photos. */
-function PhotoFindings({ review }: { review: PhotoReview }) {
-  return (
-    <div className={styles.aiReview}>
-      <p className={styles.quiet}>
-        An AI looked at DPWH’s own photos of the project; a watcher accepted each of these. They
-        warrant a closer look; they are not findings of wrongdoing.
-      </p>
-      <SitePhotos review={review} only={new Set(review.findings.flatMap((f) => f.photos))} />
-      <ul>
-        {review.findings.map((f) => (
-          <li key={f.key}>
-            <strong>{f.title}</strong>
-            <span>{f.why}</span>
-            <span className={styles.quiet}>
-              {f.photos.length === 1 ? 'Photo' : 'Photos'} {f.photos.join(', ')}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className={styles.quiet}>Photos: DPWH Transparency Portal.</p>
-    </div>
-  )
-}
-
-/** What the AI's review of the whole record found, each with the fields it rests on, as an
- * administrator checked it (ADR 0051). */
-function AiReview({ findings }: { findings: AiFinding[] }) {
-  return (
-    <div className={styles.aiReview}>
-      <p className={styles.quiet}>
-        An AI read the project’s whole record; a watcher checked each of these before it was
-        published. They warrant a closer look; they are not findings of wrongdoing.
-      </p>
-      <ul>
-        {findings.map((f) => (
-          <li key={f.key}>
-            <strong>{f.title}</strong>
-            <span>{f.why}</span>
-            <span className={styles.aiFields}>
-              {f.fields.map((x) => (
-                <code key={x.path}>
-                  {x.path}: {x.value}
-                </code>
-              ))}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
+/** A row that opens to show more, and closes again (progressive disclosure). */
 function Disclosure({
   label,
   count,
@@ -291,8 +227,7 @@ function Documents({ project }: { project: Project }) {
     <ul className={styles.documents}>
       {DOCUMENTS.map((doc) => {
         const url = project[`${doc}_url`]
-        const name = documentName(doc)
-        const label = name[0].toUpperCase() + name.slice(1)
+        const label = documentTitle(doc)
         return (
           <li key={doc}>
             {!url ? (
@@ -341,20 +276,21 @@ function Sources({
   sourceRecord,
 }: {
   project: Project
-  sourceRecord: SourceRecordLoader
+  sourceRecord?: SourceRecordLoader
 }) {
   const [shown, setShown] = useState(false)
   const [received, setReceived] = useState<Received>({ state: 'idle' })
   const id = useId()
-  // A project published from the admin screen keeps DPWH's API answer with the fetch (ADR 0038);
-  // the published files' copy would be an older record.
-  const kept = !project.source.startsWith('api.transparency.dpwh.gov.ph')
+  // A project fetched from DPWH's API was published from the admin screen, and DPWH's answer is
+  // public with it (ADR 0077); the published files' copy would be an older record.
+  const fromApi = project.source.startsWith('api.transparency.dpwh.gov.ph')
+  const loader = sourceRecord ?? (fromApi ? publishedRecord : loadSourceRecord)
 
   const load = async (): Promise<Record<string, unknown> | null> => {
     if (received.state === 'ready') return received.record
     setReceived({ state: 'loading' })
     try {
-      const record = await sourceRecord(project.contract_id)
+      const record = await loader(project.contract_id)
       setReceived(record ? { state: 'ready', record } : { state: 'missing' })
       return record
     } catch {
@@ -386,29 +322,27 @@ function Sources({
           <dd>{shortDate(project.retrieved_at.slice(0, 10))}</dd>
         </div>
       </dl>
-      {kept && (
-        <div className={styles.provenanceActions}>
-          <button
-            type="button"
-            className={`${page.secondary} ${styles.compact}`}
-            aria-expanded={shown}
-            aria-controls={id}
-            onClick={() => {
-              if (!shown) void load()
-              setShown((s) => !s)
-            }}
-          >
-            {shown ? 'Hide the record as received' : 'See the record as received'}
-          </button>
-          <button
-            type="button"
-            className={`${page.secondary} ${styles.compact}`}
-            onClick={() => void download()}
-          >
-            Download it (JSON)
-          </button>
-        </div>
-      )}
+      <div className={styles.provenanceActions}>
+        <button
+          type="button"
+          className={`${page.secondary} ${styles.compact}`}
+          aria-expanded={shown}
+          aria-controls={id}
+          onClick={() => {
+            if (!shown) void load()
+            setShown((s) => !s)
+          }}
+        >
+          {shown ? 'Hide the Record as Received' : 'See the Record as Received'}
+        </button>
+        <button
+          type="button"
+          className={`${page.secondary} ${styles.compact}`}
+          onClick={() => void download()}
+        >
+          Download It (JSON)
+        </button>
+      </div>
       {received.state === 'failed' && (
         <p className={styles.empty} role="alert">
           The record couldn’t load. Try again in a moment.
@@ -431,52 +365,48 @@ function Sources({
   )
 }
 
-/** The card's full record, opened a section at a time. */
+/** The card's full record, opened a section at a time. What processing found is not here but in
+ *  the project's Reports (ADR 0072). */
 export function CardDetails({
   project,
   sites = [],
   currentSite = null,
   onShowSite = () => {},
-  draftFindings,
-  sourceRecord = loadSourceRecord,
+  sourceRecord,
 }: {
   project: Project
   /** The project's sites; listed when there is more than one. */
   sites?: SiteItem[]
   currentSite?: number | null
   onShowSite?: (row: number) => void
-  /** A draft's document findings (the admin screen), instead of the published ones. */
-  draftFindings?: DocumentFinding[]
-  /** Where the record as received comes from (the published files; tests give their own). */
+  /** Where the record as received comes from, if not the published files. */
   sourceRecord?: SourceRecordLoader
 }) {
   const redFlags = explainRedFlags(project).length
   const documents = DOCUMENTS.filter((doc) => project[`${doc}_url`]).length
-  const published = useDocumentFindings(project.contract_id, !draftFindings)
-  const findings = draftFindings ?? published
-  const differences = findings?.reduce(
-    (n, f) => n + (f.status === 'read' ? f.red_flags.length : 0),
-    0,
-  )
   return (
     <div className={styles.details}>
       {redFlags === 0 ? (
         <p className={styles.quiet}>No red flags in the records we checked.</p>
       ) : (
-        <Disclosure label="Red flags" count={redFlags} primary>
+        <Disclosure label="Red Flags" count={redFlags} primary>
           <RedFlags project={project} />
         </Disclosure>
       )}
       {project.data_gaps && project.data_gaps.length > 0 && (
-        <Disclosure label="Missing in DPWH’s data" count={project.data_gaps.length}>
-          <ul className={styles.gaps}>
+        <Disclosure label="Missing in DPWH’s Data" count={project.data_gaps.length}>
+          <dl className={styles.record}>
             {project.data_gaps.map((gap) => (
-              <li key={gap.field}>
-                <code>{gap.field}</code>
-                <span>{gap.note[0].toUpperCase() + gap.note.slice(1)}</span>
-              </li>
+              <div key={gap.field}>
+                <dt>
+                  <code>
+                    <FieldName name={gap.field} />
+                  </code>
+                </dt>
+                <dd>{gap.note[0].toUpperCase() + gap.note.slice(1)}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
         </Disclosure>
       )}
       {sites.length > 1 && (
@@ -484,7 +414,7 @@ export function CardDetails({
           <Sites sites={sites} current={currentSite} onShowSite={onShowSite} />
         </Disclosure>
       )}
-      <Disclosure label="Full record">
+      <Disclosure label="Full Record">
         <FullRecord project={project} />
       </Disclosure>
       <Disclosure label="Timeline">
@@ -496,21 +426,6 @@ export function CardDetails({
       <Disclosure label="Documents" count={documents}>
         <Documents project={project} />
       </Disclosure>
-      {findings && findings.length > 0 && (
-        <Disclosure label="Document check" count={differences}>
-          <DocumentCheck findings={findings} />
-        </Disclosure>
-      )}
-      {project.photo_review && project.photo_review.findings.length > 0 && (
-        <Disclosure label="Site photos" count={project.photo_review.findings.length}>
-          <PhotoFindings review={project.photo_review} />
-        </Disclosure>
-      )}
-      {project.ai_review && project.ai_review.length > 0 && (
-        <Disclosure label="AI review" count={project.ai_review.length}>
-          <AiReview findings={project.ai_review} />
-        </Disclosure>
-      )}
       <Disclosure label="Sources">
         <Sources project={project} sourceRecord={sourceRecord} />
       </Disclosure>

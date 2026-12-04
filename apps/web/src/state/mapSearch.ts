@@ -38,6 +38,8 @@ export const mapSearchSchema = z.object({
   flag: words,
   /** The table or the published reports instead of the map (the same projects and filters). */
   view: z.enum(['table', 'reports']).optional().catch(undefined),
+  /** The open project's posts, slid in from the right (its card's View Reports). */
+  reports: z.boolean().optional().catch(undefined),
   /** A published report the visitor sent (from the track page): shown first in Reports. */
   mine: z.coerce.number().int().positive().optional().catch(undefined),
 })

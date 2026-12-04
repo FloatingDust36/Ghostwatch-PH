@@ -30,11 +30,11 @@ test('on a phone the map’s top bar takes two rows, and panels open under it', 
   await page.goto('/map')
   const search = await page.getByLabel('Search places, contract IDs, and projects').boundingBox()
   const theme = await page.getByRole('button', { name: /^Switch to/ }).boundingBox()
-  const about = await page.getByRole('button', { name: 'About this map' }).boundingBox()
+  const about = await page.getByRole('button', { name: 'About This Map' }).boundingBox()
   expect(Math.abs(theme!.y - search!.y)).toBeLessThan(8)
   expect(about!.y).toBeGreaterThan(search!.y + search!.height)
-  await page.getByRole('button', { name: 'About this map' }).click()
-  const panel = await page.getByRole('dialog', { name: 'About this map' }).boundingBox()
+  await page.getByRole('button', { name: 'About This Map' }).click()
+  const panel = await page.getByRole('dialog', { name: 'About This Map' }).boundingBox()
   expect(panel!.y).toBeGreaterThan(about!.y + about!.height)
   expect(panel!.x + panel!.width).toBeLessThanOrEqual(390)
 })
@@ -54,7 +54,7 @@ test('on a phone the card is a bottom sheet and the filter panel fits', async ({
   await page.getByRole('button', { name: 'Close' }).click()
 
   await page.getByRole('button', { name: 'Filters' }).click()
-  const filters = (await page.getByRole('dialog', { name: 'Filter projects' }).boundingBox())!
+  const filters = (await page.getByRole('dialog', { name: 'Filter Projects' }).boundingBox())!
   expect(filters.x).toBeGreaterThanOrEqual(0)
   expect(filters.x + filters.width).toBeLessThanOrEqual(390)
   expect(filters.y + filters.height).toBeLessThanOrEqual(844)

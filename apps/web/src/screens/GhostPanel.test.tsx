@@ -98,7 +98,7 @@ describe("Ghost's panel", () => {
     expect(await screen.findByText('Red flags warrant a closer look.')).toBeInTheDocument()
     expect(sessionStorage.getItem('gw-ghost')).toContain('How do I report a project?')
 
-    fireEvent.click(screen.getByRole('button', { name: 'New conversation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New Conversation' }))
     expect(screen.queryByText('Red flags warrant a closer look.')).toBeNull()
     expect(sessionStorage.getItem('gw-ghost')).toBeNull()
   })

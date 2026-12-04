@@ -1,3 +1,4 @@
+import type { PageLine } from '../ocr/positions'
 import type { PublishedEntry } from '../data'
 import type { DocumentFinding, DocumentNote } from './documents'
 import { API_URL } from './reports'
@@ -188,7 +189,6 @@ export type DraftDocument = Omit<
 
 export interface Review {
   status: ReviewStatus
-  note: string | null
   reviewed_at: string
   reviewed_by: string | null
 }
@@ -325,11 +325,11 @@ export function staffApi(token: string, fetcher = fetch) {
         form,
       )
     },
-    review: (id: string, flagKey: string, status: ReviewStatus, note: string) =>
+    review: (id: string, flagKey: string, status: ReviewStatus) =>
       call<{ flag_key: string; status: ReviewStatus }>(
         'POST',
         `/staff/projects/${encodeURIComponent(id)}/reviews`,
-        { flag_key: flagKey, status, note },
+        { flag_key: flagKey, status },
       ),
     /** A page of a reviewed document, from the same file the review read. */
     documentPage: async (id: string, docType: DocType, index: number) =>
@@ -353,8 +353,8 @@ export function staffApi(token: string, fetcher = fetch) {
       call<RunNext>('POST', `/staff/runs/${run}/documents/${docType}`),
     runPage: async (run: number, docType: DocType, index: number) =>
       (await send('GET', `/staff/runs/${run}/documents/${docType}/pages/${index}`)).blob(),
-    runText: (run: number, docType: DocType, pages: string[]) =>
-      call<RunNext>('POST', `/staff/runs/${run}/documents/${docType}/text`, { pages }),
+    runText: (run: number, docType: DocType, pages: string[], lines: PageLine[][]) =>
+      call<RunNext>('POST', `/staff/runs/${run}/documents/${docType}/text`, { pages, lines }),
     runFinish: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/finish`),
   }
 }

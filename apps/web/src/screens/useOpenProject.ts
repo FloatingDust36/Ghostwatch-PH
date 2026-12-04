@@ -168,6 +168,8 @@ export function useOpenProject({
       from: ScreenPoint | null,
       camera: 'glide' | 'fly' | 'stay' = 'glide',
       site: number | null = null,
+      /** The caller has just made a step (a change of view): the card joins it. */
+      sameStep = false,
     ) => {
       const ticket = ++latest.current
       const pinned = pinnedSites(data, index)
@@ -201,7 +203,10 @@ export function useOpenProject({
           // Opening a card is a step of its own, so Back closes it; opened from the address
           // (a shared link, Back, or Forward), the address already names it.
           if (urlProject.current?.toUpperCase() !== project.contract_id.toUpperCase()) {
-            void navigate({ search: (prev) => ({ ...prev, project: project.contract_id }) })
+            void navigate({
+              search: (prev) => ({ ...prev, project: project.contract_id }),
+              replace: sameStep,
+            })
           }
         },
         () => {
@@ -231,11 +236,14 @@ export function useOpenProject({
       latest.current++
       setReturnTo(screenPoint(current.site)) // shrink back into its column
       setOpen(null)
-      if (inAddress) void navigate({ search: (prev) => ({ ...prev, project: undefined }) })
+      if (inAddress)
+        void navigate({ search: (prev) => ({ ...prev, project: undefined, reports: undefined }) })
     },
     [navigate, screenPoint],
   )
   const close = useCallback(() => closeCard(true), [closeCard])
+  /** Close the card inside a step of the caller's own, which takes it out of the address. */
+  const dismiss = useCallback(() => closeCard(false), [closeCard])
 
   // Back and Forward change the project in the address: the card follows (closes, or opens that
   // project). The first run is the page's own start, which the linked project below handles.
@@ -267,7 +275,7 @@ export function useOpenProject({
     })
   }, [linkedProject, linkHasView, map, data, show, onNotice])
 
-  return { open, returnTo, show, showSite, close }
+  return { open, returnTo, show, showSite, close, dismiss }
 }
 
 /** Where the map can show a project that has no pin: the province or region its labels name. */

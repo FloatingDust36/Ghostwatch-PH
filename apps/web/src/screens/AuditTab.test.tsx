@@ -47,7 +47,7 @@ it('fits the first page to the window, groups by day, and shows older entries on
   expect(stub.audit.mock.calls[0]![0]).toMatchObject({ kind: 'everything' })
   expect(within(log).getByText('Today')).toBeInTheDocument()
 
-  fireEvent.click(within(log).getByRole('button', { name: 'Show older' }))
+  fireEvent.click(within(log).getByRole('button', { name: 'Show Older' }))
   expect(await within(log).findByText('Published project P1')).toBeInTheDocument()
   expect(stub.audit).toHaveBeenLastCalledWith(
     expect.objectContaining({ before: 100 - limit + 1, limit }),
@@ -67,7 +67,7 @@ it('filters by kind, who, and dates, and clears them', async () => {
   expect(stub.audit).toHaveBeenLastCalledWith(
     expect.objectContaining({ kind: 'sign_ins', who: 'me', from: '2026-11-01' }),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
   expect(stub.audit).toHaveBeenLastCalledWith(
     expect.objectContaining({ kind: 'everything', who: null, from: '', to: '' }),
   )

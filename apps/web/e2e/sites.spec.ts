@@ -61,7 +61,7 @@ test('the card says who handles a project, apart from where it is built', async 
   await waitForMap(page)
   await openProject(page, '19C00039') // handled by the head office, built in Pampanga
   await card(page)
-    .getByRole('button', { name: /^Full record/ })
+    .getByRole('button', { name: /^Full Record/ })
     .click()
   await expect(card(page)).toContainText('Flood Control Management Cluster, DPWH Central Office')
   await expect(card(page)).toContainText('Pampanga')
@@ -72,7 +72,7 @@ test('components labelled with the wrong province are flagged', async ({ page })
   await waitForMap(page)
   await openProject(page, '24MC0100')
   await card(page)
-    .getByRole('button', { name: /^Red flags/ })
+    .getByRole('button', { name: /^Red Flags/ })
     .click()
   await expect(card(page)).toContainText(
     '3 of 12 components are labelled CAPIZ, but their coordinates are in Cotabato',

@@ -31,10 +31,10 @@ export const COLUMNS =
   'shows how many red flags its projects have together; its color compares their red flags per ' +
   'project with the whole country’s.'
 
-export const DOCUMENT_CHECK =
-  'For some projects, the contract documents DPWH publishes are also read and compared with the ' +
-  'record. A reviewer checks every result before it appears on a project’s card, under “Document ' +
-  'check”.'
+export const PROCESSING_FINDINGS =
+  'For some projects, GhostWatch processes the public record, DPWH’s photos, and the contract ' +
+  'documents with an AI. A watcher accepts or dismisses each finding; the accepted ones are in the ' +
+  'project’s reports, under Processing Findings, apart from citizen reports.'
 
 export const BORDERS =
   'Borders and place names come from NAMRIA’s boundaries, published by OCHA, with the PSA’s ' +

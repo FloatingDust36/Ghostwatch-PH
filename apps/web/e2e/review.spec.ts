@@ -61,14 +61,14 @@ test('a reviewer picks from the projects near the pin, and gives a reason of the
     await page.goto('/watchers')
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Password', { exact: true }).fill(password)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Sign In' }).click()
     // A reviewer has the one tab.
     await expect(page.getByRole('tab')).toHaveText([/Review Reports/], { timeout: 20_000 })
 
     const list = page.getByRole('list', { name: 'Reports to review' })
     await list
       .getByRole('button')
-      .filter({ hasText: words.slice(0, 30) })
+      .filter({ hasText: words.slice(0, 42) })
       .click()
 
     // The projects near the pin, nearest first, with no ranking words.
@@ -88,9 +88,9 @@ test('a reviewer picks from the projects near the pin, and gives a reason of the
     await page.getByLabel('Or don’t publish, because').selectOption('own')
     const own = page.getByLabel('The reason, in your words')
     await own.fill('Too short')
-    await expect(page.getByRole('button', { name: 'Don’t publish' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Don’t Publish' })).toBeDisabled()
     await own.fill('The place in the photo is a private yard, not a public work.')
-    await page.getByRole('button', { name: 'Don’t publish' }).click()
+    await page.getByRole('button', { name: 'Don’t Publish' }).click()
 
     // Found again among the decided reports, read only.
     await page
@@ -100,12 +100,12 @@ test('a reviewer picks from the projects near the pin, and gives a reason of the
     await page
       .getByRole('list', { name: 'Reports' })
       .getByRole('button')
-      .filter({ hasText: words.slice(0, 30) })
+      .filter({ hasText: words.slice(0, 42) })
       .click()
     await expect(page.getByText('The reporter was told:')).toBeVisible()
     await expect(page.getByText('The place in the photo is a private yard')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'All reports' }).click()
+    await page.getByRole('button', { name: 'All Reports' }).click()
     // The filter is kept on the way back.
     await expect(
       page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Not published' }),

@@ -16,7 +16,7 @@ test('a city flies there', async ({ page }) => {
   await waitForMap(page)
   await searchBox(page).fill('malolos')
   await page
-    .getByRole('group', { name: 'Cities and municipalities' })
+    .getByRole('group', { name: 'Cities and Municipalities' })
     .getByRole('option', { name: /Malolos City/ })
     .click()
   await expect(page).toHaveURL(/lat=14\.8\d*&lng=120\.8\d*/, { timeout: 15_000 })

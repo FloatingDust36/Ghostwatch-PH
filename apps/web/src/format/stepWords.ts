@@ -10,24 +10,24 @@ export type StageKey = 'record' | 'ai' | 'photos' | 'documents' | 'draft'
 /** The stages in order. */
 export const STAGE_PLAN: { key: StageKey; name: string }[] = [
   { key: 'record', name: 'Record' },
-  { key: 'ai', name: 'AI review' },
+  { key: 'ai', name: 'AI Review' },
   { key: 'photos', name: 'Photos' },
   { key: 'documents', name: 'Documents' },
   { key: 'draft', name: 'Draft' },
 ]
 
 const NAMES: Record<string, { stage: StageKey; name: string }> = {
-  'Read the record': { stage: 'record', name: 'Compare with the map' },
-  'Build the record': { stage: 'record', name: 'Build the project' },
-  'Place the sites': { stage: 'record', name: 'Locate the sites' },
-  'Check the record': { stage: 'record', name: 'Check for red flags' },
-  'AI review of the record': { stage: 'ai', name: 'AI review' },
-  'Photo review': { stage: 'photos', name: 'Photo review' },
-  'Read the contract agreement': { stage: 'documents', name: 'Contract agreement' },
-  'Read the notice of award': { stage: 'documents', name: 'Notice of award' },
-  'Read the notice to proceed': { stage: 'documents', name: 'Notice to proceed' },
+  'Read the record': { stage: 'record', name: 'Compare with the Map' },
+  'Build the record': { stage: 'record', name: 'Build the Project' },
+  'Place the sites': { stage: 'record', name: 'Locate the Sites' },
+  'Check the record': { stage: 'record', name: 'Check for Red Flags' },
+  'AI review of the record': { stage: 'ai', name: 'AI Review' },
+  'Photo review': { stage: 'photos', name: 'Photo Review' },
+  'Read the contract agreement': { stage: 'documents', name: 'Contract Agreement' },
+  'Read the notice of award': { stage: 'documents', name: 'Notice of Award' },
+  'Read the notice to proceed': { stage: 'documents', name: 'Notice to Proceed' },
   'Read the advertisement': { stage: 'documents', name: 'Advertisement' },
-  'Prepare the card': { stage: 'draft', name: 'Prepare the draft' },
+  'Prepare the card': { stage: 'draft', name: 'Prepare the Draft' },
 }
 
 /** The stage a step (by the name the API recorded it under) belongs to. */
@@ -50,33 +50,37 @@ export const plainName = (name: string): string => NAMES[name]?.name ?? name
 const CODES: Record<string, string> = { ...RED_FLAG_LABELS }
 
 /**
- * A summary without the model that wrote it (", by groq/openai/gpt-oss-120b") and with flag codes
- * ("doc_wrong_type") in words.
+ * A summary without the model that wrote it (", by groq/openai/gpt-oss-120b", ", by x/y:free")
+ * and with flag codes ("doc_wrong_type") in words.
  */
 export function plainSummary(summary: string): string {
-  const withoutModel = summary.replace(/,? by [A-Za-z0-9._/-]+(?=[:;)]|$)/g, '')
+  const withoutModel = summary.replace(/,? by [A-Za-z0-9._/-]+(?::free)?(?= \(|[:;)]|$)/g, '')
   return withoutModel.replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (code) => CODES[code] ?? code)
 }
 
-/** "5 things to look at: A; B" as its headline and its items (null for any other summary). */
-export function itemsOf(summary: string): { headline: string; items: string[] } | null {
-  const found = /^(\d+ things? to look at):\s*(.+)$/s.exec(summary)
-  if (!found) return null
-  const items = found[2]
-    .split(/;\s+/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-  return items.length ? { headline: found[1], items } : null
-}
-
-/** The first step of a changed project: its changes as a list, each exactly as the Changes column
- *  words it, taken from the step's detail so no value is reworded or cut (null for any other step). */
-export function changesOf(
+/** What a step found, as a headline over a list: a changed project's changes, its red flags, or the
+ *  AI's findings (on the record, the photos or a document). Each item is taken whole from the step's
+ *  detail, so none is reworded or cut (null for a step with nothing to list). */
+export function listOf(
+  summary: string,
   detail: Record<string, unknown> | null | undefined,
 ): { headline: string; items: string[] } | null {
   const changes = detail?.changes
-  if (detail?.comparison !== 'changed' || !Array.isArray(changes) || !changes.length) return null
-  return { headline: 'Changed since the map’s data', items: changes.map(String) }
+  if (detail?.comparison === 'changed' && Array.isArray(changes) && changes.length)
+    return { headline: 'Changed since the map’s data', items: changes.map(String) }
+  const found = detail?.findings ?? detail?.red_flags
+  if (!Array.isArray(found)) return null
+  const items = [
+    ...new Set(
+      (found as { title?: string; code?: string }[])
+        .map((f) => f.title ?? CODES[f.code ?? ''] ?? f.code ?? '')
+        .filter(Boolean),
+    ),
+  ]
+  if (!items.length) return null
+  const text = plainSummary(summary)
+  const colon = text.indexOf(':')
+  return { headline: colon < 0 ? text : text.slice(0, colon), items }
 }
 
 /** A skipped step that running the project again could fill in (no model, or the pictures' source, answered). */

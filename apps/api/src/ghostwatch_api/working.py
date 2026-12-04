@@ -12,7 +12,7 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from ghostwatch_core.dpwh import NotAProject, fingerprint, flatten
+from ghostwatch_core.dpwh import CONTRACT_ID, NotAProject, fingerprint, flatten
 from pydantic import BaseModel, Field
 
 from ghostwatch_api.auth import staff_member
@@ -34,7 +34,6 @@ class ContractIds(BaseModel):
 class Review(BaseModel):
     flag_key: str = Field(min_length=1, max_length=200)
     status: Literal["new", "accepted", "dismissed"]
-    note: str | None = Field(default=None, max_length=1000)
 
 
 def _review_keys(draft: dict | None) -> list[str]:
@@ -116,6 +115,27 @@ def import_answer(
     return {"file": name, **found}
 
 
+def answer_behind(db: Supabase, contract_id: str) -> str | None:
+    """DPWH's answer the draft was built from, exactly as received: public with the project when
+    it is published (ADR 0077). None if no fetched answer is kept."""
+    listed = db.select(
+        "working_projects", {"contract_id": f"eq.{contract_id}", "select": "import_id,draft"}
+    )
+    if not listed:
+        return None
+    built_from = (listed[0].get("draft") or {}).get("record_sha256")
+    if built_from:
+        which = {"contract_id": f"eq.{contract_id}", "sha256": f"eq.{built_from}"}
+    elif listed[0].get("import_id"):  # a draft that doesn't say: the project's latest answer
+        which = {"id": f"eq.{listed[0]['import_id']}"}
+    else:
+        return None
+    kept = db.select("imports", which | {"select": "storage_path"})
+    if not kept:
+        return None
+    return db.download(IMPORTS, kept[-1]["storage_path"]).decode("utf-8-sig")
+
+
 def add_working_routes(app: FastAPI, db: Supabase) -> None:
     @app.get("/staff/projects")
     def working_set(request: Request) -> dict:
@@ -187,7 +207,7 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
                 "p_contract_id": contract_id.upper(),
                 "p_flag_key": body.flag_key,
                 "p_status": body.status,
-                "p_note": (body.note or "").strip(),
+                "p_note": "",
             },
         )
         return {"flag_key": body.flag_key, "status": body.status}
@@ -196,8 +216,16 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
     def publish(contract_id: str, request: Request) -> dict:
         """The draft goes public: the map, the table, the card, the document check (spec 7)."""
         me = staff_member(db, request, need="administrator")
+        contract_id = contract_id.upper()
+        if not CONTRACT_ID.match(contract_id):
+            raise HTTPException(422, "Not a contract ID.")
         done = db.rpc(
-            "publish_project", {"p_actor": me.user_id, "p_contract_id": contract_id.upper()}
+            "publish_project",
+            {
+                "p_actor": me.user_id,
+                "p_contract_id": contract_id,
+                "p_record": answer_behind(db, contract_id),
+            },
         )
         if not done:
             raise HTTPException(409, "There is no finished draft to publish.")

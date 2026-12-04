@@ -29,7 +29,14 @@ from ghostwatch_core.documents.ai import AllBusy, Chain
 from ghostwatch_core.documents.extract import DOCUMENT_NAMES
 from ghostwatch_core.documents.fetch import Fetcher, Refused, Unavailable
 from ghostwatch_core.documents.sources import DOC_TYPES, Document, fetchable
-from ghostwatch_core.documents.text import Unreadable, page_count, page_picture, page_texts
+from ghostwatch_core.documents.text import (
+    Unreadable,
+    page_count,
+    page_lines,
+    page_picture,
+    page_texts,
+    quote_boxes,
+)
 from ghostwatch_core.dpwh import CONTRACT_ID, RAW_COLUMNS, data_gaps
 from ghostwatch_core.ledger.bidders import build_bidders
 from ghostwatch_core.ledger.components import build_components
@@ -72,8 +79,21 @@ class Pictures(BaseModel):
     pictures: list[Annotated[str, StringConstraints(max_length=3_000_000)]] = Field(max_length=6)
 
 
+Fraction = Annotated[float, Field(ge=0, le=1)]
+
+
+class Line(BaseModel):
+    """A line the OCR read and where it is: left, top, right, bottom, as fractions of the page."""
+
+    text: str = Field(max_length=2_000)
+    box: tuple[Fraction, Fraction, Fraction, Fraction]
+
+
 class ReadPages(BaseModel):
     pages: list[PageText] = Field(min_length=1, max_length=8)
+    lines: list[Annotated[list[Line], Field(max_length=2_000)]] = Field(
+        default_factory=list, max_length=8
+    )
 
 
 def _plural(n: int, word: str) -> str:
@@ -268,7 +288,13 @@ class Runner:
         card["data_gaps"] = data_gaps(run["record"])
         flags = card["red_flags"]
         codes = sorted({f["code"] for f in flags})
-        run["work"] = {"record_done": True, "record": card, "documents_done": []}
+        run["work"] = {
+            "record_done": True,
+            "record": card,
+            # which of DPWH's answers the draft is built from: public with it (ADR 0077)
+            "record_sha256": run["import_sha256"],
+            "documents_done": [],
+        }
         self.record(
             run,
             "Check the record",
@@ -374,7 +400,7 @@ class Runner:
                 base | {"status": "not_fetched", "reason": f"{host} blocks automated requests"},
                 "warning",
                 f"Not fetched: {host} blocks automated requests, so GhostWatch never fetches it. "
-                "Open the link in your browser, save the PDF, and upload it here; then run again.",
+                "Open the link in your browser, save the PDF, and upload it on the Documents tab.",
             )
         if run["work"].get("refused") and how != "uploaded":
             return self._done(
@@ -418,9 +444,11 @@ class Runner:
             raise HTTPException(404, str(error)) from error
 
     def read(
-        self, run: dict, doc_type: str, texts: list[str], text_source: str, known: dict
-    ) -> None:
-        """The AI's review of the document: its pages as pictures, with their text (ADR 0070)."""
+        self, run: dict, doc_type: str, texts: list[str], text_source: str, known: dict,
+        lines: list[list[dict]] | None = None,
+    ) -> None:  # fmt: skip
+        """The AI's review of the document: its pages as pictures, with their text (ADR 0070).
+        `lines` is where the OCR read each line; the PDF's own text is placed here."""
         path, _ = self._file(run, doc_type)
         try:
             pictures = [_jpeg(page_picture(path, k)) for k in range(len(texts))]
@@ -438,6 +466,14 @@ class Runner:
                 "warning", "No free vision model could read it now (their limits); run again later",
                 {"tried": str(busy).split("; ")},
             )  # fmt: skip
+        if lines is None:
+            try:
+                lines = page_lines(path)
+            except Unreadable:  # the review stands; its passages just aren't marked on the page
+                lines = []
+        for found in findings:
+            if found["quote"] and found["page"] <= len(lines):
+                found["marks"] = quote_boxes(found["quote"], lines[found["page"] - 1])
         finding = known | {
             "status": "read",
             "text_source": text_source,
@@ -499,7 +535,9 @@ class Runner:
                     "Draft ready: review it, then publish it to the map", {"band": entry["row"]["band"]})  # fmt: skip
         self.db.rpc(
             "finish_run",
-            {"p_run_id": run["run_id"], "p_draft": _json({"entry": entry, "documents": documents}),
+            {"p_run_id": run["run_id"],
+             "p_draft": _json({"entry": entry, "documents": documents,
+                               "record_sha256": work.get("record_sha256")}),
              "p_error": None},
         )  # fmt: skip
 
@@ -595,7 +633,8 @@ def add_run_routes(app: FastAPI, db: Supabase) -> None:
         if len("\n".join(body.pages).strip()) < 40:
             return guarded(run, lambda: runner._unreadable(
                 run, doc_type, known, "no readable text, even by OCR", "Couldn't be read"))  # fmt: skip
-        return guarded(run, lambda: runner.read(run, doc_type, body.pages, "ocr", known))
+        lines = [[line.model_dump() for line in page] for page in body.lines]
+        return guarded(run, lambda: runner.read(run, doc_type, body.pages, "ocr", known, lines))
 
     @app.post("/staff/runs/{run_id}/finish")
     def finish(run_id: int, request: Request) -> dict:

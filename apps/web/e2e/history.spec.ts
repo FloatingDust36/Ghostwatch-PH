@@ -48,7 +48,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.goto('/watchers')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Sign In' }).click()
   await expect(page.getByTestId('signed-in-as')).toHaveAttribute('aria-label', /Administrator/, {
     timeout: 20_000,
   })

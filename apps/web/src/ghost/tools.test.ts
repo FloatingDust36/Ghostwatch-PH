@@ -35,7 +35,7 @@ beforeAll(async () => {
     searchDescriptions: async (words, limit) =>
       searchDescriptions(lines, words, limit).map((index) => ({ index })),
     // Network lookups: not reached in unit tests (the card's own tests cover them).
-    documentFindings: () => Promise.reject(new Error('offline')),
+    processingReports: () => Promise.reject(new Error('offline')),
     publishedCount: () => Promise.reject(new Error('offline')),
     trackReport: async () => null,
   }
@@ -88,7 +88,7 @@ describe.skipIf(!hasRealData)("Ghost's tools, on the real data", () => {
     expect(project.contract_id).toBe('24MC0100')
     expect(project.band).toBe('Worth a closer look')
     expect(project.red_flags[0].what).toContain('CAPIZ')
-    expect(project.document_check).toBe('Could not be loaded')
+    expect(project.processing_findings).toBe('Could not be loaded')
     await expect(getProject(ctx, 'ZZ999999')).rejects.toThrow(ToolError)
   })
 

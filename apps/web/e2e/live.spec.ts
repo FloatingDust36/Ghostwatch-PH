@@ -53,16 +53,16 @@ test('a sent report reaches the watchers, and a published one the public, with n
     await page.goto('/watchers')
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Password', { exact: true }).fill(password)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Sign In' }).click()
     await expect(page.getByRole('tab', { name: /Review Reports/ })).toBeVisible({ timeout: 20_000 })
     await page.waitForTimeout(2000) // joined the topic
 
     // The public, looking at the Reports view.
     const publicPage = await browser.newPage()
     await publicPage.goto('/map?view=reports')
-    await expect(publicPage.getByRole('region', { name: 'Published citizen reports' })).toBeVisible(
-      { timeout: 30_000 },
-    )
+    await expect(publicPage.getByRole('region', { name: 'Reports', exact: true })).toBeVisible({
+      timeout: 30_000,
+    })
     await publicPage.waitForTimeout(2000)
 
     // A citizen sends a report.
@@ -84,8 +84,27 @@ test('a sent report reaches the watchers, and a published one the public, with n
     await item.click()
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(
-      publicPage.getByRole('list', { name: 'Published reports' }).getByText(words),
+      publicPage.getByRole('list', { name: 'Citizen Reports' }).getByText(words),
     ).toBeVisible({ timeout: 15_000 })
+
+    // From the tracking page: the map at its project, its reports slid in, theirs first.
+    const { code } = (await sent.json()) as { code: string }
+    await publicPage.goto(`/track?code=${code}`)
+    await publicPage.getByRole('link', { name: 'See It on the Map' }).click({ timeout: 30_000 })
+    const first = publicPage
+      .getByRole('dialog', { name: 'Reports' })
+      .getByRole('list', { name: 'Citizen Reports' })
+      .locator(':scope > li')
+      .first()
+    await expect(first).toContainText(words, { timeout: 30_000 })
+    await expect(first).toContainText('Your report')
+    await expect(publicPage).not.toHaveURL(/view=reports/)
+    // An older link with a card on the Reports tab opens the map the same way.
+    await publicPage.goto('/map?view=reports&project=24MC0100')
+    await expect(publicPage.getByRole('dialog', { name: 'Reports' })).toBeVisible({
+      timeout: 30_000,
+    })
+    await expect(publicPage).not.toHaveURL(/view=reports/)
     await publicPage.close()
   } finally {
     await fetch(`${SUPABASE}/auth/v1/admin/users/${id}`, { method: 'DELETE', headers: admin })

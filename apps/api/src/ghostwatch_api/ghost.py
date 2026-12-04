@@ -103,11 +103,11 @@ TOOLS = [
     _tool("search_projects", "Projects whose descriptions contain these words, optionally in a "
           "place; at most 10.", words={"type": "string"}, place=_optional(PLACE)),
     _tool("get_project", "One project's record: what, where, contract, dates, status, its red "
-          "flags in plain words, its document check, and its published report count.",
+          "flags in plain words, what processing found in it, and its citizen report count.",
           contract_id={"type": "string"}),
     _tool("explain", "The site's own explanation of a topic (or of one red flag, by its code).",
-          topic={"type": "string", "enum": ["bands", "red_flags", "document_check", "sources",
-                                            "borders", "reports", "tracking", "card",
+          topic={"type": "string", "enum": ["bands", "red_flags", "processing_findings",
+                                            "sources", "borders", "reports", "tracking", "card",
                                             "not_pinned", "ghost"]},
           red_flag=_optional({"type": "string", "enum": list(RED_FLAGS)})),
     _tool("track_report", "A citizen report's status from its tracking code, as the Track page "
@@ -120,8 +120,8 @@ TOOLS = [
           site=_optional({"type": "integer", "minimum": 1})),
     _tool("set_filters", "Set the map's filters (replaces the current ones).", filters=FILTERS),
     _tool("clear_filters", "Remove every filter."),
-    _tool("show_view", "Switch the screen to the map, the table of projects, or the citizen "
-          "reports.", view={"type": "string", "enum": ["map", "table", "reports"]}),
+    _tool("show_view", "Switch the screen to the map, the table of projects, or the reports.",
+          view={"type": "string", "enum": ["map", "table", "reports"]}),
     _tool("show_whole_country", "Go back to the whole country."),
     _tool("show_not_pinned", "List the projects in a place that have no map point.", place=PLACE),
     _tool("locate_me", "Ask the visitor's browser for their location and go there."),

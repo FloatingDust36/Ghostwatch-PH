@@ -1,20 +1,60 @@
-/* The Reports view: the same panel as the table, under the top bar, over the map. */
-.panel {
-  composes: tile from '../styles/tile.module.css';
+/* The Reports view: a social feed under the top bar, over a plain ground. Three columns: finding
+   reports, the posts, and the most discussed projects. */
+.view {
   position: absolute;
-  top: 88px;
-  left: var(--gutter);
-  right: var(--gutter);
-  bottom: var(--gutter);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-xl);
+  inset: 0;
   z-index: 4; /* under the top bar, filter panel, and project card */
+  overflow: auto;
+  padding: 88px var(--gutter) var(--gutter);
+  background: var(--bg);
+  container-type: inline-size;
 }
 
-.note {
+/* Room for the active filters' chips under the top bar. */
+.view[data-filtered='true'] {
+  padding-top: 124px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 272px minmax(0, 620px) 300px;
+  grid-template-areas: 'side feed talked';
+  justify-content: center;
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.side,
+.talked {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+}
+
+.side {
+  composes: tile from '../styles/tile.module.css';
+  grid-area: side;
+}
+
+.side h2,
+.talked h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title);
+}
+
+.report {
+  text-align: center;
+}
+
+.note,
+.loading,
+.empty {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-sm);
@@ -26,104 +66,123 @@
   font-weight: var(--weight-label);
 }
 
-.scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+.loading,
+.problem {
+  text-align: center;
 }
+
 .feed {
-  margin: 0 0 var(--space-5);
+  grid-area: feed;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding-bottom: var(--space-5);
+}
+
+.feed > ol {
+  margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  max-width: 760px;
 }
 
-.report {
+.empty {
   composes: tile from '../styles/tile.module.css';
   padding: var(--space-5);
   border-radius: var(--radius-xl);
-  display: grid;
-  gap: var(--space-2);
+  text-align: center;
 }
 
-.report p {
+.talked {
+  composes: tile from '../styles/tile.module.css';
+  grid-area: talked;
+}
+
+.talked h2 {
+  font-size: var(--text-lg);
+}
+
+.talked ol {
   margin: 0;
-}
-
-/* The visitor's own report, come from the track page. */
-.report[data-yours='true'] {
-  border-color: var(--accent);
-}
-
-.yours {
-  display: inline-block;
-  margin-right: var(--space-2);
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: var(--weight-strong);
-}
-
-.meta {
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-
-.meta a {
-  color: var(--accent);
-  font-weight: var(--weight-label);
-}
-
-.place {
-  font-weight: var(--weight-strong);
-}
-
-.body {
-  white-space: pre-wrap;
-}
-
-.photos {
+  padding: 0;
+  list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: var(--space-2);
 }
 
-.photos img {
+.talked button {
+  display: grid;
+  gap: 2px;
   width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
   border-radius: var(--radius-md);
   background: var(--raised);
-}
-
-.project {
-  padding: 0;
-  border: 0;
-  background: none;
+  color: var(--text);
   font: inherit;
-  font-weight: var(--weight-label);
-  color: var(--accent);
-  text-decoration: underline;
+  text-align: left;
   cursor: pointer;
 }
 
-/* With a project's card open, the panel moves aside and narrows to sit beside it. */
-.panel {
-  transition: left 240ms ease-out;
+.talked button:hover {
+  box-shadow: inset 0 0 0 var(--border) var(--accent);
 }
 
-.panel[data-beside='true'] {
-  left: calc(var(--gutter) + var(--card-width) + var(--space-3));
+.talked strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.talked small {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+/* Less room: the most discussed give way. */
+@container (max-width: 1179px) {
+  .columns {
+    grid-template-columns: 272px minmax(0, 620px);
+    grid-template-areas: 'side feed';
+  }
+
+  .talked {
+    display: none;
+  }
+}
+
+/* Narrow: finding reports sits above the posts, and scrolls away with them. */
+@container (max-width: 759px) {
+  .columns {
+    grid-template-columns: minmax(0, 620px);
+    grid-template-areas: 'side' 'feed';
+    gap: var(--space-3);
+  }
+
+  .side {
+    position: static;
+    padding: var(--space-3);
+  }
+
+  .side h2,
+  .report {
+    display: none;
+  }
 }
 
 @media (max-width: 720px) {
-  .panel,
-  .panel[data-beside='true'] {
-    left: var(--gutter); /* the card is a sheet at the bottom here */
-    top: var(--bar-bottom);
-    padding: var(--space-3);
+  .view {
+    padding: var(--bar-bottom) var(--gutter) var(--gutter);
+  }
+
+  .view[data-filtered='true'] {
+    padding-top: calc(var(--bar-bottom) + 40px);
   }
 }

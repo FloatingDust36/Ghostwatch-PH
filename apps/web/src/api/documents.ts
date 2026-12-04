@@ -1,8 +1,9 @@
-import { supabase } from './supabase'
+import type { Box } from '../ocr/positions'
 
 /**
  * What the AI found in a project's public contract documents (A14, ADR 0070): published from the
- * admin screen, readable by everyone (public documents, accepted findings only).
+ * admin screen, readable by everyone (public documents, accepted findings only). Read for the
+ * public in processing.ts.
  */
 export interface DocumentNote {
   /** `doc_type:n`. */
@@ -13,6 +14,8 @@ export interface DocumentNote {
   page: number
   /** The passage, as that page's text has it, when it rests on words. */
   quote: string | null
+  /** Where that passage is on the page: the lines it runs over, if it could be placed. */
+  marks?: Box[]
   /** The record's fields it rests on, with their values. */
   fields: { path: string; value: string }[]
 }
@@ -27,13 +30,4 @@ export interface DocumentFinding {
   /** What the AI found (the column keeps its first name). */
   red_flags: DocumentNote[]
   checked_at: string
-}
-
-export async function documentFindings(project: string): Promise<DocumentFinding[]> {
-  const { data, error } = await supabase()
-    .from('document_findings')
-    .select('doc_type, url, status, reader, red_flags, checked_at')
-    .eq('contract_id', project)
-  if (error) throw error
-  return data as DocumentFinding[]
 }

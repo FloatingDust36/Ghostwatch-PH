@@ -17,3 +17,14 @@ export async function publishedProjects(): Promise<Published[]> {
     return []
   }
 }
+
+/** DPWH's answer behind a published project, exactly as received (null: none is public). */
+export async function publishedRecord(contractId: string): Promise<Record<string, unknown> | null> {
+  const { data, error } = await supabase()
+    .from('published_records')
+    .select('record')
+    .eq('contract_id', contractId)
+    .maybeSingle()
+  if (error) throw error
+  return data ? (JSON.parse((data as { record: string }).record) as Record<string, unknown>) : null
+}

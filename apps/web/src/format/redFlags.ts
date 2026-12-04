@@ -224,3 +224,8 @@ export function documentName(code: string): string {
     }[code] ?? code.replaceAll('_', ' ')
   )
 }
+
+/** A document's name as a title: "Notice of Award". */
+export function documentTitle(code: string): string {
+  return documentName(code).replace(/(?<=^| )(?!of |to )[a-z]/g, (letter) => letter.toUpperCase())
+}
