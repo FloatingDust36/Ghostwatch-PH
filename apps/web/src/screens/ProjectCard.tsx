@@ -1,5 +1,5 @@
 import { motion, type Variants } from 'motion/react'
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type Ref } from 'react'
 import type { Project } from '../data'
 import { contractorName, pesoExact, pesoShort, statusText } from '../format/record'
 import { CardDetails, type SiteItem } from './CardDetails'
@@ -34,6 +34,68 @@ const variants: Variants = {
 
 const DISCLAIMER =
   'Red flags show where a closer look is warranted. They are not findings of wrongdoing.'
+
+/* The card's parts, shared with the admin screen's page of a draft, so both read the same. */
+
+/** The card's risk band. */
+export function CardBand({ band, label }: { band: number | null; label: string }) {
+  return (
+    <span className={styles.band} data-band={band ?? 'none'}>
+      <i aria-hidden />
+      {label}
+    </span>
+  )
+}
+
+/** Which project: its ID and kind, description, place, contractor, amount and status. */
+export function CardEssentials({
+  project,
+  place,
+  siteCount,
+  titleId,
+  titleRef,
+}: {
+  project: Project
+  /** Where the site in view is. */
+  place: string
+  siteCount: number
+  titleId?: string
+  titleRef?: Ref<HTMLHeadingElement>
+}) {
+  return (
+    <>
+      <p className={styles.id}>
+        {project.contract_id} · {project.category_group}
+      </p>
+      <h2 id={titleId} className={styles.title} tabIndex={-1} ref={titleRef}>
+        {project.description}
+      </h2>
+      <p className={styles.place}>
+        {place}
+        {siteCount > 1 && <span className={styles.more}> · one of {siteCount} sites</span>}
+      </p>
+      <dl className={styles.facts}>
+        <div className={styles.wide}>
+          <dt>Contractor</dt>
+          <dd>{contractorName(project.contractor_raw)}</dd>
+        </div>
+        <div>
+          <dt>Contract amount</dt>
+          <dd title={pesoExact(project.award_amount)}>{pesoShort(project.award_amount)}</dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd>{statusText(project.status, project.progress)}</dd>
+        </div>
+      </dl>
+    </>
+  )
+}
+
+/** What red flags are, and are not. */
+export function CardDisclaimer() {
+  return <p className={styles.disclaimer}>{DISCLAIMER}</p>
+}
 
 /** The open project: its risk band and the essentials of its official record. */
 export function ProjectCard({
@@ -95,10 +157,7 @@ export function ProjectCard({
       exit="leave"
     >
       <header className={styles.top}>
-        <span className={styles.band} data-band={band ?? 'none'}>
-          <i aria-hidden />
-          {bandLabel}
-        </span>
+        <CardBand band={band} label={bandLabel} />
         <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
           <svg viewBox="0 0 14 14" aria-hidden>
             <path d="M3 3l8 8M11 3l-8 8" />
@@ -108,32 +167,13 @@ export function ProjectCard({
 
       {project ? (
         <>
-          <p className={styles.id}>
-            {project.contract_id} · {project.category_group}
-          </p>
-          <h2 id={`${id}-title`} className={styles.title} tabIndex={-1} ref={heading}>
-            {project.description}
-          </h2>
-          <p className={styles.place}>
-            {place}
-            {sites.length > 1 && (
-              <span className={styles.more}> · one of {sites.length} sites</span>
-            )}
-          </p>
-          <dl className={styles.facts}>
-            <div className={styles.wide}>
-              <dt>Contractor</dt>
-              <dd>{contractorName(project.contractor_raw)}</dd>
-            </div>
-            <div>
-              <dt>Contract amount</dt>
-              <dd title={pesoExact(project.award_amount)}>{pesoShort(project.award_amount)}</dd>
-            </div>
-            <div>
-              <dt>Status</dt>
-              <dd>{statusText(project.status, project.progress)}</dd>
-            </div>
-          </dl>
+          <CardEssentials
+            project={project}
+            place={place}
+            siteCount={sites.length}
+            titleId={`${id}-title`}
+            titleRef={heading}
+          />
           <CardDetails
             project={project}
             sites={sites}
@@ -163,7 +203,7 @@ export function ProjectCard({
         </div>
       )}
 
-      <p className={styles.disclaimer}>{DISCLAIMER}</p>
+      <CardDisclaimer />
     </motion.article>
   )
 }

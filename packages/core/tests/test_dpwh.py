@@ -8,7 +8,14 @@ from pathlib import Path
 
 import duckdb
 import pytest
-from ghostwatch_core.dpwh import RAW_COLUMNS, NotAProject, differences, fingerprint, flatten
+from ghostwatch_core.dpwh import (
+    RAW_COLUMNS,
+    NotAProject,
+    data_gaps,
+    differences,
+    fingerprint,
+    flatten,
+)
 
 RAW = Path(__file__).parents[3] / "data" / "raw"
 RESPONSE = RAW / "dpwh-api" / "2026-11-09" / "24MC0100.json"
@@ -79,6 +86,21 @@ def test_the_fingerprint_sees_documents_and_the_record_but_not_photos(response):
     changed = copy.deepcopy(record) | {"status": "On-Going", "progress": 80.0}
     assert fingerprint(changed) != fingerprint(record)
     assert differences(changed, record) == ["status", "progress"]
+
+
+def test_gaps_in_dpwhs_data_are_listed_by_field(response):
+    record = flatten(response)
+    fields = [g["field"] for g in data_gaps(record)]
+    # 24MC0100: completed, with nothing paid, no program of work, and nothing marked verified.
+    assert {"amountPaid", "programOfWork", "engineeringDesign", "isVerifiedByDpwh"} <= set(fields)
+    assert "abc" not in fields and "completionDate" not in fields
+    emptied = record | {"completionDate": None, "noticeOfAward": "", "amountPaid": 5}
+    fields = [g["field"] for g in data_gaps(emptied)]
+    assert "completionDate" in fields and "noticeOfAward" in fields and "amountPaid" not in fields
+    # What DPWH normally fills raises a flag; what it never fills is only listed.
+    flags = {g["field"]: g["flag"] for g in data_gaps(emptied | {"totalImages": 0})}
+    assert flags["noticeOfAward"] == "missing_data" and flags["totalImages"] == "no_photos"
+    assert flags["programOfWork"] is None and flags["isVerifiedByDpwh"] is None
 
 
 def test_numbers_and_dates_are_written_one_way(response):

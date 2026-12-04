@@ -1,5 +1,5 @@
 import type { DocumentFinding } from '../api/documents'
-import { explainDocumentFlag, readerName } from '../format/documentFlags'
+import { readerName } from '../format/readerName'
 import { documentName } from '../format/redFlags'
 import styles from './DocumentCheck.module.css'
 
@@ -9,10 +9,10 @@ function status(finding: DocumentFinding): string {
   if (finding.status === 'abstained') return 'Not read yet'
   if (finding.status === 'unreadable') return 'Couldn’t be read'
   const n = finding.red_flags.length
-  return n === 0 ? 'Agrees with the record' : n === 1 ? '1 difference' : `${n} differences`
+  return n === 0 ? 'Nothing to report' : n === 1 ? '1 thing to look at' : `${n} things to look at`
 }
 
-/** Each read document: whether it agrees with the record, and where it doesn't, the passage. */
+/** Each of DPWH's documents the AI read, with what an administrator accepted of what it found. */
 export function DocumentCheck({ findings }: { findings: DocumentFinding[] }) {
   const readers = [...new Set(findings.map((f) => f.reader).filter(Boolean))]
   return (
@@ -24,39 +24,29 @@ export function DocumentCheck({ findings }: { findings: DocumentFinding[] }) {
               <a href={finding.url} target="_blank" rel="noopener noreferrer">
                 {capital(documentName(finding.doc_type))}
               </a>
-              <span
-                className={styles.status}
-                data-differs={finding.status === 'read' && finding.red_flags.length > 0}
-              >
+              <span className={styles.status} data-differs={finding.red_flags.length > 0}>
                 {status(finding)}
               </span>
             </div>
-            {finding.status === 'read' && finding.red_flags.length > 0 && (
+            {finding.red_flags.length > 0 && (
               <ul className={styles.flags}>
-                {finding.red_flags.map((flag, k) => {
-                  const text = explainDocumentFlag(flag, finding.doc_type)
-                  return (
-                    <li key={`${flag.code}-${k}`}>
-                      <strong>{text.title}</strong>
-                      <span>{text.detail}</span>
-                      {flag.by === 'ai' && (
-                        <small className={styles.by}>Noticed by the AI model on reading</small>
-                      )}
-                      {flag.quote && <q>{flag.quote}</q>}
-                    </li>
-                  )
-                })}
+                {finding.red_flags.map((note) => (
+                  <li key={note.key}>
+                    <strong>{note.title}</strong>
+                    <span>{note.why}</span>
+                    <small className={styles.by}>Page {note.page}</small>
+                    {note.quote && <q>{note.quote}</q>}
+                  </li>
+                ))}
               </ul>
             )}
           </li>
         ))}
       </ul>
       <p className={styles.note}>
-        Read from DPWH’s public documents by{' '}
-        {readers.length ? readers.map(readerName).join(', ') : 'a free AI model'}, then compared
-        with the record by fixed rules; differences only reading can find are noticed by the model
-        itself, each with its passage. A difference can be a typing error in either place: open the
-        document to see for yourself.
+        An AI ({readers.length ? readers.map(readerName).join(', ') : 'a free model'}) read DPWH’s
+        public documents; a watcher accepted each finding shown. They warrant a closer look; they
+        are not findings of wrongdoing. Open the document to see for yourself.
       </p>
     </div>
   )

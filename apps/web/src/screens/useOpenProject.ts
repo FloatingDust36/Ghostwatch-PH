@@ -318,22 +318,36 @@ export function projectPlace(
   const { start } = data.sites
   if (start[index] === start[index + 1]) return 'Location not recorded'
   const row = site ?? start[index]
-  const municipality = data.sites.municipality[row]
   const psgc = project?.sites[row - start[index]]?.psgc_barangay
   const barangay = psgc && lookup ? lookup.barangays.find((b) => b.psgc === psgc) : undefined
+  return whereText(
+    data.places,
+    barangay?.name,
+    data.sites.municipality[row],
+    data.sites.province[row],
+    data.sites.region[row],
+  )
+}
+
+/** A site's place in words, from its barangay's name and its places' positions in the lists. */
+export function whereText(
+  places: PublicData['places'],
+  barangay: string | undefined,
+  municipality: number,
+  province: number,
+  region: number,
+): string {
   if (municipality === NO_MUNICIPALITY) {
     // Placed from its labels: only the province (or region) they name.
-    const province = data.sites.province[row]
-    if (province !== NO_PROVINCE) return provinceName(data.places.provinces[province].name)
-    const region = data.sites.region[row]
-    return region === NO_REGION ? 'Location not recorded' : data.places.regions[region].label
+    if (province !== NO_PROVINCE) return provinceName(places.provinces[province].name)
+    return region === NO_REGION ? 'Location not recorded' : places.regions[region].label
   }
-  const town = data.places.municipalities[municipality]
-  const province = data.places.provinces[town.province]
+  const town = places.municipalities[municipality]
+  const within = places.provinces[town.province]
   return [
-    barangay && `Brgy. ${barangay.name}`,
+    barangay && `Brgy. ${barangay}`,
     municipalityName(town.name),
-    province && provinceName(province.name),
+    within && provinceName(within.name),
   ]
     .filter(Boolean)
     .join(', ')

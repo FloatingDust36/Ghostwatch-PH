@@ -79,33 +79,33 @@ describe.skipIf(!hasRealData)('CardDetails, on real projects', () => {
     expect(screen.queryByRole('button', { name: /AI review/ })).toBeNull()
   })
 
-  it('shows the satellite check with both pictures and its credit (24MC0100)', async () => {
+  it('shows the photos a finding rests on, with what the AI saw (24MC0100)', async () => {
     const { project } = await realProject('24MC0100')
-    const picture = (date: string) => ({ item: 'S2', date, cloud: 3, url: `https://x/${date}.png` })
+    const photo = (n: number) => ({
+      url: `https://s3.transparency.dpwh.gov.ph/${n}.jpg`,
+      purpose: 'completion',
+      captured_at: '2024-09-25 01:31:00',
+      component_id: 'x',
+      latitude: null,
+      longitude: null,
+    })
     render(
       <CardDetails
         project={{
           ...project,
-          satellite: {
-            key: 'sat:1',
-            change: 'visible',
-            what: 'A new structure stands at the center.',
+          photo_review: {
+            photos: [photo(1), photo(2)],
+            findings: [{ key: 'photo:1', title: 'A signboard', why: 'It differs.', photos: [2] }],
             model: 'openrouter/test',
-            before: picture('2021-05-02'),
-            after: picture('2023-08-04'),
-            credit:
-              'Contains modified Copernicus Sentinel data, via Microsoft’s Planetary Computer (2021, 2023)',
           },
         }}
       />,
     )
-    open(/Satellite check/)
-    expect(screen.getByText('A change is visible at the site.')).toBeInTheDocument()
+    open(/Site photos/)
+    expect(screen.getByText('A signboard')).toBeInTheDocument()
     expect(screen.getAllByRole('img').map((i) => i.getAttribute('src'))).toEqual([
-      'https://x/2021-05-02.png',
-      'https://x/2023-08-04.png',
+      'https://s3.transparency.dpwh.gov.ph/2.jpg',
     ])
-    expect(screen.getByText(/Copernicus Sentinel data/)).toBeInTheDocument()
   })
 
   it('says when there are no red flags (19C00039)', async () => {
@@ -181,7 +181,7 @@ describe.skipIf(!hasRealData)('CardDetails, document check', () => {
     expect(screen.queryByRole('button', { name: /Document check/ })).not.toBeInTheDocument()
   })
 
-  it('shows each read document, with the passage where it differs (24MC0100)', async () => {
+  it('shows each read document, with what was found, its page and passage (24MC0100)', async () => {
     findings.value = [
       {
         doc_type: 'contract_agreement',
@@ -198,11 +198,12 @@ describe.skipIf(!hasRealData)('CardDetails, document check', () => {
         reader: 'groq/openai/gpt-oss-120b',
         red_flags: [
           {
-            code: 'doc_amount_mismatch',
-            field: 'award_amount',
-            value: '2885000.01',
-            found: '3000000.00',
+            key: 'notice_of_award:1',
+            title: 'The amount in words differs',
+            why: 'The words and figures give different amounts.',
+            page: 2,
             quote: 'P3,000,000.00',
+            fields: [],
           },
         ],
         checked_at: '2026-11-09T00:00:00Z',
@@ -214,12 +215,10 @@ describe.skipIf(!hasRealData)('CardDetails, document check', () => {
     fireEvent.click(button)
     const items = screen.getAllByRole('link', { name: /Notice of award|Contract agreement/ })
     expect(items.map((a) => a.textContent)).toEqual(['Notice of award', 'Contract agreement'])
-    expect(screen.getByText('A different contract amount')).toBeInTheDocument()
-    expect(
-      screen.getByText('The notice of award says ₱3,000,000.00; the record says ₱2,885,000.01.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('The amount in words differs')).toBeInTheDocument()
+    expect(screen.getByText('Page 2')).toBeInTheDocument()
     expect(screen.getByText('P3,000,000.00')).toBeInTheDocument()
-    expect(screen.getByText('Agrees with the record')).toBeInTheDocument()
-    expect(screen.getByText(/by gpt-oss-120b/)).toBeInTheDocument()
+    expect(screen.getByText('Nothing to report')).toBeInTheDocument()
+    expect(screen.getByText(/gpt-oss-120b/)).toBeInTheDocument()
   })
 })

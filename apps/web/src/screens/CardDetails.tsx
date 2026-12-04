@@ -1,12 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useId, useState, type ReactNode } from 'react'
-import {
-  loadPublicData,
-  type AiFinding,
-  type Project,
-  type SatelliteCheck,
-  type SatellitePicture,
-} from '../data'
+import { loadPublicData, type AiFinding, type Project, type PhotoReview } from '../data'
 import { contractorName, NOT_RECORDED, pesoExact } from '../format/record'
 import { documentName, explainRedFlags } from '../format/redFlags'
 import { gapHeight, gapText, shortDate, timeline } from '../format/timeline'
@@ -24,44 +18,50 @@ const reveal = {
 } as const
 
 /** A row that opens to show more, and closes again (progressive disclosure). */
-const SEEN = {
-  visible: 'A change is visible at the site',
-  not_visible: 'No change is visible at the site',
-  unclear: 'The pictures can’t tell',
-} as const
-
-/** Before and after pictures of the site from above, and what a vision model saw, as an
- * administrator checked it (ADR 0051). */
-function Satellite({ check }: { check: SatelliteCheck }) {
+/** DPWH's photos, each numbered, with its stage and date. `only` shows those numbers alone. */
+export function SitePhotos({ review, only }: { review: PhotoReview; only?: Set<number> }) {
   return (
-    <div className={styles.satellite}>
-      <p>
-        <strong>{SEEN[check.change]}.</strong> {check.what}
-      </p>
-      <div className={styles.pictures}>
-        {[
-          ['Before', check.before],
-          ['After', check.after],
-        ].map(([label, picture]) => {
-          const p = picture as SatellitePicture
-          return (
-            <figure key={label as string}>
-              <img
-                src={p.url}
-                alt={`${label} the project: the site from above, ${p.date}`}
-                loading="lazy"
-              />
-              <figcaption>
-                {label as string} · {shortDate(p.date)}
-              </figcaption>
-            </figure>
-          )
-        })}
-      </div>
+    <div className={styles.pictures}>
+      {review.photos.map((photo, k) =>
+        only && !only.has(k + 1) ? null : (
+          <figure key={photo.url}>
+            <img
+              src={photo.url}
+              alt={`Photo ${k + 1}: ${photo.purpose || 'site'}, ${photo.captured_at.slice(0, 10)}`}
+              loading="lazy"
+            />
+            <figcaption>
+              {k + 1} · {photo.purpose || 'photo'}
+              {photo.captured_at && ` · ${shortDate(photo.captured_at.slice(0, 10))}`}
+            </figcaption>
+          </figure>
+        ),
+      )}
+    </div>
+  )
+}
+
+/** What the AI found in DPWH's photos, as an administrator accepted it, with those photos. */
+function PhotoFindings({ review }: { review: PhotoReview }) {
+  return (
+    <div className={styles.aiReview}>
       <p className={styles.quiet}>
-        Compared by an AI and checked by a watcher. About 2 km across, 10 m a pixel: small works may
-        not show. {check.credit}.
+        An AI looked at DPWH’s own photos of the project; a watcher accepted each of these. They
+        warrant a closer look; they are not findings of wrongdoing.
       </p>
+      <SitePhotos review={review} only={new Set(review.findings.flatMap((f) => f.photos))} />
+      <ul>
+        {review.findings.map((f) => (
+          <li key={f.key}>
+            <strong>{f.title}</strong>
+            <span>{f.why}</span>
+            <span className={styles.quiet}>
+              {f.photos.length === 1 ? 'Photo' : 'Photos'} {f.photos.join(', ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className={styles.quiet}>Photos: DPWH Transparency Portal.</p>
     </div>
   )
 }
@@ -467,6 +467,18 @@ export function CardDetails({
           <RedFlags project={project} />
         </Disclosure>
       )}
+      {project.data_gaps && project.data_gaps.length > 0 && (
+        <Disclosure label="Missing in DPWH’s data" count={project.data_gaps.length}>
+          <ul className={styles.gaps}>
+            {project.data_gaps.map((gap) => (
+              <li key={gap.field}>
+                <code>{gap.field}</code>
+                <span>{gap.note[0].toUpperCase() + gap.note.slice(1)}</span>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
       {sites.length > 1 && (
         <Disclosure label="Sites" count={sites.length}>
           <Sites sites={sites} current={currentSite} onShowSite={onShowSite} />
@@ -489,9 +501,9 @@ export function CardDetails({
           <DocumentCheck findings={findings} />
         </Disclosure>
       )}
-      {project.satellite && (
-        <Disclosure label="Satellite check">
-          <Satellite check={project.satellite} />
+      {project.photo_review && project.photo_review.findings.length > 0 && (
+        <Disclosure label="Site photos" count={project.photo_review.findings.length}>
+          <PhotoFindings review={project.photo_review} />
         </Disclosure>
       )}
       {project.ai_review && project.ai_review.length > 0 && (

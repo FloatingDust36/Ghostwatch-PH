@@ -1,4 +1,3 @@
-import { DOCUMENT_FLAG_LABELS } from './documentFlags'
 import { RED_FLAG_LABELS } from './redFlags'
 
 /**
@@ -6,13 +5,13 @@ import { RED_FLAG_LABELS } from './redFlags'
  * names for each step, and the API's summaries with codes and model names taken out of the way
  * (the model stays in the step's detail).
  */
-export type StageKey = 'record' | 'ai' | 'satellite' | 'documents' | 'draft'
+export type StageKey = 'record' | 'ai' | 'photos' | 'documents' | 'draft'
 
 /** The stages in order. */
 export const STAGE_PLAN: { key: StageKey; name: string }[] = [
   { key: 'record', name: 'Record' },
   { key: 'ai', name: 'AI review' },
-  { key: 'satellite', name: 'Satellite' },
+  { key: 'photos', name: 'Photos' },
   { key: 'documents', name: 'Documents' },
   { key: 'draft', name: 'Draft' },
 ]
@@ -23,7 +22,7 @@ const NAMES: Record<string, { stage: StageKey; name: string }> = {
   'Place the sites': { stage: 'record', name: 'Locate the sites' },
   'Check the record': { stage: 'record', name: 'Check for red flags' },
   'AI review of the record': { stage: 'ai', name: 'AI review' },
-  'Satellite check': { stage: 'satellite', name: 'Satellite check' },
+  'Photo review': { stage: 'photos', name: 'Photo review' },
   'Read the contract agreement': { stage: 'documents', name: 'Contract agreement' },
   'Read the notice of award': { stage: 'documents', name: 'Notice of award' },
   'Read the notice to proceed': { stage: 'documents', name: 'Notice to proceed' },
@@ -38,7 +37,7 @@ export const stageOf = (name: string): StageKey => NAMES[name]?.stage ?? 'record
 export function stageFromDoing(doing: string | null): StageKey | null {
   if (!doing) return null
   if (/AI is reviewing/i.test(doing)) return 'ai'
-  if (/satellite/i.test(doing)) return 'satellite'
+  if (/photo/i.test(doing)) return 'photos'
   if (/preparing the card/i.test(doing)) return 'draft'
   if (/^(fetching|reading|asking the AI about) the /i.test(doing)) return 'documents'
   if (/checking the record|starting the run/i.test(doing)) return 'record'
@@ -48,7 +47,7 @@ export function stageFromDoing(doing: string | null): StageKey | null {
 /** A step's name in plain words. */
 export const plainName = (name: string): string => NAMES[name]?.name ?? name
 
-const CODES: Record<string, string> = { ...RED_FLAG_LABELS, ...DOCUMENT_FLAG_LABELS }
+const CODES: Record<string, string> = { ...RED_FLAG_LABELS }
 
 /**
  * A summary without the model that wrote it (", by groq/openai/gpt-oss-120b") and with flag codes

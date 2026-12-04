@@ -2,12 +2,20 @@
 
 import pytest
 
+# The flags about price, competition, and empty fields, left aside by the tests of the record's
+# places and dates.
+OTHERS = {"award_above_ceiling", "near_ceiling", "few_bidders", "missing_data", "no_photos"}
 
-def flags_of(con, contract_id):
+
+def flags_of(con, contract_id, others=False):
     (flags,) = con.execute(
         "select red_flags from projects where contract_id = ?", [contract_id]
     ).fetchone()
-    return [(f["component"], f["code"], f["field"], f["value"], f["found"]) for f in flags]
+    return [
+        (f["component"], f["code"], f["field"], f["value"], f["found"])
+        for f in flags
+        if (f["code"] in OTHERS) == others
+    ]
 
 
 PROVINCE, REGION = "components[].province", "components[].region"
@@ -105,6 +113,18 @@ def test_the_whole_projects_red_flags(ledger):
     )  # fmt: skip
 
 
+def test_price_and_competition(ledger):
+    con, _ = ledger
+    # 24MC0100: one bidder, at 99.65% of the approved budget.
+    assert flags_of(con, "24MC0100", others=True) == [
+        (None, "few_bidders", "bidders[]", "1", None),
+        (None, "near_ceiling", "awardAmount", "2885000.01", "abc 2895000.00"),
+    ]
+    # 18Z00004: foreign-assisted, awarded above the ceiling (not also "near" it).
+    codes = [f[1] for f in flags_of(con, "18Z00004", others=True)]
+    assert "award_above_ceiling" in codes and "near_ceiling" not in codes
+
+
 def test_counts(ledger):
     _, report = ledger
     # Spec criterion 16
@@ -120,5 +140,10 @@ def test_counts(ledger):
         "budget_zero": 7_266,
         "completed_before_start": 6,
         "awarded_before_advertised": 1,
-        "projects_with_red_flags": 38_892,
+        "award_above_ceiling": 15,
+        "near_ceiling": 47_709,
+        "few_bidders": 46_848,
+        "missing_data": 163_792,
+        "no_photos": 6_913,
+        "projects_with_red_flags": 151_621,
     }

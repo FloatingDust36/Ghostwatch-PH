@@ -31,39 +31,26 @@ class ContractIds(BaseModel):
     contract_ids: list[ContractId] = Field(min_length=1, max_length=100)
 
 
-class FactCheck(BaseModel):
-    doc_type: DocType
-    fact: str = Field(pattern=r"^[a-z_]{1,40}$")
-    verdict: Literal["right", "wrong"]
-
-
 class Review(BaseModel):
     flag_key: str = Field(min_length=1, max_length=200)
-    status: Literal["new", "reviewed", "dismissed", "escalated"]
+    status: Literal["new", "accepted", "dismissed"]
     note: str | None = Field(default=None, max_length=1000)
 
 
 def _review_keys(draft: dict | None) -> list[str]:
-    """What a person marks in a draft, keyed as the review screen keys it: the red flags, the
-    document flags, the satellite check, and the AI's findings."""
+    """What a person marks in a draft, keyed as the review screen keys it: the AI's findings in
+    the documents, on the record, and in the photos. The red flags come from fixed rules
+    and are not marked (ADR 0068)."""
     draft = draft or {}
     record = (draft.get("entry") or {}).get("record") or {}
 
-    def part(value) -> str:
-        return "" if value is None else str(value)
-
-    keys = [
-        f"{f.get('code')}:{part(f.get('component'))}:{part(f.get('field'))}"
-        for f in record.get("red_flags") or []
-    ]
+    keys: list[str] = []
     for document in draft.get("documents") or []:
         if document.get("status") == "not_fetched":
             continue
-        for k, flag in enumerate(document.get("red_flags") or []):
-            keys.append(f"{document.get('doc_type')}:{flag.get('code')}:{k}")
-    satellite = record.get("satellite")
-    if isinstance(satellite, dict) and satellite.get("key"):
-        keys.append(satellite["key"])
+        keys.extend(f["key"] for f in document.get("red_flags") or [] if f.get("key"))
+    photos = record.get("photo_review") or {}
+    keys.extend(f["key"] for f in photos.get("findings") or [] if f.get("key"))
     keys.extend(f["key"] for f in record.get("ai_review") or [] if f.get("key"))
     return keys
 
@@ -204,22 +191,6 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
             },
         )
         return {"flag_key": body.flag_key, "status": body.status}
-
-    @app.post("/staff/projects/{contract_id}/facts")
-    def check_fact(contract_id: str, body: FactCheck, request: Request) -> dict:
-        """A fact the AI read, marked right or wrong by any staff member (A11 part)."""
-        me = staff_member(db, request, need="administrator")
-        db.rpc(
-            "check_fact",
-            {
-                "p_actor": me.user_id,
-                "p_contract_id": contract_id.upper(),
-                "p_doc_type": body.doc_type,
-                "p_fact": body.fact,
-                "p_verdict": body.verdict,
-            },
-        )
-        return {"fact": body.fact, "verdict": body.verdict}
 
     @app.post("/staff/projects/{contract_id}/publish")
     def publish(contract_id: str, request: Request) -> dict:

@@ -27,14 +27,10 @@ def test_only_administrators_see_import_run_review_and_publish(client, accounts,
     staff = as_(accounts, "reviewer")
     assert client.get("/staff/projects", headers=staff).status_code == 403  # ADR 0048
     assert client.get("/staff/projects/24MC0100", headers=staff).status_code == 403
-    review = {"flag_key": "x", "status": "reviewed"}
+    review = {"flag_key": "x", "status": "accepted"}
     assert (
         client.post("/staff/projects/24MC0100/reviews", headers=staff, json=review).status_code
         == 403
-    )
-    fact = {"doc_type": "notice_of_award", "fact": "contractor", "verdict": "right"}
-    assert (
-        client.post("/staff/projects/24MC0100/facts", headers=staff, json=fact).status_code == 403
     )
     ids = {"contract_ids": ["24MC0100"]}
     assert client.post("/staff/projects/run", headers=staff, json=ids).status_code == 403
@@ -119,20 +115,12 @@ def test_a_project_runs_is_reviewed_published_and_comes_back_when_dpwh_changes_i
         listed = client.get("/staff/projects", headers=admin).json()["projects"]
         return next(p["pending"] for p in listed if p["contract_id"] == fresh)
 
-    # The draft lists what is still to be marked: the red flags, the AI's finding, the satellite
-    # check (each marked one is no longer pending; a project with none left is ready to publish).
+    # The draft lists what is still to be marked: the AI's findings (on the record and in the
+    # documents) and in the photos. The red flags come from fixed rules and aren't counted.
     to_mark = pending()
-    assert to_mark >= 3
-    key = "location_mismatch:6:components[].province"  # labelled CAPIZ, in Cotabato
-    reviewed = client.post(
-        f"/staff/projects/{fresh}/reviews", headers=staff,
-        json={"flag_key": key, "status": "reviewed", "note": "Labelled CAPIZ; it is in Cotabato."},
-    )  # fmt: skip
-    assert reviewed.status_code == 200
-    assert pending() == to_mark - 1
+    assert to_mark >= 2
     opened = client.get(f"/staff/projects/{fresh}", headers=staff).json()
     assert opened["state"] == "draft"
-    assert opened["reviews"][key]["status"] == "reviewed"
 
     # The AI's review of the record: only the finding resting on the record's own fields is kept
     # (the one citing a field it doesn't have, and the one with a word of accusation, are not).
@@ -142,13 +130,19 @@ def test_a_project_runs_is_reviewed_published_and_comes_back_when_dpwh_changes_i
     assert {f["path"] for f in ai[0]["fields"]} == {"status", "amountPaid"}
     reviewed_ai = client.post(
         f"/staff/projects/{fresh}/reviews", headers=staff,
-        json={"flag_key": "ai:1", "status": "reviewed", "note": "Checked: nothing paid yet."},
+        json={"flag_key": "ai:1", "status": "accepted", "note": "Checked: nothing paid yet."},
     )  # fmt: skip
     assert reviewed_ai.status_code == 200
-    assert pending() == to_mark - 2
-    satellite = opened["draft"]["entry"]["record"]["satellite"]
-    assert satellite["key"] == "sat:1" and satellite["change"] == "visible"
-    assert satellite["before"]["date"] < satellite["after"]["date"]
+    assert pending() == to_mark - 1
+    marked = client.get(f"/staff/projects/{fresh}", headers=staff).json()["reviews"]["ai:1"]
+    assert marked["status"] == "accepted" and marked["note"] == "Checked: nothing paid yet."
+    seen = opened["draft"]["entry"]["record"]["photo_review"]
+    assert [(f["key"], f["photos"]) for f in seen["findings"]] == [("photo:1", [1])]
+    # The first and latest photo of each stage in the list: the ones the page is asked to load.
+    assert (
+        len(seen["photos"]) == 4
+        and seen["photos"][0]["captured_at"] <= seen["photos"][-1]["captured_at"]
+    )
 
     # Nothing is public before Publish.
     public = settings()
@@ -162,14 +156,16 @@ def test_a_project_runs_is_reviewed_published_and_comes_back_when_dpwh_changes_i
     shown = httpx.get(read, headers=anon).json()
     # The AI's finding an administrator checked is on the public card.
     assert [f["key"] for f in shown[0]["entry"]["record"]["ai_review"]] == ["ai:1"]
-    # The satellite check wasn't marked as holding up: it stays in the draft.
-    assert shown[0]["entry"]["record"]["satellite"] is None
+    # Nothing in the photos was accepted: neither the finding nor the photos are public.
+    assert shown[0]["entry"]["record"]["photo_review"] is None
     assert shown[0]["entry"]["row"]["band"] == 1  # one kind of red flag
     assert shown[0]["entry"]["row"]["award"] == 2885000.01
     findings = httpx.get(
         f"{public.supabase_url}/rest/v1/document_findings?contract_id=eq.{fresh}", headers=anon
     ).json()
     assert "notice_of_award" in [f["doc_type"] for f in findings]
+    # Nothing found in a document was accepted, so none of it is public.
+    assert all(f["red_flags"] == [] for f in findings)
     actions = [a["action"] for a in rows("audit_log", "select=action&order=id.desc&limit=5")]
     assert "publish_project" in actions and "review_flag" in actions
 

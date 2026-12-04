@@ -24,6 +24,11 @@ export const RED_FLAG_CODES = [
   'budget_zero',
   'completed_before_start',
   'awarded_before_advertised',
+  'award_above_ceiling',
+  'near_ceiling',
+  'few_bidders',
+  'missing_data',
+  'no_photos',
 ] as const
 export type RedFlagCode = (typeof RED_FLAG_CODES)[number]
 
@@ -214,26 +219,43 @@ export interface AiFinding {
   fields: { path: string; value: string }[]
 }
 
-/** A satellite picture of a site (Sentinel-2, via Microsoft's Planetary Computer). */
-export interface SatellitePicture {
-  item: string
-  date: string
-  cloud: number
+/** One of DPWH's photos of a project, as the photo review saw it (ADR 0069). */
+export interface SitePhoto {
   url: string
+  /** The stage DPWH filed it under: mobilization, progress, completion. */
+  purpose: string
+  captured_at: string
+  component_id: string
+  latitude: number | null
+  longitude: number | null
 }
 
-/** The satellite check (ADR 0051): what a vision model saw between before and after. */
-export interface SatelliteCheck {
+/** One thing the AI saw wrong in the photos, naming them by their places in the list, from 1. */
+export interface PhotoFinding {
   key: string
-  change: 'visible' | 'not_visible' | 'unclear'
-  what: string
+  title: string
+  why: string
+  photos: number[]
+}
+
+/** The AI's review of DPWH's photos: exactly the photos it was shown, and what it found. */
+export interface PhotoReview {
+  photos: SitePhoto[]
+  findings: PhotoFinding[]
   model: string
-  before: SatellitePicture
-  after: SatellitePicture
-  credit: string
+}
+
+/** Something DPWH's record leaves empty, zero, or never marked (a record fetched on the admin
+ * screen; ADR 0068). */
+export interface DataGap {
+  field: string
+  note: string
+  /** The red flag it raises, if any. */
+  flag: 'missing_data' | 'no_photos' | null
 }
 
 export interface Project {
+  data_gaps?: DataGap[]
   contract_id: string
   description: string
   category: string
@@ -275,9 +297,9 @@ export interface Project {
   /** What the AI's review of the whole record found, as far as an administrator checked it
    * (published projects only; ADR 0051). */
   ai_review?: AiFinding[]
-  /** Before and after satellite pictures of the site, compared by a vision model, as an
-   * administrator checked it (published projects only; ADR 0051). */
-  satellite?: SatelliteCheck | null
+  /** DPWH's photos and what the AI found in them, as far as an administrator accepted it
+   * (published projects only; ADR 0069). */
+  photo_review?: PhotoReview | null
   /** Index into lookups.bands. */
   band: number
   bidders: Bidder[]

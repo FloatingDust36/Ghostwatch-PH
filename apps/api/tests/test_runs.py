@@ -35,7 +35,7 @@ def test_an_imported_project_and_its_scan_are_read_and_the_run_drafts_the_card(
     assert [(s["step"], s.get("doc_type")) for s in steps] == [
         ("record", None),
         ("review", None),  # the AI reads the whole record (ADR 0051)
-        ("satellite", None),  # and looks at the site from above
+        ("photos", None),  # and reviews DPWH's photos of it
         ("document", "contract_agreement"),
         ("document", "notice_of_award"),
         ("read_pages", "notice_of_award"),  # a scan: the page reads it
@@ -49,23 +49,38 @@ def test_an_imported_project_and_its_scan_are_read_and_the_run_drafts_the_card(
     summaries = {s["name"]: s["summary"] for s in opened["run"]["steps"]}
     assert summaries["Build the record"] == "1 bidder, 12 components"
     assert summaries["Place the sites"] == "12 components: 12 in a barangay"
-    assert summaries["Check the record"] == "6 red flags: location_mismatch"
+    assert summaries["Check the record"] == (
+        "8 red flags: few_bidders, location_mismatch, near_ceiling"  # one bidder, at 99.65%
+    )
     assert summaries["AI review of the record"].startswith("1 thing to look at")
     assert "2 findings dropped" in summaries["AI review of the record"]
-    assert summaries["Satellite check"].startswith("A change is visible")
+    assert summaries["Photo review"].startswith("1 thing to look at in 4 photos")
+    assert "1 finding dropped" in summaries["Photo review"]
     assert summaries["Prepare the card"].startswith("Draft ready")
 
     documents = {d["doc_type"]: d for d in opened["draft"]["documents"]}
     noa = documents["notice_of_award"]
     assert noa["status"] == "read" and noa["text_source"] == "ocr"
     assert noa["read_from"] == "the PDF an administrator uploaded"
-    assert noa["facts"]["contract_amount"]["value"] == 2885000.01
-    assert noa["facts"]["contractor"]["value"] == "REEM Construction and Supply"
+    # The document is reviewed from its pages: each finding names its page; a quote the page
+    # doesn't have is left out, and a finding on a page the model wasn't shown is dropped.
+    assert noa["pages"] >= 1
+    assert [(f["key"], f["page"], f["quote"]) for f in noa["red_flags"]] == [
+        ("notice_of_award:1", 1, None)
+    ]
+    assert noa["red_flags"][0]["fields"] == [{"path": "status", "value": "Completed"}]
+    shown = client.get(
+        "/staff/projects/24MC0100/documents/notice_of_award/pages/0",
+        headers=as_(accounts, "administrator"),
+    )
+    assert shown.status_code == 200 and shown.headers["content-type"] == "image/jpeg"
     assert documents["contract_agreement"]["status"] == "unreadable"  # not fetched in tests
 
     entry = opened["draft"]["entry"]
     assert entry["record"]["contract_id"] == "24MC0100"
-    assert entry["row"]["red_flags"] == ["location_mismatch"]
+    assert entry["row"]["red_flags"] == ["few_bidders", "location_mismatch", "near_ceiling"]
+    # What DPWH leaves empty is listed beside them, by field.
+    assert "amountPaid" in [g["field"] for g in entry["record"]["data_gaps"]]
     # DPWH has since corrected the coordinates: each site is now in the municipality its
     # description names (the snapshot had the first one in Matalam, not Arakan).
     arakan, roxas, magpet, antipas = "1204718000", "1204713000", "1204706000", "1204715000"

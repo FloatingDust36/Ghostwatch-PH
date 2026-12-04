@@ -1,6 +1,7 @@
 """The AI review's checks on what a model says (ADR 0051): paths into the record, and values."""
 
-from ghostwatch_api.review import for_review, grounded, value_at
+from ghostwatch_api.review import FIELD_MEANINGS, for_review, grounded, meanings, value_at
+from ghostwatch_core.dpwh import RAW_COLUMNS
 
 RECORD = {
     "status": "Completed",
@@ -35,3 +36,13 @@ def test_a_finding_stands_only_on_fields_the_record_has_with_those_values():
 
 def test_the_model_sees_no_bookkeeping():
     assert "isLive" not in for_review(RECORD) and for_review(RECORD)["budget"] == 49000000
+
+
+def test_the_model_is_told_what_every_field_of_a_dpwh_record_means():
+    shown = for_review(dict.fromkeys(RAW_COLUMNS))
+    unexplained = [column for column in shown if column not in FIELD_MEANINGS]
+    assert unexplained == []
+    told = meanings(shown)
+    assert "- abc: Approved Budget for the Contract" in told
+    assert "never the province where the work is" in told
+    assert "- bidders[].participation:" in told and "- totalImages:" not in told

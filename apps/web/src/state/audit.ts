@@ -1,5 +1,4 @@
 import { REJECT_REASONS, type AuditEntry, type RejectReason } from '../api/staff'
-import { DOCUMENT_FLAG_LABELS } from '../format/documentFlags'
 import { documentName, RED_FLAG_LABELS } from '../format/redFlags'
 import { FACT_LABELS } from '../format/facts'
 
@@ -50,12 +49,14 @@ function listOf(items: unknown): string {
   return `${all.slice(0, 3).join(', ')}, and ${all.length - 3} more`
 }
 
-/** A red flag's name from its review key (`code:component:field` or `doc_type:code:n`). */
+/** What a mark was on, from its review key: `ai:n`, `photo:n`, `doc_type:n`, or, in older
+ * entries, a red flag's `code:component:field`. */
 function flagName(key: string): string {
-  const [first, second] = key.split(':')
-  const labels = { ...RED_FLAG_LABELS, ...DOCUMENT_FLAG_LABELS } as Record<string, string>
-  const name = labels[first ?? ''] ?? labels[second ?? '']
-  return name ? `“${name}”` : 'a red flag'
+  const [first] = key.split(':')
+  if (first === 'ai') return 'an AI finding'
+  if (first === 'photo') return 'a photo finding'
+  const label = (RED_FLAG_LABELS as Record<string, string>)[first ?? '']
+  return label ? `“${label}”` : `a finding in the ${documentName(first ?? '')}`
 }
 
 /** What happened, in one sentence (who did it is shown beside it). */

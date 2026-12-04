@@ -70,9 +70,9 @@ it('words reports and projects plainly', () => {
   )
   expect(
     describe(
-      entry('review_flag', { contract_id: 'X', flag_key: 'budget_zero::', status: 'escalated' }),
+      entry('review_flag', { contract_id: 'X', flag_key: 'budget_zero::', status: 'dismissed' }),
     ),
-  ).toBe('Marked “Budget recorded as zero” on X as escalated')
+  ).toBe('Marked “Budget recorded as zero” on X as dismissed')
   expect(describe(entry('something_new'))).toBe('Something new')
 })
 

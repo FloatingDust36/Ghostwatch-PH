@@ -79,6 +79,12 @@ const IDLE: FetchProgress = {
 }
 const FEED_LENGTH = 40
 /** A project already in the list that a fetch leaves as it is, in words. */
+const MOST_PHOTO_PAGES = 10
+
+interface DpwhImages {
+  data?: { images?: unknown[]; pagination?: { totalPages?: number } }
+}
+
 const KEPT_WORDS: Record<string, string> = {
   queued: 'waiting to run',
   running: 'running',
@@ -360,6 +366,25 @@ export async function startFetch(api: StaffApi): Promise<void> {
               ? result.changes.join(' · ')
               : 'Matches the map',
         )
+        // A listed project's photo list too, for its run to review (ADR 0069): every page.
+        const listed = result.comparison === 'new' || result.comparison === 'changed'
+        const record = whole.json as { data?: { imageSummary?: { totalImages?: number } } }
+        if (listed && !result.kept) {
+          const images: unknown[] = []
+          let pages = record.data?.imageSummary?.totalImages ? 1 : 0
+          for (let n = 1; n <= Math.min(pages, MOST_PHOTO_PAGES); n++) {
+            const got = await dpwh(
+              `/dpwh/images/${encodeURIComponent(next.id)}?page=${n}`,
+              `${next.id} photos`,
+              `Reading the photo list of ${next.id}…`,
+            )
+            const answer = got.json as DpwhImages
+            images.push(...(answer.data?.images ?? []))
+            pages = answer.data?.pagination?.totalPages ?? pages
+            settle(got.entry, 'read', `Photo list, page ${n} of ${pages}`)
+          }
+          await gw('/dpwh/fetch/photos', { contract_id: next.id, images })
+        }
         mineStats.done++
         show({
           pageDone: mineStats.done,

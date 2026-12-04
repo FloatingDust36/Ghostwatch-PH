@@ -1,4 +1,5 @@
 import type { Project, RedFlag, RedFlagCode } from '../data'
+import { pesoExact } from './record'
 import { shortDate } from './timeline'
 
 /** How many kinds of red flag a project has: the bits set in its red_flags. */
@@ -20,6 +21,11 @@ export const RED_FLAG_LABELS: Record<RedFlagCode, string> = {
   budget_zero: 'Budget recorded as zero',
   completed_before_start: 'Completed before it started',
   awarded_before_advertised: 'Awarded before it was advertised',
+  award_above_ceiling: 'Awarded above the budget ceiling',
+  near_ceiling: 'Awarded at 99% or more of the ceiling',
+  few_bidders: 'Only one bidder',
+  missing_data: 'Fields DPWH left empty',
+  no_photos: 'No site photos',
 }
 
 /** What each red flag checks, in one sentence ("About this map"). */
@@ -36,6 +42,12 @@ export const RED_FLAG_CHECKS: Record<RedFlagCode, string> = {
   budget_zero: 'The budget is recorded as ₱0.',
   completed_before_start: 'The completion date comes before the start date.',
   awarded_before_advertised: 'The award date comes before the advertisement date.',
+  award_above_ceiling:
+    'The winning price is above the Approved Budget for the Contract, the legal ceiling for bids.',
+  near_ceiling: 'The winning price is 99% or more of the Approved Budget for the Contract.',
+  few_bidders: 'Only one bidder is listed for the contract.',
+  missing_data: 'A field DPWH normally fills on a started project is left empty.',
+  no_photos: 'A started project of 2020 or later has no photos on record.',
 }
 
 export interface RedFlagText {
@@ -69,6 +81,10 @@ function components(count: number, total: number): string {
 }
 
 const verb = (count: number, one: string, many: string) => (count === 1 ? one : many)
+
+/** "abc 2895000.00" with the award "2885000.01" → both in pesos, exactly. */
+const againstCeiling = (flag: RedFlag) =>
+  `${pesoExact(Number(flag.value))} against a ceiling of ${pesoExact(Number(flag.found?.replace(/^abc /, '')))}`
 
 /** One kind of red flag (with what it found, for those that differ), in plain words. */
 function explain(project: Project, flags: RedFlag[]): RedFlagText {
@@ -141,6 +157,40 @@ function explain(project: Project, flags: RedFlag[]): RedFlagText {
       return {
         title: `Awarded on ${dateIn(first.value)}, before it was advertised on ${dateIn(first.found)}`,
         detail: 'A contract is advertised before it is awarded, so one of the two dates is wrong.',
+        components: [],
+      }
+    case 'award_above_ceiling':
+      return {
+        title: `Awarded above the ceiling: ${againstCeiling(first)}`,
+        detail:
+          'The Approved Budget for the Contract is the legal ceiling for bids. Foreign-assisted contracts may follow their lender’s rules.',
+        components: [],
+      }
+    case 'near_ceiling':
+      return {
+        title: `Awarded at ${againstCeiling(first)}`,
+        detail:
+          'A winning price at 99% or more of the maximum allowed can mean the price was known in advance. Many contracts are priced close to it for ordinary reasons.',
+        components: [],
+      }
+    case 'few_bidders':
+      return {
+        title: 'Only one company bid for this contract',
+        detail: 'With one bidder there was no competition on price.',
+        components: [],
+      }
+    case 'missing_data': {
+      const fields = flags.map((f) => f.field)
+      return {
+        title: `DPWH’s record leaves ${fields.length} ${verb(fields.length, 'field', 'fields')} empty: ${fields.join(', ')}`,
+        detail: 'These are normally filled once a project has started.',
+        components: [],
+      }
+    }
+    case 'no_photos':
+      return {
+        title: 'DPWH’s record has no photos of this project',
+        detail: 'Started projects of 2020 or later normally have geotagged photos on record.',
         components: [],
       }
   }

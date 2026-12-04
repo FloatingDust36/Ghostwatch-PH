@@ -77,15 +77,16 @@ class Chain:
         )
 
     def look(self, system: str, text: str, pictures: list[bytes]) -> tuple[dict, str]:
-        """A vision model's JSON answer about PNG `pictures` (the satellite check, ADR 0051):
-        (the answer, "provider/model")."""
+        """A vision model's JSON answer about `pictures`, PNG or JPEG (the photo review, ADR
+        0069): (the answer, "provider/model")."""
         import base64
 
         content: list[dict] = [{"type": "text", "text": text}]
         for picture in pictures:
             encoded = base64.b64encode(picture).decode("ascii")
+            kind = "jpeg" if picture.startswith(b"\xff\xd8") else "png"
             content.append(
-                {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{encoded}"}}
+                {"type": "image_url", "image_url": {"url": f"data:image/{kind};base64,{encoded}"}}
             )
 
         def parse(message: dict) -> dict:

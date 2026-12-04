@@ -27,6 +27,16 @@ def text_inside(path: Path) -> str | None:
     return text if len(text.strip()) >= MIN_TEXT else None
 
 
+def page_texts(path: Path) -> list[str] | None:
+    """The PDF's own text, page by page (its first pages), or None when it is a scan."""
+    try:
+        reader = PdfReader(path)
+        texts = [page.extract_text() or "" for page in reader.pages[:MAX_PAGES]]
+    except (PdfReadError, OSError, ValueError) as error:
+        raise Unreadable(f"the PDF can't be opened: {error}") from error
+    return texts if len("\n".join(texts).strip()) >= MIN_TEXT else None
+
+
 def page_count(path: Path) -> int:
     """How many pages the OCR reads (at most MAX_PAGES)."""
     try:

@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from ghostwatch_api.auth import staff_member
 from ghostwatch_api.changes import source_record, what_changed
 from ghostwatch_api.projects import projects
+from ghostwatch_api.site_photos import read_list
 from ghostwatch_api.supabase import Supabase, SupabaseError
 from ghostwatch_api.working import MAX_IMPORT_BYTES, import_answer
 
@@ -56,6 +57,12 @@ class Record(BaseModel):
     page: int = Field(default=0, ge=0)
     page_done: int = Field(default=0, ge=0)
     page_size: int = Field(default=0, ge=0, le=MAX_PAGE)
+
+
+class Photos(BaseModel):
+    contract_id: str = Field(pattern=r"^[A-Za-z0-9-]{1,40}$")
+    # The `images` of every page of DPWH's answer for the project's photos, as received.
+    images: list[Any] = Field(max_length=2000)
 
 
 class Stop(BaseModel):
@@ -220,6 +227,17 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
             "likely": likely,
             "done": len(done),
         }
+
+    @app.post("/dpwh/fetch/photos")
+    def photos(
+        body: Photos, x_ghostwatch_fetch_key: Annotated[str | None, Header()] = None
+    ) -> dict:
+        """A listed project's photo list, as DPWH answered it: kept with the project for its run
+        (ADR 0069)."""
+        fetch_of(x_ghostwatch_fetch_key)
+        kept = read_list(body.images)
+        stored = db.rpc("set_photos", {"p_contract_id": body.contract_id.upper(), "p_photos": kept})
+        return {"kept": len(kept) if stored else 0}
 
     @app.post("/dpwh/fetch/record")
     def record(body: Record, key: Key = None) -> dict:

@@ -1,4 +1,11 @@
-import { NO_BARANGAY, NO_MUNICIPALITY, NO_PIN, NO_PROVINCE, NO_REGION } from './format'
+import {
+  NO_BARANGAY,
+  NO_MUNICIPALITY,
+  NO_PIN,
+  NO_PROVINCE,
+  NO_REGION,
+  RED_FLAG_CODES,
+} from './format'
 import type { Project, Projects, Sites } from './format'
 import type { PublicData } from './publicData'
 
@@ -71,6 +78,9 @@ export async function withPublished(data: PublicData, published: Published[]): P
   }
 
   const { lookups } = data.manifest
+  // A project processed today can carry a red flag the map's files were built without: the
+  // newer codes join the list in their own order, so each keeps its place as its bit.
+  for (const code of RED_FLAG_CODES.slice(lookups.red_flags.length)) lookups.red_flags.push(code)
   const count = allIds.length
   const old = data.projects
   const projects: Projects = {

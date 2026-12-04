@@ -7,7 +7,6 @@ import type { DocumentFinding } from '../api/documents'
 import type { TrackedReport } from '../api/reports'
 import { STATUS_LABELS } from '../api/reports'
 import type { Barangay, PublicData, RedFlagCode } from '../data'
-import { DOCUMENT_FLAG_LABELS } from '../format/documentFlags'
 import { contractorName, pesoShort, statusText } from '../format/record'
 import { documentName, explainRedFlags, RED_FLAG_CHECKS, RED_FLAG_LABELS } from '../format/redFlags'
 import {
@@ -314,7 +313,7 @@ export async function getProject(ctx: ToolContext, contractId: string) {
           : findings.map((d) => ({
               document: documentName(d.doc_type),
               status: d.status,
-              differences: d.red_flags.map((f) => DOCUMENT_FLAG_LABELS[f.code] ?? f.code),
+              differences: d.red_flags.map((f) => `${f.title}: ${f.why} (page ${f.page})`),
             })),
     published_reports: reports,
   }

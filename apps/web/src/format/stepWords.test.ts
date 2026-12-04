@@ -13,13 +13,7 @@ import {
 
 describe('the stages', () => {
   it('are the five a run goes through, in order', () => {
-    expect(STAGE_PLAN.map((s) => s.key)).toEqual([
-      'record',
-      'ai',
-      'satellite',
-      'documents',
-      'draft',
-    ])
+    expect(STAGE_PLAN.map((s) => s.key)).toEqual(['record', 'ai', 'photos', 'documents', 'draft'])
   })
 
   it('puts each recorded step in its stage, under a plain name', () => {
@@ -37,7 +31,7 @@ describe('stageFromDoing', () => {
   it('names the stage from what the page is doing now', () => {
     expect(stageFromDoing('checking the record')).toBe('record')
     expect(stageFromDoing('the AI is reviewing the whole record')).toBe('ai')
-    expect(stageFromDoing('comparing satellite pictures of the site')).toBe('satellite')
+    expect(stageFromDoing('loading photo 1 of 4')).toBe('photos')
     expect(stageFromDoing('fetching the notice of award')).toBe('documents')
     expect(stageFromDoing('reading the contract agreement, page 3 of 4')).toBe('documents')
     expect(stageFromDoing('asking the AI about the advertisement')).toBe('documents')
@@ -60,8 +54,8 @@ describe('plainSummary', () => {
   })
 
   it('writes flag codes in words, and leaves other words alone', () => {
-    expect(plainSummary('1 difference (doc_wrong_type)')).toBe(
-      '1 difference (Not the document its link says)',
+    expect(plainSummary('2 red flags: few_bidders, no_photos')).toBe(
+      '2 red flags: Only one bidder, No site photos',
     )
     expect(plainSummary('6 red flags: location_mismatch')).toBe(
       '6 red flags: Location labels disagree',

@@ -1,5 +1,5 @@
 import type { PublishedEntry } from '../data'
-import type { DocumentFinding, DocumentFlag } from './documents'
+import type { DocumentFinding, DocumentNote } from './documents'
 import { API_URL } from './reports'
 import type { ReportStatus } from './reports'
 
@@ -108,7 +108,7 @@ export const REJECT_REASONS: Record<RejectReason, string> = {
 export type WorkingState = 'ready' | 'queued' | 'running' | 'draft' | 'failed' | 'published'
 export type Comparison = 'new' | 'changed' | 'unchanged'
 export type DocType = DocumentFinding['doc_type']
-export type ReviewStatus = 'new' | 'reviewed' | 'dismissed' | 'escalated'
+export type ReviewStatus = 'new' | 'accepted' | 'dismissed'
 
 export interface WorkingItem {
   contract_id: string
@@ -179,10 +179,10 @@ export type DraftDocument = Omit<
   status: DocumentFinding['status'] | 'not_fetched'
   reason?: string
   read_from?: string
-  /** What the AI read, each with the passage it was read from. */
-  facts?: Record<string, { value: string | number; quote: string }>
+  /** How many pages the AI was shown. */
+  pages?: number
   reader?: string | null
-  red_flags?: (DocumentFlag & { by?: 'ai' | 'rules' })[]
+  red_flags?: DocumentNote[]
   checked_at?: string
 }
 
@@ -211,17 +211,14 @@ export interface WorkingProject {
     steps: RunStep[]
   } | null
   reviews: Record<string, Review>
-  /** Each fact's check, by `doc_type:fact`. */
-  fact_checks: Record<string, FactVerdict>
   uploaded_documents: DocType[]
   worker_seen_at: string | null
 }
 
-export type FactVerdict = 'right' | 'wrong'
-
 /** What a run does next (the API decides; the page only follows). */
 export type RunNext =
-  | { step: 'record' | 'review' | 'satellite' | 'finish' | 'done' | 'stopped' }
+  | { step: 'record' | 'review' | 'finish' | 'done' | 'stopped' }
+  | { step: 'photos'; photos: { url: string }[] }
   | { step: 'document'; doc_type: DocType }
   | { step: 'read_pages'; doc_type: DocType; pages: number }
 
@@ -334,21 +331,24 @@ export function staffApi(token: string, fetcher = fetch) {
         `/staff/projects/${encodeURIComponent(id)}/reviews`,
         { flag_key: flagKey, status, note },
       ),
+    /** A page of a reviewed document, from the same file the review read. */
+    documentPage: async (id: string, docType: DocType, index: number) =>
+      (
+        await send(
+          'GET',
+          `/staff/projects/${encodeURIComponent(id)}/documents/${docType}/pages/${index}`,
+        )
+      ).blob(),
     publishProject: (id: string) =>
       call<{ status: string }>('POST', `/staff/projects/${encodeURIComponent(id)}/publish`),
-    checkFact: (id: string, docType: DocType, fact: string, verdict: FactVerdict) =>
-      call<{ fact: string; verdict: FactVerdict }>(
-        'POST',
-        `/staff/projects/${encodeURIComponent(id)}/facts`,
-        { doc_type: docType, fact, verdict },
-      ),
     // Runs, driven by this page (ADR 0031).
     takeRun: () =>
       call<{ run: { run_id: number; contract_id: string } | null }>('POST', '/staff/runs/take'),
     nextStep: (run: number) => call<RunNext>('GET', `/staff/runs/${run}/next`),
     runRecord: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/record`),
     runReview: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/review`),
-    runSatellite: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/satellite`),
+    runPhotos: (run: number, pictures: string[]) =>
+      call<RunNext>('POST', `/staff/runs/${run}/photos`, { pictures }),
     runDocument: (run: number, docType: DocType) =>
       call<RunNext>('POST', `/staff/runs/${run}/documents/${docType}`),
     runPage: async (run: number, docType: DocType, index: number) =>

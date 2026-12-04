@@ -161,6 +161,73 @@ def flatten(response: Any) -> dict:
     return record
 
 
+# A project's statuses once work has started, and the first year DPWH's photos are normally there.
+STARTED = ("On-Going", "Completed", "Terminated")
+PHOTOS_FROM = "2020"
+
+# The fields DPWH normally fills on a started project: one left empty is a red flag.
+FILLED = (
+    ("abc", "no approved budget is recorded"),
+    ("awardAmount", "no contract amount is recorded"),
+    ("contractor", "no contractor is recorded"),
+    ("dateOfAward", "no award date is recorded"),
+    ("advertisementDate", "no advertisement date is recorded"),
+    ("bidSubmissionDeadline", "no bid deadline is recorded"),
+    ("contractEffectivityDate", "no effectivity date is recorded"),
+    ("startDate", "no start date is recorded"),
+    ("expiryDate", "no expiry date is recorded"),
+    ("bidders", "no bidder is listed"),
+    ("advertisement", "no link to the invitation to bid"),
+    ("contractAgreement", "no link to the contract agreement"),
+    ("noticeOfAward", "no link to the notice of award"),
+    ("noticeToProceed", "no link to the notice to proceed"),
+)
+
+
+def data_gaps(record: dict) -> list[dict]:
+    """What DPWH's record (flattened) leaves empty, zero, or never marked, each by its field, in
+    plain words. `flag` names the red flag a gap raises (ADR 0069): a field DPWH normally fills on
+    a started project (`missing_data`), or no photos on a started project of 2020 or later
+    (`no_photos`). The others, fields DPWH never fills or a project not yet started, raise none."""
+    gaps: list[dict] = []
+
+    def empty(value: Any) -> bool:
+        return value is None or value == [] or (isinstance(value, str) and not value.strip())
+
+    def gap(field: str, note: str, flag: str | None = None) -> None:
+        gaps.append({"field": field, "note": note, "flag": flag})
+
+    status = record.get("status")
+    started = status in STARTED
+    if status != "For Procurement":
+        for field, note in FILLED:
+            if empty(record.get(field)):
+                gap(field, note, "missing_data" if started else None)
+    if status == "Completed" and empty(record.get("completionDate")):
+        gap("completionDate", "marked completed, with no completion date", "missing_data")
+    if status != "For Procurement" and not record.get("totalImages"):
+        recent = str(record.get("infraYear") or "") >= PHOTOS_FROM
+        gap("totalImages", "no photos of the project", "no_photos" if started and recent else None)
+    if not record.get("amountPaid"):
+        gap("amountPaid", "no amount paid is recorded (it is 0 or empty)")
+    if status in ("Terminated", "Not Yet Started") and empty(record.get("nysReason")):
+        gap("nysReason", "no reason is recorded")
+    for field, what in (
+        ("programOfWork", "program of work"),
+        ("engineeringDesign", "engineering design"),
+    ):
+        if empty(record.get(field)):
+            gap(field, f"no link to the {what}")
+    if not record.get("isVerifiedByDpwh"):
+        gap("isVerifiedByDpwh", "not marked as verified by DPWH")
+    points = [c.get("coordinates") or {} for c in record.get("components") or []]
+    if any(p.get("latitude") is not None for p in points) and not any(
+        p.get("locationVerified") for p in points
+    ):
+        gap("components[].coordinates.locationVerified", "no location is marked verified")
+    return gaps
+
+
 def _normal(value: Any, key: str = "") -> Any:
     """One way of writing each value, whether it came from the API's JSON or the snapshot."""
     if value is None or isinstance(value, bool):

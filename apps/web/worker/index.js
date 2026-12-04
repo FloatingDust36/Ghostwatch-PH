@@ -4,6 +4,7 @@
  *
  *   GET /dpwh/list?page=N&limit=M   a page of DPWH's project list
  *   GET /dpwh/record/{contractId}   one project's record
+ *   GET /dpwh/images/{contractId}?page=N   a page of one project's photo list
  *
  * Every request needs a fetch key (header X-GhostWatch-Fetch-Key) that GhostWatch's API issued to
  * a signed-in administrator, and is checked with the API. The Worker asks DPWH politely (ADR
@@ -105,6 +106,16 @@ export default {
     const record = url.pathname.match(/^\/dpwh\/record\/([^/]+)$/)
     if (record && CONTRACT_ID.test(decodeURIComponent(record[1]))) {
       return ask(`/projects/${encodeURIComponent(decodeURIComponent(record[1]))}`)
+    }
+    const images = url.pathname.match(/^\/dpwh\/images\/([^/]+)$/)
+    if (images && CONTRACT_ID.test(decodeURIComponent(images[1]))) {
+      const page = Number(url.searchParams.get('page') ?? 1)
+      if (!Number.isInteger(page) || page < 1 || page > 20) {
+        return reply(400, { stop: 'Not a page of photos.' })
+      }
+      return ask(
+        `/projects/${encodeURIComponent(decodeURIComponent(images[1]))}/images?page=${page}`,
+      )
     }
     return reply(404, { stop: 'Not a fetch address.' })
   },

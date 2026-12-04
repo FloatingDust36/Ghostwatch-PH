@@ -85,6 +85,12 @@ test('one button fetches new projects from DPWH into the Import Project tab', as
         },
       })
     })
+    // Each listed project's photo list (empty here: the review's choosing is tested in apps/api).
+    await page.route('**/dpwh/images/*', (route) =>
+      route.fulfill({
+        json: { status: 200, code: 'SUCCESS', data: { images: [], pagination: { totalPages: 1 } } },
+      }),
+    )
     await page.route('**/dpwh/record/*', async (route) => {
       note(route)
       const contractId = new URL(route.request().url()).pathname.split('/').pop()!
@@ -234,6 +240,12 @@ test('Pause stops before the next request and says so; Resume goes on with it', 
         },
       })
     })
+    // Each listed project's photo list (empty here: the review's choosing is tested in apps/api).
+    await page.route('**/dpwh/images/*', (route) =>
+      route.fulfill({
+        json: { status: 200, code: 'SUCCESS', data: { images: [], pagination: { totalPages: 1 } } },
+      }),
+    )
     await page.route('**/dpwh/record/*', async (route) => {
       asked.push('record')
       const contractId = new URL(route.request().url()).pathname.split('/').pop()!

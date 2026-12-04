@@ -75,8 +75,6 @@ async function asFetched(contractId: string, actor: string) {
     })
     expect(answer.ok, `${path}: ${answer.status}`).toBe(true)
   }
-  // What earlier runs of this test marked goes too, so nothing starts already checked.
-  await call(`fact_checks?contract_id=eq.${contractId}`, { method: 'DELETE' })
   await call(`working_projects?contract_id=eq.${contractId}`, { method: 'DELETE' })
   await call('rpc/load_known_projects', {
     method: 'POST',
@@ -150,31 +148,27 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     })
     const trail = page.getByRole('dialog', { name: 'Steps of 21MD0026' })
     await expect(trail).toBeHidden()
-    // How it was processed is one press away: a scan, read in this browser.
-    await page.getByRole('button', { name: 'How it was processed' }).click()
+    // The process is one press away: a scan, read in this browser.
+    await page.getByRole('button', { name: 'View the Process' }).click()
     await expect(trail).toContainText('Compare with the map')
     await expect(trail).toContainText('(OCR in the browser)')
     await expect(trail).toContainText('Prepare the draft')
     await page.keyboard.press('Escape')
     await expect(trail).toBeHidden()
 
-    // A fact the AI read, checked by a person.
-    const facts = page.getByRole('region', { name: 'Check the facts' })
-    // A document with many facts starts folded: open the first one to reach its buttons.
-    const group = facts.locator('details').first()
-    await expect(group).toBeVisible()
-    if ((await group.getAttribute('open')) === null) await group.locator('summary').click()
-    const right = group.getByRole('button', { name: /is right$/ }).first()
-    await right.click()
-    await expect(right).toHaveAttribute('aria-pressed', 'true')
+    // The documents card: each reviewed document, with what the AI found in it.
+    const documents = page.getByRole('region', { name: 'Documents', exact: true })
+    await expect(documents.getByRole('link', { name: 'Open the document' }).first()).toBeVisible()
 
-    await page.getByRole('button', { name: 'Publish to the map' }).click()
+    await page.getByRole('button', { name: 'Publish to Map' }).click()
     await expect(page.getByText('This draft is on the public map')).toBeVisible({ timeout: 30_000 })
 
     await page.goto('/map?project=21MD0026')
     const card = page.getByRole('dialog').filter({ hasText: 'not findings of wrongdoing' })
     await expect(card).toContainText('21MD0026', { timeout: 30_000 })
-    await expect(card.getByRole('button', { name: /Document check/ })).toBeVisible()
+    await expect(card.getByRole('button', { name: /Document check/ })).toBeVisible({
+      timeout: 30_000,
+    })
   } finally {
     await fetch(`${SUPABASE}/auth/v1/admin/users/${account.id}`, {
       method: 'DELETE',

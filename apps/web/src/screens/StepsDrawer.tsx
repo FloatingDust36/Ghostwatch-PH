@@ -23,13 +23,10 @@ const MARKS: Record<RunStep['status'], string> = {
   skipped: '–',
 }
 
-/** A step's detail as readable text: the JSON the step kept, indented. */
-const detailText = (detail: Record<string, unknown>) => JSON.stringify(detail, null, 2)
-
 /**
  * The steps of processing one project, in a drawer that slides in from the right (as the changes
- * do), grouped into five stages (Record, AI review, Satellite, Documents, Draft): each stage with
- * its steps as they finish, opening to what they found, like a tool call, and how long each took.
+ * do), grouped into five stages (Record, AI review, Photos, Documents, Draft): each stage with
+ * its steps as they finish, each saying what it found and how long it took.
  * One bar shows how far along the run is, and says how many of the five stages are done (each
  * stage has one to four steps, shown under it). A ring turns while this project is being
  * processed; if another one is, it says so and waits. The steps are read every 1.5 seconds; the
@@ -52,7 +49,6 @@ export function StepsDrawer({
   onRunAgain: () => void
 }) {
   const [project, setProject] = useState<WorkingProject | null>(null)
-  const [step, setStep] = useState<number | null>(null)
 
   useEffect(() => {
     let live = true
@@ -94,7 +90,7 @@ export function StepsDrawer({
     const by: Record<StageKey, RunStep[]> = {
       record: [],
       ai: [],
-      satellite: [],
+      photos: [],
       documents: [],
       draft: [],
     }
@@ -217,7 +213,6 @@ export function StepsDrawer({
                 {inStage.length > 0 && (
                   <ol className={styles.steps}>
                     {inStage.map((s) => {
-                      const hasDetail = Object.keys(s.detail ?? {}).length > 0
                       const summary = plainSummary(s.summary)
                       const listed =
                         s.name === 'AI review of the record'
@@ -226,15 +221,7 @@ export function StepsDrawer({
                       const time = duration(s)
                       return (
                         <li key={s.position} data-status={s.status}>
-                          <button
-                            type="button"
-                            className={styles.step}
-                            aria-expanded={step === s.position}
-                            disabled={!hasDetail}
-                            onClick={() =>
-                              setStep((old) => (old === s.position ? null : s.position))
-                            }
-                          >
+                          <div className={styles.step}>
                             <span className={styles.mark} aria-hidden="true">
                               {MARKS[s.status]}
                             </span>
@@ -253,20 +240,8 @@ export function StepsDrawer({
                                 <span>{summary}</span>
                               )}
                             </span>
-                            <span className={styles.aside}>
-                              {time && <span className={styles.time}>{time}</span>}
-                              {hasDetail && (
-                                <span
-                                  className={styles.chevron}
-                                  data-open={step === s.position}
-                                  aria-hidden="true"
-                                />
-                              )}
-                            </span>
-                          </button>
-                          {step === s.position && hasDetail && (
-                            <pre className={styles.detail}>{detailText(s.detail)}</pre>
-                          )}
+                            <span className={styles.time}>{time}</span>
+                          </div>
                         </li>
                       )
                     })}
@@ -280,12 +255,11 @@ export function StepsDrawer({
         {retry && (
           <div className={styles.retry}>
             <p>
-              Some steps were skipped because no free model gave an answer (open a step to see why
-              each one didn’t). Running the project again tries them again; it runs every step
-              again.
+              Some steps were skipped because no free model gave an answer. Running the project
+              again tries them again; it runs every step again.
             </p>
             <button type="button" className={styles.again} onClick={onRunAgain}>
-              Run again
+              Run Again
             </button>
           </div>
         )}

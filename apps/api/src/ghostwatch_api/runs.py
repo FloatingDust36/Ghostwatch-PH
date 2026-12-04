@@ -3,33 +3,34 @@ ADR 0031). The page takes the next run, then asks what to do next until the run 
 
 - *record*: the ledger's checks on the imported record (A1), or the record as the map has it;
 - *review*: the AI's review of the whole record, beyond the rules' checks (ADR 0051);
-- *satellite*: before and after pictures of the site, compared by a vision model (ADR 0051);
-- *document*: each linked document (A14). A PDF with text inside is read here; a scan is answered
-  with its page count, the page asks for each page as a picture, reads it with OCR in the browser,
-  and sends the text back;
+- *photos*: DPWH's photos of the project, loaded by the page and reviewed by a vision model
+  (ADR 0069);
+- *document*: each linked document (A14), reviewed by a vision model from its pages and their
+  text (ADR 0070). A scan is answered with its page count; the page asks for each page as a
+  picture, reads it with OCR in the browser, and sends the text back;
 - *finish*: the draft card.
 
 Every step is recorded in Supabase as it finishes (the live trail), with the run's progress, so
 any administrator's page can carry on a run left halfway.
 """
 
+import base64
 import datetime as dt
 import hashlib
+import io
 import json
 import tempfile
 from pathlib import Path
 from typing import Annotated, Any
 
 import duckdb
-import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
 from ghostwatch_core.documents.ai import AllBusy, Chain
-from ghostwatch_core.documents.compare import check_ai_flags, compare, record_from
-from ghostwatch_core.documents.extract import DOCUMENT_NAMES, extract
+from ghostwatch_core.documents.extract import DOCUMENT_NAMES
 from ghostwatch_core.documents.fetch import Fetcher, Refused, Unavailable
 from ghostwatch_core.documents.sources import DOC_TYPES, Document, fetchable
-from ghostwatch_core.documents.text import Unreadable, page_count, page_picture, text_inside
-from ghostwatch_core.dpwh import RAW_COLUMNS
+from ghostwatch_core.documents.text import Unreadable, page_count, page_picture, page_texts
+from ghostwatch_core.dpwh import CONTRACT_ID, RAW_COLUMNS, data_gaps
 from ghostwatch_core.ledger.bidders import build_bidders
 from ghostwatch_core.ledger.components import build_components
 from ghostwatch_core.ledger.location import locate_projects
@@ -46,15 +47,16 @@ from ghostwatch_core.ledger.record import (
 )
 from ghostwatch_core.ledger.redflags import build_red_flags
 from ghostwatch_core.ledger.sites import place_components
+from PIL import Image
 from pydantic import BaseModel, Field, StringConstraints
 
 from ghostwatch_api.auth import staff_member
-from ghostwatch_api.changes import map_record, what_changed
+from ghostwatch_api.changes import what_changed
+from ghostwatch_api.document_review import review_document
 from ghostwatch_api.reference import reference
 from ghostwatch_api.review import review
-from ghostwatch_api.satellite import VISION_CHAIN, NoPictures, Sky
-from ghostwatch_api.satellite import check as satellite_check
 from ghostwatch_api.settings import ai_keys
+from ghostwatch_api.site_photos import VISION_CHAIN, choose, review_photos
 from ghostwatch_api.supabase import Supabase
 
 API = "https://api.transparency.dpwh.gov.ph/projects/"
@@ -64,12 +66,25 @@ UPLOADED = "uploaded-documents"
 PageText = Annotated[str, StringConstraints(max_length=40_000)]
 
 
+class Pictures(BaseModel):
+    """The photos the step asked for, in its order, each a JPEG in base64."""
+
+    pictures: list[Annotated[str, StringConstraints(max_length=3_000_000)]] = Field(max_length=6)
+
+
 class ReadPages(BaseModel):
     pages: list[PageText] = Field(min_length=1, max_length=8)
 
 
 def _plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def _jpeg(png: bytes) -> bytes:
+    """A page picture as a JPEG, a fifth the size."""
+    out = io.BytesIO()
+    Image.open(io.BytesIO(png)).convert("RGB").save(out, "JPEG", quality=80)
+    return out.getvalue()
 
 
 def _json(value: Any) -> Any:
@@ -81,7 +96,6 @@ class Runner:
         self.db = db
         self.fetcher = Fetcher(FOLDER)
         self.chain = Chain(keys=ai_keys())
-        self.sky = Sky()
         self.vision = Chain(keys=ai_keys(), models=VISION_CHAIN)
 
     # --- the run's state -------------------------------------------------------------------
@@ -122,8 +136,8 @@ class Runner:
             return {"step": "record"}
         if not work.get("review_done"):
             return {"step": "review"}
-        if not work.get("satellite_done"):
-            return {"step": "satellite"}
+        if not work.get("photos_done"):
+            return {"step": "photos", "photos": choose(run.get("photos") or [])}
         done = work.get("documents_done", [])
         for doc_type in DOC_TYPES:
             if doc_type not in done:
@@ -140,9 +154,9 @@ class Runner:
         work["review_done"] = True
         flags = [f["code"] for f in work["record"].get("red_flags", [])]
         try:
-            findings, model, dropped = review(
-                self.chain, run["record"], flags
-            )  # as DPWH published it
+            gaps = [g["field"] for g in work["record"].get("data_gaps", [])]
+            # The record as DPWH published it.
+            findings, model, dropped = review(self.chain, run["record"], flags, gaps)
         except AllBusy as busy:
             work["review"] = {
                 "findings": [],
@@ -163,36 +177,41 @@ class Runner:
         self.record(run, "AI review of the record", "warning" if findings else "done",
                     summary[:500], {"findings": findings})  # fmt: skip
 
-    # --- step 1c: the satellite check (ADR 0051) --------------------------------------------
+    # --- step 1c: the review of DPWH's photos (ADR 0069) -----------------------------------
 
-    def satellite(self, run: dict) -> None:
+    def review_photos(self, run: dict, pictures: list[bytes]) -> None:
         work = run["work"]
-        work["satellite_done"] = True
-        name = "Satellite check"
-        try:
-            seen = satellite_check(self.sky, self.vision, work["record"])
-        except NoPictures as why:
-            work["satellite"] = None
-            self.record(run, name, "skipped", f"Nothing to compare: {why}")
+        name = "Photo review"
+        chosen = choose(run.get("photos") or [])
+        if len(pictures) != len(chosen):
+            raise HTTPException(422, f"This step reviews exactly {len(chosen)} photos.")
+        work["photos_done"] = True
+        work["photo_review"] = None
+        if run.get("photos") is None:
+            self.record(run, name, "skipped",
+                        "Skipped: this project's photo list wasn't read; fetch it again")  # fmt: skip
             return
+        if not chosen:
+            self.record(run, name, "skipped", "DPWH has no photos of this project")
+            return
+        try:
+            findings, model, dropped = review_photos(self.vision, run["record"], chosen, pictures)
         except AllBusy as busy:
-            work["satellite"] = None
             self.record(run, name, "skipped",
                         "Skipped: none of the free vision models gave an answer; run again later",
                         {"tried": str(busy).split("; ")})  # fmt: skip
             return
-        except httpx.HTTPError as error:
-            work["satellite"] = None
-            self.record(run, name, "skipped",
-                        f"Skipped: the Planetary Computer didn't answer ({type(error).__name__})")  # fmt: skip
-            return
-        work["satellite"] = seen
-        words = {"visible": "A change is visible", "not_visible": "No change visible",
-                 "unclear": "Can't tell"}  # fmt: skip
-        summary = (f"{words[seen['change']]}: {seen['what']} (pictures from "
-                   f"{seen['before']['date']} and {seen['after']['date']}, by {seen['model']})")  # fmt: skip
-        self.record(run, name, "warning" if seen["change"] == "not_visible" else "done",
-                    summary[:500], {"satellite": seen})  # fmt: skip
+        work["photo_review"] = {"photos": chosen, "findings": findings, "model": model}
+        looked = _plural(len(chosen), "photo")
+        if findings:
+            summary = (f"{_plural(len(findings), 'thing')} to look at in {looked}, by {model}: "
+                       + "; ".join(f["title"] for f in findings))  # fmt: skip
+        else:
+            summary = f"Nothing wrong seen in {looked}, by {model}"
+        if dropped:
+            summary += f" ({_plural(dropped, 'finding')} dropped)"
+        self.record(run, name, "warning" if findings else "done", summary[:500],
+                    {"findings": findings})  # fmt: skip
 
     # --- step 1: the record ----------------------------------------------------------------
 
@@ -246,6 +265,7 @@ class Runner:
             build_red_flags(con, ref.labels)
             card = self._card(con)
             con.close()
+        card["data_gaps"] = data_gaps(run["record"])
         flags = card["red_flags"]
         codes = sorted({f["code"] for f in flags})
         run["work"] = {"record_done": True, "record": card, "documents_done": []}
@@ -299,17 +319,14 @@ class Runner:
     # --- step 2: each document -------------------------------------------------------------
 
     def _source(self, run: dict, doc_type: str) -> tuple[str, str | None]:
-        """("uploaded" | "link" | "mirror" | "blocked" | "none", the address it is read from)."""
+        """("uploaded" | "link" | "blocked" | "none", the address it is read from). A blocked
+        link is said to be blocked: no other copy is read in its place (ADR 0068)."""
         url = run["work"]["record"].get(f"{doc_type}_url")
         if doc_type in run["uploaded_documents"]:
             return "uploaded", url
         if fetchable(url):
             return "link", url
         if url:
-            published = map_record(run["contract_id"])
-            mirror = (published or {}).get(f"{doc_type}_url")
-            if fetchable(mirror):
-                return "mirror", mirror
             return "blocked", url
         return "none", None
 
@@ -329,9 +346,8 @@ class Runner:
                           "retrieved_at": item["uploaded_at"], "sha256": item["sha256"],
                           "read_from": "the PDF an administrator uploaded"}  # fmt: skip
         got = self.fetcher.get(Document(run["contract_id"], doc_type, url))
-        origin = "the mirror copy on dcs.infrawatch.ph" if how == "mirror" else "its link"
         return got.path, {"url": url, "retrieved_at": got.retrieved_at, "sha256": got.sha256,
-                          "read_from": origin}  # fmt: skip
+                          "read_from": "its link"}  # fmt: skip
 
     def _done(self, run: dict, doc_type: str, finding: dict | None, status: str, summary: str,
               detail: dict | None = None) -> None:  # fmt: skip
@@ -377,21 +393,19 @@ class Runner:
         except Unavailable as error:
             return self._unreadable(run, doc_type, base, str(error), "Couldn't be had")
         try:
-            text = text_inside(path)
-            if text is None:
+            texts = page_texts(path)
+            if texts is None:
                 pages = page_count(path)
         except Unreadable as error:
             return self._unreadable(run, doc_type, base | origin, str(error), "Couldn't be read")
-        if text is not None:
-            return self.read(run, doc_type, text, "text", base | origin)
+        if texts is not None:
+            return self.read(run, doc_type, texts, "text", base | origin)
         # A scan: the page reads it with OCR, page by page.
         run["work"].setdefault("pending", {})[doc_type] = base | origin | {"pages": pages}
         self.record(run, None)
 
     def _unreadable(self, run: dict, doc_type: str, known: dict, why: str, lead: str) -> None:
-        flag = {"code": "doc_unreadable", "field": None, "value": None, "found": why,
-                "quote": None, "by": "rules"}  # fmt: skip
-        self._done(run, doc_type, known | {"status": "unreadable", "red_flags": [flag]},
+        self._done(run, doc_type, known | {"status": "unreadable", "reason": why, "red_flags": []},
                    "warning", f"{lead}: {why}")  # fmt: skip
 
     def page(self, run: dict, doc_type: str, index: int) -> bytes:
@@ -403,38 +417,73 @@ class Runner:
         except Unreadable as error:
             raise HTTPException(404, str(error)) from error
 
-    def read(self, run: dict, doc_type: str, text: str, text_source: str, known: dict) -> None:
-        """The AI's reading of a document's text, compared with the record (A14, ADR 0030)."""
-        ref = reference(self.db)
-        record = run["work"]["record"]
+    def read(
+        self, run: dict, doc_type: str, texts: list[str], text_source: str, known: dict
+    ) -> None:
+        """The AI's review of the document: its pages as pictures, with their text (ADR 0070)."""
+        path, _ = self._file(run, doc_type)
         try:
-            reading = extract(self.chain, text, doc_type, record.get("description"))
-        except AllBusy:
+            pictures = [_jpeg(page_picture(path, k)) for k in range(len(texts))]
+        except Unreadable as error:
+            return self._unreadable(run, doc_type, known, str(error), "Couldn't be read")
+        name = DOCUMENT_NAMES[doc_type].split(" (")[0]
+        try:
+            findings, model, dropped = review_document(
+                self.vision, run["record"], doc_type, name, texts, pictures
+            )
+        except AllBusy as busy:
             return self._done(
-                run, doc_type, known | {"status": "abstained", "text_source": text_source},
-                "warning", "No free AI model could read it now (their limits); run again later",
+                run, doc_type,
+                known | {"status": "abstained", "text_source": text_source, "red_flags": []},
+                "warning", "No free vision model could read it now (their limits); run again later",
+                {"tried": str(busy).split("; ")},
             )  # fmt: skip
-        facts = record_from(record, ref.index)
-        flags = compare(doc_type, reading.facts, text, facts, ref.index)
-        flags += check_ai_flags(reading.flags, facts, ref.index)
         finding = known | {
             "status": "read",
             "text_source": text_source,
-            "reader": reading.reader,
-            "facts": reading.facts,
-            "red_flags": flags,
+            "reader": model,
+            "pages": len(texts),
+            "red_flags": findings,
             "checked_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         }
-        model = reading.reader.split("/")[-1]
         how = "OCR in the browser" if text_source == "ocr" else "its text"
         read_from = known.get("read_from", "its link")
-        if flags:
-            codes = ", ".join(sorted({f["code"] for f in flags}))
-            summary = (f"{_plural(len(flags), 'difference')} ({codes}); read from {read_from} "
-                       f"({how}) by {model}")  # fmt: skip
-        else:
-            summary = f"Agrees with the record; read from {read_from} ({how}) by {model}"
-        self._done(run, doc_type, finding, "warning" if flags else "done", summary)
+        looked = _plural(len(texts), "page")
+        lead = (f"{_plural(len(findings), 'thing')} to look at in {looked}"
+                if findings else f"Nothing wrong seen in {looked}")  # fmt: skip
+        summary = f"{lead}; read from {read_from} ({how}) by {model}"
+        if findings:
+            summary += ": " + "; ".join(f["title"] for f in findings)
+        if dropped:
+            summary += f" ({_plural(dropped, 'finding')} dropped)"
+        self._done(run, doc_type, finding, "warning" if findings else "done", summary[:500])
+
+    def draft_page(self, contract_id: str, doc_type: str, index: int) -> bytes:
+        """A page of a reviewed document, as a picture: from the same file the review read."""
+        rows = self.db.select(
+            "working_projects", {"contract_id": f"eq.{contract_id}", "select": "draft"}
+        )
+        documents = ((rows[0].get("draft") or {}) if rows else {}).get("documents") or []
+        document = next((d for d in documents if d.get("doc_type") == doc_type), None)
+        if not document or not document.get("sha256"):
+            raise HTTPException(404, "This document wasn't read.")
+        uploaded = self.db.select(
+            "uploaded_documents",
+            {"contract_id": f"eq.{contract_id}", "doc_type": f"eq.{doc_type}",
+             "select": "storage_path,sha256,uploaded_at"},
+        )  # fmt: skip
+        run = {
+            "contract_id": contract_id,
+            "uploaded_documents": {doc_type: uploaded[0]} if uploaded else {},
+            "work": {"record": {f"{doc_type}_url": document.get("url")}},
+        }
+        try:
+            path, origin = self._file(run, doc_type)
+            if origin["sha256"] != document["sha256"]:
+                raise HTTPException(409, "The file changed since it was reviewed: run it again.")
+            return _jpeg(page_picture(path, index))
+        except (Refused, Unavailable, Unreadable) as error:
+            raise HTTPException(404, f"The page isn't available: {error}") from error
 
     # --- step 3: the card ------------------------------------------------------------------
 
@@ -444,7 +493,7 @@ class Runner:
         # The AI's findings travel with the record; only those an administrator marks as holding
         # up are published (publish_project).
         entry["record"]["ai_review"] = (work.get("review") or {}).get("findings", [])
-        entry["record"]["satellite"] = work.get("satellite")
+        entry["record"]["photo_review"] = work.get("photo_review")
         documents = [work["documents"][d] for d in DOC_TYPES if d in work.get("documents", {})]
         self.record(run, "Prepare the card", "done",
                     "Draft ready: review it, then publish it to the map", {"band": entry["row"]["band"]})  # fmt: skip
@@ -497,13 +546,19 @@ def add_run_routes(app: FastAPI, db: Supabase) -> None:
             raise HTTPException(409, "That isn't the run's next step.")
         return guarded(run, lambda: runner.review_record(run))
 
-    @app.post("/staff/runs/{run_id}/satellite")
-    def satellite_step(run_id: int, request: Request) -> dict:
+    @app.post("/staff/runs/{run_id}/photos")
+    def photos_step(run_id: int, body: Pictures, request: Request) -> dict:
         staff_member(db, request, need="administrator")
         run = runner.load(run_id)
-        if runner.next_step(run) != {"step": "satellite"}:
+        if runner.next_step(run)["step"] != "photos":
             raise HTTPException(409, "That isn't the run's next step.")
-        return guarded(run, lambda: runner.satellite(run))
+        try:
+            pictures = [base64.b64decode(p, validate=True) for p in body.pictures]
+        except ValueError as error:
+            raise HTTPException(422, "A photo wasn't readable.") from error
+        if any(not p.startswith(b"\xff\xd8") for p in pictures):
+            raise HTTPException(422, "The photos come as JPEG.")
+        return guarded(run, lambda: runner.review_photos(run, pictures))
 
     @app.post("/staff/runs/{run_id}/documents/{doc_type}")
     def document(run_id: int, doc_type: str, request: Request) -> dict:
@@ -513,6 +568,14 @@ def add_run_routes(app: FastAPI, db: Supabase) -> None:
         if step != {"step": "document", "doc_type": doc_type}:
             raise HTTPException(409, "That isn't the run's next step.")
         return guarded(run, lambda: runner.document(run, doc_type))
+
+    @app.get("/staff/projects/{contract_id}/documents/{doc_type}/pages/{index}")
+    def reviewed_page(contract_id: str, doc_type: str, index: int, request: Request) -> Response:
+        staff_member(db, request, need="administrator")
+        if doc_type not in DOC_TYPES or not CONTRACT_ID.match(contract_id):
+            raise HTTPException(404, "No such document.")
+        picture = runner.draft_page(contract_id.upper(), doc_type, index)
+        return Response(picture, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
     @app.get("/staff/runs/{run_id}/documents/{doc_type}/pages/{index}")
     def page(run_id: int, doc_type: str, index: int, request: Request) -> Response:
@@ -529,11 +592,10 @@ def add_run_routes(app: FastAPI, db: Supabase) -> None:
         if not pending:
             raise HTTPException(409, "This document isn't waiting to be read.")
         known = {k: v for k, v in pending.items() if k != "pages"}
-        text = "\n".join(body.pages)
-        if len(text.strip()) < 40:
+        if len("\n".join(body.pages).strip()) < 40:
             return guarded(run, lambda: runner._unreadable(
                 run, doc_type, known, "no readable text, even by OCR", "Couldn't be read"))  # fmt: skip
-        return guarded(run, lambda: runner.read(run, doc_type, text, "ocr", known))
+        return guarded(run, lambda: runner.read(run, doc_type, body.pages, "ocr", known))
 
     @app.post("/staff/runs/{run_id}/finish")
     def finish(run_id: int, request: Request) -> dict:

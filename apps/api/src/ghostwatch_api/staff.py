@@ -41,7 +41,7 @@ AUDIT_KINDS: dict[str, list[str]] = {
         "queue_runs",
         "upload_document",
         "review_flag",
-        "check_fact",
+        "check_fact",  # no longer done; kept so older entries still show
         "publish_project",
     ],
     "team": ["set_staff", "resend_invite", "cancel_invite"],

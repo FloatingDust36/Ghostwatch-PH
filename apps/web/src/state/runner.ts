@@ -31,6 +31,23 @@ async function pictureOf(blob: Blob): Promise<HTMLCanvasElement> {
   return canvas
 }
 
+const PHOTO_PACE_MS = 1000 // between photos from DPWH's file server
+const PHOTO_SIDE = 1280
+
+/** One of DPWH's photos, loaded by this page and sent on as a smaller JPEG (base64). */
+async function sitePhoto(url: string): Promise<string> {
+  const response = await fetch(url, { referrerPolicy: 'no-referrer' })
+  if (!response.ok) throw new Error(`The photo didn’t load (${response.status}).`)
+  const bitmap = await createImageBitmap(await response.blob())
+  const scale = Math.min(1, PHOTO_SIDE / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+  return canvas.toDataURL('image/jpeg', 0.85).split(',')[1]
+}
+
 /*
  * One loop per page, shared by whatever shows its status. It keeps going when the Projects area
  * is shown again (React mounts it twice in development) or the sign-in is refreshed, so a run it
@@ -59,9 +76,15 @@ async function drive(runId: number, contractId: string) {
     } else if (step.step === 'review') {
       show({ doing: 'the AI is reviewing the whole record', contractId })
       step = await api.runReview(runId)
-    } else if (step.step === 'satellite') {
-      show({ doing: 'comparing satellite pictures of the site', contractId })
-      step = await api.runSatellite(runId)
+    } else if (step.step === 'photos') {
+      const pictures: string[] = []
+      for (const [k, photo] of step.photos.entries()) {
+        show({ doing: `loading photo ${k + 1} of ${step.photos.length}`, contractId })
+        pictures.push(await sitePhoto(photo.url))
+        await sleep(PHOTO_PACE_MS)
+      }
+      show({ doing: 'the AI is looking at the photos', contractId })
+      step = await api.runPhotos(runId, pictures)
     } else if (step.step === 'document') {
       show({ doing: `fetching the ${documentName(step.doc_type)}`, contractId })
       step = await api.runDocument(runId, step.doc_type)

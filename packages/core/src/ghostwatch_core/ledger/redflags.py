@@ -15,6 +15,7 @@ the province field ("METROPOLITAN MANILA").
 
 import duckdb
 
+from ghostwatch_core.dpwh import FILLED, data_gaps
 from ghostwatch_core.ledger.placenames import PlaceNames
 from ghostwatch_core.ledger.sites import MUNICIPAL_WATERS_M, PROVINCE_LABEL, REGION_LABEL, load
 
@@ -31,6 +32,11 @@ CODES = (
     "budget_zero",
     "completed_before_start",
     "awarded_before_advertised",
+    "award_above_ceiling",
+    "near_ceiling",
+    "few_bidders",
+    "missing_data",
+    "no_photos",
 )
 
 
@@ -123,8 +129,32 @@ def component_flags(row: tuple, check: LabelCheck) -> list[tuple]:
     return flags
 
 
+# The raw columns the gap flags read.
+GAP_COLUMNS = (
+    "contractId", "status", "infraYear", "totalImages", "completionDate",
+    *(field for field, _ in FILLED),
+)  # fmt: skip
+
+
+def gap_flags(con: duckdb.DuckDBPyConnection) -> list[tuple]:
+    """The red flags for what DPWH leaves empty (ADR 0069), one a missing field."""
+    columns = ", ".join(f'"{c}"' for c in GAP_COLUMNS)
+    cursor = con.execute(f"select {columns} from raw")
+    rows: list[tuple] = []
+    while batch := cursor.fetchmany(20_000):
+        for values in batch:
+            record = dict(zip(GAP_COLUMNS, values, strict=True))
+            rows.extend(
+                (record["contractId"], None, gap["flag"], gap["field"], None, None)
+                for gap in data_gaps(record)
+                if gap["flag"]
+            )
+    return rows
+
+
 def build_red_flags(con: duckdb.DuckDBPyConnection, check: LabelCheck) -> dict:
-    """Add `red_flags` to `projects` (from `raw`, `projects`, and the placed `components`).
+    """Add `red_flags` to `projects` (from `raw`, `projects`, `bidders`, and the placed
+    `components`).
     Returns the build report's count for each code."""
     rows: list[tuple] = []
 
@@ -154,6 +184,21 @@ def build_red_flags(con: duckdb.DuckDBPyConnection, check: LabelCheck) -> dict:
         "date_of_award::varchar, 'advertisementDate ' || advertisement_date::varchar "
         "from projects where date_of_award < advertisement_date"
     )
+    # The ceiling is the Approved Budget for the Contract (RA 9184 Sec. 31).
+    project_flags(
+        "select contract_id, 'award_above_ceiling', 'awardAmount', award_amount::varchar, "
+        "'abc ' || abc::varchar from projects where abc > 0 and award_amount > abc"
+    )
+    project_flags(
+        "select contract_id, 'near_ceiling', 'awardAmount', award_amount::varchar, "
+        "'abc ' || abc::varchar from projects "
+        "where abc > 0 and award_amount >= abc * 0.99 and award_amount <= abc"
+    )
+    project_flags(
+        "select contract_id, 'few_bidders', 'bidders[]', '1', null "
+        "from bidders group by contract_id having count(*) = 1"
+    )
+    rows.extend(gap_flags(con))
     for contract_id, *row in con.execute(
         "select contract_id, position, latitude, longitude, province_label, region_label, "
         "psgc_barangay, psgc_municipality, psgc_province, psgc_region, placed_by, water_m "

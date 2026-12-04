@@ -3,6 +3,7 @@
 an empty test schema and no test photos, and leaves its own behind for the browser tests.
 """
 
+import base64
 import copy
 import itertools
 import json
@@ -79,7 +80,35 @@ class RecordedChain:
         return copy.deepcopy(self.answer), self.reader
 
     def look(self, system: str, text: str, pictures: list[bytes]):
-        return {"change": "visible", "what": "A new structure stands at the center."}, self.reader
+        if system.startswith("You review one document"):
+            return copy.deepcopy(PAGES), self.reader
+        return copy.deepcopy(SEEN), self.reader
+
+
+# The AI's review of 24MC0100's photos, as a model might answer: one finding naming a photo it was
+# shown, and one naming a photo it wasn't.
+SEEN = {
+    "findings": [
+        {"title": "A signboard names the project", "why": "The signboard shows the contract ID.",
+         "photos": [1]},
+        {"title": "Another place", "why": "This looks like another place.", "photos": [99]},
+    ]
+}  # fmt: skip
+
+# The AI's review of a document, as a model might answer: one finding on a page it was shown, with
+# a quote the page doesn't have (so the quote is dropped), and one on a page it wasn't shown.
+PAGES = {
+    "findings": [
+        {"title": "No signature", "why": "The signature line is blank.", "page": 1,
+         "quote": "words this page does not have",
+         "fields": [{"path": "status", "value": "Completed"}]},
+        {"title": "A page nobody saw", "why": "It isn't there.", "page": 99},
+    ]
+}  # fmt: skip
+
+# DPWH's list of 24MC0100's photos, saved by an administrator in a browser (not committed).
+PHOTO_LIST = Path(__file__).parents[3] / "data" / "raw" / "dpwh-api" / "2026-12-04"
+PHOTOS = PHOTO_LIST / "24MC0100-images.json"
 
 
 # The AI's review of 24MC0100's record, as a model might answer: one finding resting on the
@@ -98,18 +127,6 @@ REVIEWED = {
          "fields": [{"path": "status", "value": "Completed"}]},
     ]
 }  # fmt: skip
-
-
-class FakeSky:
-    """Sentinel-2, as a stand-in: the same small picture for any time (no request)."""
-
-    def clearest(self, lng, lat, start, end):
-        from ghostwatch_api.satellite import Picture
-
-        return Picture(item=f"S2-{start.year}", date=end.isoformat(), cloud=3.0, url="https://x")
-
-    def png(self, picture):
-        return b"png"
 
 
 class NoFetching:
@@ -136,8 +153,10 @@ def drive(client):
                 response = client.post(f"{base}/record", headers=headers)
             elif step["step"] == "review":
                 response = client.post(f"{base}/review", headers=headers)
-            elif step["step"] == "satellite":
-                response = client.post(f"{base}/satellite", headers=headers)
+            elif step["step"] == "photos":
+                jpeg = base64.b64encode(bytes([0xFF, 0xD8]) + b" a photo").decode()
+                shown = {"pictures": [jpeg] * len(step["photos"])}
+                response = client.post(f"{base}/photos", headers=headers, json=shown)
             elif step["step"] == "document":
                 response = client.post(f"{base}/documents/{step['doc_type']}", headers=headers)
             elif step["step"] == "read_pages":
@@ -167,7 +186,6 @@ def offline(app, notice):
     """The app's runner with the AI's recorded answer and no fetching."""
     app.state.runner.chain = RecordedChain(notice["answer"], notice["reader"])
     app.state.runner.vision = app.state.runner.chain
-    app.state.runner.sky = FakeSky()
     app.state.runner.fetcher = NoFetching()
     return app.state.runner
 
@@ -212,6 +230,11 @@ def fetch_in(client, accounts, new_fetches):
         body = {"summary": {"contractId": contract_id, **summary}, "answer": answer.decode()}
         return client.post("/dpwh/fetch/record", headers=key, json=body)
 
+    def photos(contract_id: str, images: list):
+        body = {"contract_id": contract_id, "images": images}
+        return client.post("/dpwh/fetch/photos", headers=key, json=body)
+
+    send.photos = photos
     return send
 
 
@@ -229,6 +252,10 @@ def run_project(client, accounts, offline, response_for, notice, drive, fetch_in
             {"p_rows": [{"contract_id": contract_id, "fingerprint": "x"}], "p_snapshot_id": "test"},
         )
         assert fetch_in(contract_id, response_for(contract_id)).status_code == 200
+        if not PHOTOS.exists():
+            pytest.skip("24MC0100's photo list isn't saved here")
+        listed = json.loads(PHOTOS.read_text(encoding="utf-8-sig"))["data"]["images"]
+        assert fetch_in.photos(contract_id, listed).json()["kept"] == len(listed)
         pdf = {"file": ("noa.pdf", notice["pdf"], "application/pdf")}
         url = f"/staff/projects/{contract_id}/documents/notice_of_award"
         assert client.post(url, headers=admin, files=pdf).status_code == 200

@@ -16,7 +16,10 @@ describe.skipIf(!hasRealData)('openPublicData, on the real snapshot', () => {
     const data = await openPublicData(realSource())
     const { projects, sites, manifest } = data
     expect(manifest.format_version).toBe(4)
-    expect(manifest.lookups.red_flags).toEqual([...RED_FLAG_CODES])
+    // The published files may be older than the newest red flags: theirs lead the list, in order.
+    const listed = manifest.lookups.red_flags
+    expect(listed.length).toBeGreaterThanOrEqual(10)
+    expect(listed).toEqual(RED_FLAG_CODES.slice(0, listed.length))
     expect(projects.count).toBe(248_421)
     expect(projects.redFlags).toHaveLength(projects.count)
     expect(sites.count).toBe(284_202)
