@@ -25,11 +25,23 @@ def main() -> None:
     if out.exists():
         raise SystemExit(f"{out} already exists; a published snapshot is never replaced")
 
+    # A project keeps the position an earlier snapshot gave it; a new one is added at the end.
+    earlier = [
+        p
+        for p in PUBLIC.glob("v*")
+        if p.name[1:].isdigit() and (p / "ids.txt").exists() and p.name != out.name
+    ]
+    order = None
+    if earlier:
+        previous = max(earlier, key=lambda p: int(p.name[1:]))
+        order = (previous / "ids.txt").read_text(encoding="utf-8").splitlines()
+        print(f"positions kept from {previous.name}")
+
     started = time.time()
     generated_at = dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat()
     # Each project's record as the source holds it, from the raw file the ledger was built from.
     raw = HF_SNAPSHOT if HF_SNAPSHOT.exists() else None
-    manifest = fmt.write(export.build(ledger, PLACES, generated_at, raw), out)
+    manifest = fmt.write(export.build(ledger, PLACES, generated_at, raw, order), out)
     print(json.dumps(manifest["counts"], indent=2))
     print(f"wrote {out} in {time.time() - started:.0f}s")
 
