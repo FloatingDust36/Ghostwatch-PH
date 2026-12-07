@@ -90,7 +90,7 @@ def test_an_imported_project_and_its_scan_are_read_and_the_run_drafts_the_card(
 
 
 def test_a_changed_project_is_checked_whole_again_and_says_what_changed(
-    client, accounts, db, drive, offline, forget
+    client, accounts, db, drive, offline, forget, seed_published
 ):
     # 15FL0081: its components labelled SORSOGON are in Northern Samar. DPWH's record for it, with
     # only the status moved on since the map's data.
@@ -99,10 +99,7 @@ def test_a_changed_project_is_checked_whole_again_and_says_what_changed(
     now = "On-Going" if original["status"] != "On-Going" else "Completed"
     record = original | {"status": now}
     forget("15FL0081")
-    db.rpc(
-        "load_known_projects",
-        {"p_rows": [{"contract_id": "15FL0081", "fingerprint": "x"}], "p_snapshot_id": "test"},
-    )
+    seed_published("15FL0081", "x")
     db.rpc(
         "import_project",
         {

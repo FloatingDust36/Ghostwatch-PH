@@ -38,15 +38,11 @@ def test_only_administrators_see_import_run_review_and_publish(client, accounts,
 
 
 def test_a_fetched_record_joins_the_list_only_if_new_or_changed_and_says_what(
-    client, accounts, db, rows, dpwh_response, response_for, fetch_in, forget
+    client, accounts, db, rows, dpwh_response, response_for, fetch_in, forget, seed_published
 ):
     forget("24MC0100")
     # The current data knows 24MC0100 as DPWH's response has it.
-    db.rpc(
-        "load_known_projects",
-        {"p_rows": [{"contract_id": "24MC0100", "fingerprint": fingerprint(flatten(dpwh_response))}],
-         "p_snapshot_id": "test"},
-    )  # fmt: skip
+    seed_published("24MC0100", fingerprint(flatten(dpwh_response)))
     fresh = new_id()
     sha = hashlib.sha256(json.dumps(dpwh_response).encode()).hexdigest()
     before = len(rows("imports", f"select=id&sha256=eq.{sha}"))
@@ -151,7 +147,10 @@ def test_a_project_runs_is_reviewed_published_and_comes_back_when_dpwh_changes_i
         f"{public.supabase_url}/rest/v1/projects?contract_id=eq.{fresh}"
         "&select=published_entry,published_record,position"
     )
-    assert httpx.get(read, headers=anon).json() == []
+    # The map's data has the project, but nothing of this run: no card entry, no record.
+    assert httpx.get(read, headers=anon).json() == [
+        {"published_entry": None, "published_record": None, "position": None}
+    ]
 
     assert client.post(f"/staff/projects/{fresh}/publish", headers=admin).json() == {
         "status": "published"

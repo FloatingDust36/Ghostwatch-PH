@@ -71,16 +71,25 @@ async function asFetched(contractId: string, actor: string) {
   const call = async (path: string, init: RequestInit) => {
     const answer = await fetch(`${SUPABASE}/rest/v1/${path}`, {
       ...init,
-      headers: { ...admin, 'Content-Profile': 'test' },
+      headers: { ...admin, 'Content-Profile': 'test', ...(init.headers as object) },
     })
     expect(answer.ok, `${path}: ${answer.status}`).toBe(true)
   }
   await call(`working_projects?contract_id=eq.${contractId}`, { method: 'DELETE' })
-  await call('rpc/load_known_projects', {
+  // The map's data has the project: a published one, whose record was fingerprinted as 'x'.
+  const now = new Date().toISOString()
+  await call('projects', {
     method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify({
-      p_rows: [{ contract_id: contractId, fingerprint: 'x' }],
-      p_snapshot_id: 'test',
+      contract_id: contractId,
+      status: 'published',
+      source: 'huggingface',
+      fingerprint: 'x',
+      retrieved_at: now,
+      published_at: now,
+      published_fingerprint: 'x',
+      published_retrieved_at: now,
     }),
   })
   // The fetched answer itself, kept in Storage as a fetch keeps it.

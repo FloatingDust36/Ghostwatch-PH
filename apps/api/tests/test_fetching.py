@@ -35,18 +35,14 @@ def test_only_administrators_start_a_fetch_and_only_its_key_works(client, accoun
 
 
 def test_a_fetch_reads_ids_and_the_records_decide_what_joins_the_list(
-    client, accounts, db, rows, dpwh_response, response_for, new_fetches
+    client, accounts, db, rows, dpwh_response, response_for, new_fetches, seed_published
 ):
     admin = as_(accounts, "administrator")
     key = {
         "X-GhostWatch-Fetch-Key": client.post("/staff/dpwh/fetches", headers=admin).json()["key"]
     }
     known, fresh = "24MC0100", f"T{secrets.token_hex(3).upper()}"
-    db.rpc(
-        "load_known_projects",
-        {"p_rows": [{"contract_id": known, "fingerprint": fingerprint(flatten(dpwh_response))}],
-         "p_snapshot_id": "test"},
-    )  # fmt: skip
+    seed_published(known, fingerprint(flatten(dpwh_response)))
     page = {"page": 1, "total_pages": 2, "total_projects": 3,
             "projects": [summary(known), summary(fresh)]}  # fmt: skip
     # Every ID not checked before is to be fetched (order is not guaranteed).

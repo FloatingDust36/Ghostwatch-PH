@@ -5,6 +5,7 @@ an empty test schema and no test photos, and leaves its own behind for the brows
 
 import base64
 import copy
+import datetime as dt
 import itertools
 import json
 import secrets
@@ -239,7 +240,9 @@ def fetch_in(client, accounts, new_fetches):
 
 
 @pytest.fixture
-def run_project(client, accounts, offline, response_for, notice, drive, fetch_in, db, forget):
+def run_project(
+    client, accounts, offline, response_for, notice, drive, fetch_in, db, forget, seed_published
+):
     """Import the real 24MC0100 under `contract_id`, upload its real notice of award, run it the
     way the admin's page does (the real OCR text, the AI's real answer), and return the steps."""
 
@@ -247,10 +250,7 @@ def run_project(client, accounts, offline, response_for, notice, drive, fetch_in
         admin = {"Authorization": f"Bearer {accounts['tokens']['administrator']}"}
         forget(contract_id)
         # The map's data has the project, unlike this record: it is fetched as a changed one.
-        db.rpc(
-            "load_known_projects",
-            {"p_rows": [{"contract_id": contract_id, "fingerprint": "x"}], "p_snapshot_id": "test"},
-        )
+        seed_published(contract_id, "x")
         assert fetch_in(contract_id, response_for(contract_id)).status_code == 200
         if not PHOTOS.exists():
             pytest.skip("24MC0100's photo list isn't saved here")
@@ -294,6 +294,36 @@ def db() -> Supabase:
     for bucket in (ORIGINALS, PUBLISHED):
         test.remove(bucket, test.files(bucket, "test"))
     return test
+
+
+@pytest.fixture
+def seed_published(db):
+    """Make `contract_id` a published project of the map's data, with this fingerprint as the one
+    its record was published with: a fetched record is judged against it (A19)."""
+
+    def seed(contract_id: str, fingerprint: str) -> None:
+        now = dt.datetime.now(dt.UTC).isoformat()
+        db.client.post(
+            f"{db.url}/rest/v1/projects",
+            json=[
+                {
+                    "contract_id": contract_id,
+                    "status": "published",
+                    "source": "huggingface",
+                    "fingerprint": fingerprint,
+                    "retrieved_at": now,
+                    "published_at": now,
+                    "published_fingerprint": fingerprint,
+                    "published_retrieved_at": now,
+                }
+            ],
+            headers={
+                "Content-Profile": "test",
+                "Prefer": "resolution=merge-duplicates,return=minimal",
+            },
+        ).raise_for_status()
+
+    return seed
 
 
 @pytest.fixture(autouse=True)
