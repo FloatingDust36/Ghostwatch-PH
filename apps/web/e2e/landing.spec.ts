@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test'
 // The snapshot's 248,421 projects, plus any an administrator published from the admin screen
 // (the local test schema has some, from the browser and API tests).
 const ALL_PROJECTS = /24[89],\d{3}/
-// The snapshot's 38,892 with at least one red flag, plus any of those published ones with one.
-const FLAGGED = /38,[89]\d{2}/
+// The snapshot's 151,621 with at least one red flag, plus any of those published ones with one.
+const FLAGGED = /151,6\d{2}/
 // The snapshot's projects marked completed with no location in their record (25,5xx).
 const COMPLETED_NO_LOCATION = /25,[56]\d{2}/
 

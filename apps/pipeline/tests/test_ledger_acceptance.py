@@ -149,8 +149,13 @@ def test_red_flag_counts(con):  # 16
         "budget_zero": 7_266,
         "completed_before_start": 6,
         "awarded_before_advertised": 1,
+        "award_above_ceiling": 15,
+        "near_ceiling": 47_709,
+        "few_bidders": 46_848,
+        "missing_data": 163_792,
+        "no_photos": 6_913,
     }
-    assert one(con, "select count(*) from projects where len(red_flags) > 0") == 38_892
+    assert one(con, "select count(*) from projects where len(red_flags) > 0") == 151_621
 
 
 def test_provenance_and_the_raw_file(con):

@@ -147,23 +147,27 @@ def test_a_project_runs_is_reviewed_published_and_comes_back_when_dpwh_changes_i
     # Nothing is public before Publish.
     public = settings()
     anon = {"apikey": public.supabase_publishable_key, "Accept-Profile": "test"}
-    read = f"{public.supabase_url}/rest/v1/published_projects?contract_id=eq.{fresh}"
+    read = (
+        f"{public.supabase_url}/rest/v1/projects?contract_id=eq.{fresh}"
+        "&select=published_entry,published_record,position"
+    )
     assert httpx.get(read, headers=anon).json() == []
-    received = f"{public.supabase_url}/rest/v1/published_records?contract_id=eq.{fresh}"
-    assert httpx.get(received, headers=anon).json() == []
 
     assert client.post(f"/staff/projects/{fresh}/publish", headers=admin).json() == {
         "status": "published"
     }
     shown = httpx.get(read, headers=anon).json()
     # DPWH's answer goes public with the project, exactly as received.
-    assert httpx.get(received, headers=anon).json()[0]["record"] == response_for(fresh).decode()
+    assert shown[0]["published_record"] == response_for(fresh).decode()
+    # The project takes a place in the map's files, after the ones already given.
+    assert shown[0]["position"] >= 0
+    entry = shown[0]["published_entry"]
     # The AI's finding an administrator checked is on the public card.
-    assert [f["key"] for f in shown[0]["entry"]["record"]["ai_review"]] == ["ai:1"]
+    assert [f["key"] for f in entry["record"]["ai_review"]] == ["ai:1"]
     # Nothing in the photos was accepted: neither the finding nor the photos are public.
-    assert shown[0]["entry"]["record"]["photo_review"] is None
-    assert shown[0]["entry"]["row"]["band"] == 1  # one kind of red flag
-    assert shown[0]["entry"]["row"]["award"] == 2885000.01
+    assert entry["record"]["photo_review"] is None
+    assert entry["row"]["band"] == 1  # one kind of red flag
+    assert entry["row"]["award"] == 2885000.01
     findings = httpx.get(
         f"{public.supabase_url}/rest/v1/document_findings?contract_id=eq.{fresh}", headers=anon
     ).json()

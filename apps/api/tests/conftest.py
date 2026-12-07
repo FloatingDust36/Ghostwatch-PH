@@ -286,6 +286,11 @@ def db() -> Supabase:
         f"{test.url}/rest/v1/working_projects?contract_id=not.is.null",
         headers={"Content-Profile": "test"},
     ).raise_for_status()
+    # And the projects published by an earlier run (their sites go with them).
+    test.client.delete(
+        f"{test.url}/rest/v1/projects?contract_id=not.is.null",
+        headers={"Content-Profile": "test"},
+    ).raise_for_status()
     for bucket in (ORIGINALS, PUBLISHED):
         test.remove(bucket, test.files(bucket, "test"))
     return test

@@ -56,10 +56,11 @@ export function gather(published: PublishedRow[], documents: DocumentRow[]): Pro
 
 export async function processingReports(project?: string): Promise<ProcessingReport[]> {
   let published = supabase()
-    .from('published_projects')
+    .from('projects')
     .select(
-      'contract_id, published_at, ai_review:entry->record->ai_review, photo_review:entry->record->photo_review',
+      'contract_id, published_at, ai_review:published_entry->record->ai_review, photo_review:published_entry->record->photo_review',
     )
+    .not('published_entry', 'is', null)
     .order('published_at', { ascending: false })
     .limit(MOST)
   let documents = supabase()
