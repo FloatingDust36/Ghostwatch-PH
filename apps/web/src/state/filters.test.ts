@@ -65,7 +65,7 @@ describe.skipIf(!hasRealData)('filters in links, with the real lookups', () => {
 
   it('offers every red flag by its short name', () => {
     const options = filterOptions(data.manifest).redFlags
-    expect(options).toHaveLength(10)
+    expect(options).toHaveLength(15)
     expect(options[flag('far_offshore')].label).toBe('Coordinates far out at sea')
   })
 
@@ -91,7 +91,7 @@ describe.skipIf(!hasRealData)('matches, on the real projects', () => {
       count({ ...NO_FILTERS, groups: [group('Roads'), group('Flood Control and Drainage')] }),
     ).toBe(121_952)
     expect(count({ ...NO_FILTERS, groups: [group('Roads')], regions: [REGION_III] })).toBe(8_488)
-    expect(count({ ...NO_FILTERS, groups: [group('Roads')], bands: [1] })).toBe(10_669)
+    expect(count({ ...NO_FILTERS, groups: [group('Roads')], bands: [1] })).toBe(48_627)
   })
 
   it('matches a region by where sites are, showing only those sites', async () => {
@@ -113,7 +113,7 @@ describe.skipIf(!hasRealData)('matches, on the real projects', () => {
       redFlags: [flag('far_offshore')],
     })
     expect(m.projects[(await realProject('22FC0015')).index]).toBe(1)
-    expect(count({ ...NO_FILTERS, bands: [1] })).toBe(38_892)
+    expect(count({ ...NO_FILTERS, bands: [1] })).toBe(151_621)
   })
 
   it('toggles an option in and out', () => {

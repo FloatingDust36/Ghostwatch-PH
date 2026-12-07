@@ -20,7 +20,7 @@ describe.skipIf(!hasRealData)('CardDetails, on real projects', () => {
   it('opens "Red flags" with each one in plain language (24MC0100)', async () => {
     await setup('24MC0100')
     const button = screen.getByRole('button', { name: /Red Flags/ })
-    expect(button).toHaveTextContent('2')
+    expect(button).toHaveTextContent('4')
     expect(button).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')

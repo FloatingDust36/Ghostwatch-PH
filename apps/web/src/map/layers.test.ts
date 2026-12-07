@@ -55,14 +55,14 @@ describe.skipIf(!hasRealData)('column height, by kinds of red flag', () => {
   it('counts each kind once, however many components raise it', async () => {
     expect(await kindsOf('19C00039')).toBe(0)
     expect(await kindsOf('22FC0015')).toBe(1)
-    expect(await kindsOf('24MC0100')).toBe(1) // 6 entries, one kind
-    expect(await kindsOf('15BD0114')).toBe(3) // 36 entries, three kinds
+    expect(await kindsOf('24MC0100')).toBe(3) // 18 entries, three kinds
+    expect(await kindsOf('15BD0114')).toBe(4) // four kinds
   })
 
   it('keeps projects with no red flags low but visible, and rises one step per kind', async () => {
     expect(columnHeight(await kindsOf('19C00039'))).toBe(30)
     expect(columnHeight(await kindsOf('22FC0015'))).toBe(30 + METERS_PER_KIND)
-    expect(columnHeight(await kindsOf('15BD0114'))).toBe(30 + 3 * METERS_PER_KIND)
+    expect(columnHeight(await kindsOf('15BD0114'))).toBe(30 + 4 * METERS_PER_KIND)
   })
 })
 
@@ -75,17 +75,17 @@ describe.skipIf(!hasRealData)('hex values, on real projects', () => {
     return out
   }
 
-  it('compares with every pinned project: 5,279 kinds of red flag over 214,747', () => {
+  it('compares with every pinned project: 155,941 kinds of red flag over 214,747', () => {
     const { average } = mappedSites(data.sites, data.projects)
-    expect(average).toBeCloseTo(5_279 / 214_747)
+    expect(average).toBeCloseTo(155_941 / 214_747)
     expect(hexPerProject([], flags(), average)).toBeCloseTo(average)
   })
 
-  it('keeps an area of projects with no red flags calm, and the 19 with three kinds high', () => {
+  it('keeps an area of projects with no red flags calm, and the 13,218 with three kinds high', () => {
     const { average } = mappedSites(data.sites, data.projects)
     expect(hexPerProject(withKinds(0).slice(0, 5), flags(), average)).toBeLessThan(average)
     const three = withKinds(3)
-    expect(three).toHaveLength(19)
+    expect(three).toHaveLength(13_218)
     expect(hexPerProject(three, flags(), average)).toBeGreaterThan(average * 2)
   })
 
@@ -93,13 +93,13 @@ describe.skipIf(!hasRealData)('hex values, on real projects', () => {
     const { average } = mappedSites(data.sites, data.projects)
     const few = [...withKinds(0).slice(0, 4), withKinds(1)[0]] // 5 projects, 1 kind
     expect(hexPerProject(few, flags(), average)).toBeLessThan(average * 1.5)
-    const many = [...withKinds(0).slice(0, 150), ...withKinds(1).slice(0, 150)] // 300, 150 kinds
+    const many = withKinds(3).slice(0, 300) // 300 projects, 3 kinds each
     expect(hexPerProject(many, flags(), average)).toBeGreaterThan(average * 2)
   })
 
   it('grows height with the kinds of red flag, compressed', async () => {
     const two = [(await realProject('22FC0015')).index, (await realProject('15BD0114')).index]
-    expect(hexHeight(two, data.projects.redFlags)).toBe(2) // 1 + 3 kinds
+    expect(hexHeight(two, data.projects.redFlags)).toBeCloseTo(Math.sqrt(5)) // 1 + 4 kinds
     expect(hexHeight([(await realProject('19C00039')).index], data.projects.redFlags)).toBe(0)
   })
 })

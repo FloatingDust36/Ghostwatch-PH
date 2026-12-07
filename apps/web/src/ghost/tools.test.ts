@@ -87,7 +87,7 @@ describe.skipIf(!hasRealData)("Ghost's tools, on the real data", () => {
     const project = await getProject(ctx, '24mc0100')
     expect(project.contract_id).toBe('24MC0100')
     expect(project.band).toBe('Worth a closer look')
-    expect(project.red_flags[0].what).toContain('CAPIZ')
+    expect(project.red_flags.some((f) => f.what.includes('CAPIZ'))).toBe(true)
     expect(project.processing_findings).toBe('Could not be loaded')
     await expect(getProject(ctx, 'ZZ999999')).rejects.toThrow(ToolError)
   })

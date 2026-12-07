@@ -40,11 +40,11 @@ describe.skipIf(!hasRealData)('the table rows, on the real projects', () => {
     expect(tableRows(data.projects.count, kept.projects)).toHaveLength(24_927)
   })
 
-  it('puts the most red flags first by default: the 19 with three kinds', () => {
+  it('puts the most red flags first by default: the one with six kinds, then the 85 with five', () => {
     const rows = sortRows(tableRows(data.projects.count, null), DEFAULT, values)
-    expect(Array.from(rows.subarray(0, 19), kinds)).toEqual(Array(19).fill(3))
-    expect(kinds(rows[19])).toBe(2)
-    expect(rows[0]).toBeLessThan(rows[1]) // ties keep the contract ID order
+    expect(Array.from(rows.subarray(0, 86), kinds)).toEqual([6, ...Array(85).fill(5)])
+    expect(kinds(rows[86])).toBe(4)
+    expect(rows[1]).toBeLessThan(rows[2]) // ties keep the contract ID order
   })
 
   it('sorts by amount either way, with projects missing one last', () => {

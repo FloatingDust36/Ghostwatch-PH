@@ -16,29 +16,35 @@ describe.skipIf(!hasRealData)('explainRedFlags, on real projects', () => {
   })
 
   it('counts components without coordinates (15AD0157, one of one)', async () => {
-    expect(await titles('15AD0157')).toEqual(['Its component has no coordinates'])
+    expect(await titles('15AD0157')).toEqual([
+      'DPWH’s record leaves 2 fields empty: advertisement, dateOfAward',
+      'Its component has no coordinates',
+    ])
   })
 
   it('groups the same gap across components (15BD0114: 12 of 28)', async () => {
     const { project } = await realProject('15BD0114')
     const texts = explainRedFlags(project)
     expect(texts.map((t) => t.title)).toEqual([
+      'DPWH’s record leaves 5 fields empty: advertisement, contractAgreement, dateOfAward, noticeOfAward, noticeToProceed',
       '12 of 28 components have no coordinates',
       '12 of 28 components leave the province blank',
       '12 of 28 components leave the region blank',
     ])
-    expect(texts[0].components).toEqual([17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
+    expect(texts[1].components).toEqual([17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
   })
 
   it('names the province and region the coordinates are in (24MC0100)', async () => {
     const { project } = await realProject('24MC0100')
     const texts = explainRedFlags(project)
     expect(texts.map((t) => t.title)).toEqual([
+      'Only one company bid for this contract',
+      'Awarded at ₱2,885,000.01 against a ceiling of ₱2,895,000.00',
       '3 of 12 components are labelled CAPIZ, but their coordinates are in Cotabato',
       '3 of 12 components are labelled Region VI, but their coordinates are in Region XII (SOCCSKSARGEN)',
     ])
-    expect(texts[0].components).toEqual([6, 7, 8])
-    expect(texts[1].detail).toContain('names one region')
+    expect(texts[2].components).toEqual([6, 7, 8])
+    expect(texts[3].detail).toContain('names one region')
   })
 
   it('says how far out at sea, and where it is counted (22FC0015)', async () => {
@@ -50,6 +56,8 @@ describe.skipIf(!hasRealData)('explainRedFlags, on real projects', () => {
 
   it('reads stand-in dates as 1 January 1900, field by field (15Z00033)', async () => {
     expect(await titles('15Z00033')).toEqual([
+      'Only one company bid for this contract',
+      'DPWH’s record leaves 3 fields empty: advertisement, contractAgreement, dateOfAward',
       'The advertisement date is recorded as 1 January 1900',
       'The bid deadline is recorded as 1 January 1900',
     ])
