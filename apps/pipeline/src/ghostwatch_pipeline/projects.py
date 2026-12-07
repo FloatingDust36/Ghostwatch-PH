@@ -13,16 +13,31 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
+import duckdb
 import numpy as np
-from ghostwatch_core.ledger.raw import open_raw
+from ghostwatch_core.dpwh import RAW_COLUMNS, fingerprint
+from ghostwatch_core.ledger.raw import RawSnapshot, open_raw
 
-from ghostwatch_pipeline.known import fingerprints
 from ghostwatch_pipeline.paths import HF_SNAPSHOT, PUBLIC, SNAPSHOTS
 from ghostwatch_pipeline.publish import format as fmt
 from ghostwatch_pipeline.supabase import Supabase
 
+FINGERPRINT_BATCH = 5000
 PROJECTS_PER_REQUEST = 2000
 SITES_PER_REQUEST = 5000
+
+
+def fingerprints(raw: RawSnapshot) -> Iterator[list[dict]]:
+    """Every project in the raw snapshot, as {contract_id, fingerprint}, in batches."""
+    columns = ", ".join(f'"{c}"' for c in RAW_COLUMNS)
+    cursor = duckdb.connect().execute(
+        f"select {columns} from read_parquet(?) order by contractId", [str(raw.path)]
+    )
+    while rows := cursor.fetchmany(FINGERPRINT_BATCH):
+        yield [
+            {"contract_id": row[0], "fingerprint": fingerprint(dict(zip(RAW_COLUMNS, row)))}
+            for row in rows
+        ]
 
 
 def _number(value: np.generic) -> float | None:
