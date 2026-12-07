@@ -1,19 +1,29 @@
 import type { Published } from '../data/published'
 import { supabase } from './supabase'
 
+/** Supabase answers at most this many rows at a time, so the published projects are read in pages. */
+export const PAGE = 1000
+
 /**
  * Projects administrators published from the admin screen (A17, ADR 0029), read with the
- * publishable key. A failure here never stops the map: it shows its files alone.
+ * publishable key, a page at a time in their fixed order. A failure here never stops the map: it
+ * shows its files alone.
  */
 export async function publishedProjects(): Promise<Published[]> {
   try {
-    const { data, error } = await supabase()
-      .from('projects')
-      .select('contract_id, entry:published_entry')
-      .not('published_entry', 'is', null)
-      .order('contract_id')
-    if (error) return []
-    return data as unknown as Published[]
+    const all: Published[] = []
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase()
+        .from('projects')
+        .select('contract_id, entry:published_entry')
+        .not('published_entry', 'is', null)
+        .order('position')
+        .range(from, from + PAGE - 1)
+      if (error) return []
+      const page = data as unknown as Published[]
+      all.push(...page)
+      if (page.length < PAGE) return all
+    }
   } catch {
     return []
   }
