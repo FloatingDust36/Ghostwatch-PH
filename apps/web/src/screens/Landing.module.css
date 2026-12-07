@@ -1,6 +1,6 @@
 /* The home page (ADR 0039, ADR 0044): the deck's night watch. Night navy and the searchlight's
-   gold by default, sea blue and gold by day; Filipino section words over the titles; the map's
-   hexagons and the flag's sun behind (Backdrop). */
+   gold by default, sea blue and gold by day; Filipino section words over the titles; a building
+   seen through Ghost's magnifying glass behind (HoverReveal). */
 
 .inner {
   max-width: 1200px;
@@ -9,28 +9,61 @@
 }
 
 /* Section titles: heavy, as in the deck. */
+.opened h2,
 .records h2,
 .seen h2,
 .how h2,
 .flag h2 {
   margin: 0;
-  font-size: clamp(28px, 3vw, 44px);
-  line-height: 1.05;
+  font-size: clamp(30px, 3.6vw, 54px);
+  line-height: 1.04;
   font-weight: 1000;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
   color: var(--text);
 }
 
-/* --- The question, beside the country ---------------------------------------------------------- */
+/* --- The question, over the building ------------------------------------------------------------ */
 .hero {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 3vw;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  max-width: 1280px;
+  max-width: 1440px;
   min-height: calc(100vh - 80px);
   margin: 0 auto;
   padding: var(--space-7) max(var(--gutter), 5vw);
+}
+
+.say {
+  max-width: 64rem;
+}
+
+/* The opening arrives one line at a time, the highlighter last. */
+.say > * {
+  animation: rise 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.say > :nth-child(2) {
+  animation-delay: 140ms;
+}
+
+.say > :nth-child(3) {
+  animation-delay: 300ms;
+}
+
+.say > :nth-child(4) {
+  animation-delay: 440ms;
+}
+
+.say > :nth-child(5) {
+  animation-delay: 580ms;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
 }
 
 .hero h1 {
@@ -51,6 +84,15 @@
     color-mix(in srgb, var(--sun) 50%, transparent) 92%,
     transparent 92%
   );
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  animation: sweep 900ms cubic-bezier(0.3, 0.7, 0.2, 1) 900ms forwards;
+}
+
+@keyframes sweep {
+  to {
+    background-size: 100% 100%;
+  }
 }
 
 :root[data-theme='dark'] .mark {
@@ -85,133 +127,107 @@
   font-size: var(--text-lg);
 }
 
-.country {
-  margin: 0;
-  display: grid;
-  gap: var(--space-3);
-  justify-items: center;
-}
-
-.countryWaiting {
-  height: min(74vh, 720px);
-  aspect-ratio: 0.68;
-}
-
-/* A definite height; the width follows from the country's shape. */
-.country canvas {
-  height: min(74vh, 720px);
-  width: auto;
-  max-width: 100%;
-}
-
-:root[data-theme='dark'] .country canvas {
-  filter: drop-shadow(0 0 28px rgb(111 158 255 / 0.25));
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
-
-.site,
-.flagged {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 4px;
-  border-radius: 50%;
-  vertical-align: 0;
-  background: var(--accent);
-}
-
-.flagged {
-  background: var(--sun);
-}
-
 .loading {
   padding: var(--space-7) max(var(--gutter), 5vw);
   color: var(--muted);
   text-align: center;
 }
 
-/* --- What the records say: placards held up, Filipino first ------------------------------------ */
-.records {
-  padding: 72px 0 88px;
+/* --- What it is, and why: open data that is hard to read -------------------------------------- */
+.opened {
+  padding: 88px 0 8px;
 }
 
-.records h2 {
-  margin-bottom: 36px;
-}
-
-.placards {
+.openedInner {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 26px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: clamp(28px, 5vw, 88px);
+  align-items: start;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 max(var(--gutter), 5vw);
 }
 
-.placard {
-  position: relative;
-  padding: var(--space-5) var(--space-5) var(--space-4);
-  border: 3px solid var(--accent);
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: 0 8px 0 var(--accent-edge);
-  animation: held-up 700ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+.openedBody {
+  max-width: 34em;
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.6;
 }
 
-:root[data-theme='dark'] .placard {
-  border-color: color-mix(in srgb, var(--sun) 55%, var(--edge));
-  background: linear-gradient(160deg, #13244a, #0c1834);
-  box-shadow:
-    0 8px 0 #050c1f,
-    0 0 40px rgb(255 201 60 / 0.08);
-}
-
-.placard:nth-child(1) {
-  rotate: -1.4deg;
-}
-
-.placard:nth-child(2) {
-  rotate: 1deg;
-  animation-delay: 120ms;
-}
-
-.placard:nth-child(3) {
-  rotate: -0.6deg;
-  animation-delay: 240ms;
-}
-
-@keyframes held-up {
-  from {
-    opacity: 0;
-    translate: 0 40px;
-  }
-}
-
-.placard strong {
-  font-size: clamp(38px, 3.6vw, 56px);
-  font-weight: 1000;
-  line-height: 1;
-  letter-spacing: -0.02em;
+.openedBody mark {
+  font-weight: 900;
   color: var(--accent);
   background: linear-gradient(
-    transparent 60%,
-    color-mix(in srgb, var(--sun) 48%, transparent) 60%,
-    color-mix(in srgb, var(--sun) 48%, transparent) 90%,
-    transparent 90%
+    transparent 62%,
+    color-mix(in srgb, var(--sun) 50%, transparent) 62%,
+    color-mix(in srgb, var(--sun) 50%, transparent) 92%,
+    transparent 92%
   );
 }
 
-:root[data-theme='dark'] .placard strong {
+:root[data-theme='dark'] .openedBody mark {
   background: none;
   color: var(--sun);
 }
 
+.openedCtas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+/* --- What the records say: three large numbers, each under a rule of gold ---------------------- */
+.records {
+  padding: 80px 0 88px;
+}
+
+.records h2 {
+  margin-bottom: clamp(32px, 5vh, 48px);
+}
+
+.plates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(28px, 4vw, 64px);
+}
+
+.plateReveal {
+  min-width: 0;
+}
+
+.plate {
+  padding-top: var(--space-5);
+  border-top: 4px solid var(--sun);
+}
+
+.plate small {
+  font-size: 0.42em;
+  letter-spacing: -0.01em;
+}
+
+.records .inner {
+  max-width: 1360px;
+}
+
+.plate strong {
+  display: block;
+  font-size: clamp(40px, 4.4vw, 72px);
+  font-weight: 1000;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  color: var(--accent);
+}
+
+:root[data-theme='dark'] .plate strong {
+  color: var(--sun);
+  text-shadow: 0 0 56px rgb(255 201 60 / 0.3);
+}
+
 .fil {
-  margin: var(--space-4) 0 0;
+  margin: var(--space-5) 0 0;
   font-size: var(--text-lg);
   font-weight: 900;
   line-height: 1.3;
@@ -295,14 +311,80 @@
   line-clamp: 5;
 }
 
-/* --- The evidence, at night, under a slow searching beam (dark in both themes) ------------------ */
-.night {
+/* --- Two dark scenes, in both themes, under a slow searching beam ------------------------------ */
+.problem,
+.evidence {
   position: relative;
   overflow: hidden;
-  padding: 96px 0 104px;
-  background: radial-gradient(110% 90% at 80% 30%, #12224a, #060d20 70%);
   color: #fff;
   border-block: 1px solid rgb(255 255 255 / 0.06);
+}
+
+/* The problem: the number, as large as the page can hold it. */
+.problem {
+  display: grid;
+  align-items: center;
+  min-height: min(78vh, 760px);
+  padding: 80px 0;
+  background: radial-gradient(110% 90% at 80% 30%, #12224a, #060d20 70%);
+}
+
+.problemInner {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(32px, 6vw, 112px);
+  align-items: center;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 max(var(--gutter), 5vw);
+}
+
+.figure {
+  display: block;
+  font-size: clamp(130px, 19vw, 300px);
+  font-weight: 1000;
+  line-height: 0.78;
+  letter-spacing: -0.07em;
+  color: #ffc93c;
+  text-shadow:
+    0 0 90px rgb(255 201 60 / 0.35),
+    0 0 240px rgb(255 201 60 / 0.2);
+}
+
+.problemText {
+  display: grid;
+  gap: var(--space-7);
+  max-width: 40rem;
+}
+
+/* The real record, on its own. */
+.evidence {
+  padding: 80px 0 88px;
+  background: radial-gradient(110% 90% at 20% 30%, #12224a, #060d20 70%);
+}
+
+.evidenceInner {
+  position: relative;
+  display: grid;
+  gap: clamp(36px, 6vh, 64px);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 max(var(--gutter), 5vw);
+}
+
+.evidenceLead {
+  max-width: 17em;
+  margin: 0;
+  font-size: clamp(26px, 3vw, 44px);
+  line-height: 1.05;
+  font-weight: 1000;
+  letter-spacing: -0.035em;
+}
+
+.evidenceLead em {
+  font-style: normal;
+  color: #ffc93c;
 }
 
 .beam {
@@ -335,10 +417,6 @@
   }
 }
 
-.night .inner {
-  position: relative;
-}
-
 .context {
   max-width: 900px;
   margin: 0;
@@ -367,7 +445,7 @@
 
 .nightNote {
   max-width: 720px;
-  margin: var(--space-7) 0 0;
+  margin: 0;
   font-size: var(--text-lg);
   line-height: 1.55;
   color: #dfe7f7;
@@ -376,7 +454,7 @@
 /* The lit record keeps its light card in both themes: it is the evidence. */
 .record {
   max-width: 760px;
-  margin: 40px 0 0;
+  margin: 0;
   padding: var(--space-5) 28px;
   border-radius: 22px;
   background: #fffdf8;
@@ -438,7 +516,7 @@
 
 /* --- How it works: three numbered steps along a line of light ---------------------------------- */
 .how {
-  padding: 96px 0 24px;
+  padding: 88px 0 24px;
 }
 
 .flow {
@@ -590,7 +668,7 @@
 
 /* --- What a red flag is, and isn't ------------------------------------------------------------- */
 .flag {
-  padding: 96px 0 0;
+  padding: 88px 0 0;
 }
 
 .verdict {
@@ -701,7 +779,7 @@
 .call {
   position: relative;
   overflow: hidden;
-  margin-top: 104px;
+  margin-top: 88px;
   background: linear-gradient(135deg, #1d4ea3, #133a7d);
   color: #fff;
 }
@@ -714,21 +792,23 @@
 }
 
 .callInner {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 30px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 64px);
   align-items: center;
-  max-width: 1200px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 80px max(var(--gutter), 5vw) 88px;
+  padding: 88px max(var(--gutter), 5vw) 112px;
 }
 
 .call h2 {
   margin: 0;
-  font-size: clamp(52px, 6.6vw, 108px);
-  line-height: 0.95;
+  font-size: clamp(52px, 6vw, 104px);
+  line-height: 0.9;
   font-weight: 1000;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.045em;
+  text-shadow: 0 0 120px rgb(255 201 60 / 0.18);
 }
 
 .call h2 em {
@@ -738,10 +818,11 @@
 
 .call h2 small {
   display: block;
-  margin-top: var(--space-3);
-  font-size: 22px;
+  margin-top: var(--space-4);
+  font-size: clamp(20px, 1.9vw, 30px);
   letter-spacing: 0;
-  opacity: 0.85;
+  text-shadow: none;
+  opacity: 0.88;
 }
 
 .call p {
@@ -796,13 +877,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .placard,
+  .say > *,
   .beam {
     animation: none;
   }
+
+  .mark {
+    animation: none;
+    background-size: 100% 100%;
+  }
 }
 
-/* Phones and narrow windows: the country first, then the question; one column throughout. */
+/* Phones and narrow windows: one column throughout. */
 @media (max-width: 860px) {
   .hero {
     grid-template-columns: 1fr;
@@ -810,16 +896,9 @@
     padding-top: var(--space-5);
   }
 
-  .country {
-    order: -1;
-  }
-
-  .country canvas,
-  .countryWaiting {
-    height: 46vh;
-  }
-
-  .placards,
+  .plates,
+  .openedInner,
+  .problemInner,
   .callInner,
   .flow,
   .verdict {
@@ -842,5 +921,14 @@
   .beam {
     left: 30%;
     width: 60vw;
+  }
+
+  .problem {
+    min-height: 0;
+    padding: 72px 0;
+  }
+
+  .figure {
+    font-size: clamp(130px, 44vw, 220px);
   }
 }

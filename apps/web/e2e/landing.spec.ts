@@ -13,9 +13,6 @@ test('the home page asks where the projects are, with the records’ own numbers
 }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'Nasaan ang proyekto?' })).toBeVisible()
-  await expect(page.getByRole('img', { name: /drawn from DPWH's records/ })).toBeVisible({
-    timeout: 20_000,
-  })
   const records = page.getByRole('region', { name: 'What the records say' })
   await expect(records).toContainText(ALL_PROJECTS, { timeout: 20_000 })
   await expect(records).toContainText(COMPLETED_NO_LOCATION)
@@ -33,14 +30,32 @@ test('the home page asks where the projects are, with the records’ own numbers
   await expect(page.getByRole('contentinfo')).toContainText('CC0-1.0')
   await expect(page.getByRole('contentinfo')).toContainText('not findings of wrongdoing')
 
-  await page.getByRole('link', { name: 'Explore the Map' }).click()
+  await page.getByRole('link', { name: 'Explore the Map' }).first().click()
   await expect(page).toHaveURL(/\/map/)
   await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
 })
 
+test('the mouse moves a magnifying glass over the home page’s background, and the words stay clickable', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const background = page.getByTestId('hover-reveal')
+  await expect(background).toHaveAttribute('aria-hidden', 'true')
+  // The hollow building shows only inside a round lens that follows the mouse.
+  const hollow = background.locator('> div').nth(1)
+  await page.mouse.move(300, 300)
+  await page.mouse.move(900, 500, { steps: 8 })
+  await expect
+    .poll(async () => (await hollow.evaluate((el) => (el as HTMLElement).style.clipPath)) ?? '')
+    .toMatch(/^circle\(/)
+  // The background never takes a click: the page's own button still does.
+  await page.getByRole('link', { name: 'Explore the Map' }).first().click()
+  await expect(page).toHaveURL(/\/map/)
+})
+
 test('the home page opens the table too', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'Every Project, in a Table' }).click()
+  await page.getByRole('link', { name: 'Every Project, in a Table' }).first().click()
   await expect(page).toHaveURL(/\/map\?view=table/)
   await expect(page.getByTestId('table-count')).toContainText(
     new RegExp(`${ALL_PROJECTS.source} projects`),
