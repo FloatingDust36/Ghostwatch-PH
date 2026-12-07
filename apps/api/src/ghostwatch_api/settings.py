@@ -54,12 +54,6 @@ def settings() -> Settings:
     )
 
 
-def scheduler_secret() -> str | None:
-    """The secret Supabase's scheduler sends to the internal routes (ADR 0038); none, no routes."""
-    values = read_env_file(ROOT / ".env") | dict(os.environ)
-    return values.get("GHOSTWATCH_SCHEDULER_SECRET") or None
-
-
 def ai_keys() -> dict[str, str]:
     """The free AI providers' keys for reading documents (A14), by provider; a provider without
     a key is skipped, and with none at all a document is marked as not read yet."""
