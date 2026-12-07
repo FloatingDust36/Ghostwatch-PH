@@ -58,7 +58,7 @@ from PIL import Image
 from pydantic import BaseModel, Field, StringConstraints
 
 from ghostwatch_api.auth import staff_member
-from ghostwatch_api.changes import what_changed
+from ghostwatch_api.changes import flat_record, what_changed
 from ghostwatch_api.document_review import review_document
 from ghostwatch_api.reference import reference
 from ghostwatch_api.review import review
@@ -237,7 +237,9 @@ class Runner:
 
     def check_record(self, run: dict) -> None:
         ref = reference(self.db)
-        changes = what_changed(run["record"], run["comparison"], run.get("published_record"))
+        changes = what_changed(
+            run["record"], run["comparison"], flat_record(run.get("published_record"))
+        )
         with tempfile.TemporaryDirectory(prefix="ghostwatch-run-") as folder:
             raw = self._raw(run, Path(folder))
             con = connect(raw, f"run-{run['run_id']}")
@@ -497,7 +499,7 @@ class Runner:
     def draft_page(self, contract_id: str, doc_type: str, index: int) -> bytes:
         """A page of a reviewed document, as a picture: from the same file the review read."""
         rows = self.db.select(
-            "working_projects", {"contract_id": f"eq.{contract_id}", "select": "draft"}
+            "project_work", {"contract_id": f"eq.{contract_id}", "select": "draft"}
         )
         documents = ((rows[0].get("draft") or {}) if rows else {}).get("documents") or []
         document = next((d for d in documents if d.get("doc_type") == doc_type), None)

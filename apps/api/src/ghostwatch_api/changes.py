@@ -14,7 +14,7 @@ import json
 from functools import lru_cache
 from typing import Any
 
-from ghostwatch_core.dpwh import comparable
+from ghostwatch_core.dpwh import NotAProject, comparable, flatten
 
 from ghostwatch_api.projects import data_source, projects, read_data
 from ghostwatch_api.reference import map_manifest
@@ -29,6 +29,17 @@ def _details(chunk: int) -> list[dict]:
 def _source_chunk(chunk: int) -> list[dict]:
     folder = map_manifest().get("source_records")
     return json.loads(gzip.decompress(read_data(data_source(), f"{folder}/{chunk:04d}.json.gz")))
+
+
+def flat_record(record: dict | None) -> dict | None:
+    """A record in the raw columns the comparison reads. What a published project keeps is DPWH's
+    answer as received, which is flattened; a record of the first load already is in the columns."""
+    if isinstance(record, dict) and "data" in record and "code" in record:
+        try:
+            return flatten(record)
+        except NotAProject:
+            return record
+    return record
 
 
 def source_record(contract_id: str) -> dict | None:

@@ -210,7 +210,7 @@ def forget(db):
     def drop(*contract_ids: str) -> None:
         for contract_id in contract_ids:
             db.client.delete(
-                f"{db.url}/rest/v1/working_projects?contract_id=eq.{contract_id}",
+                f"{db.url}/rest/v1/project_work?contract_id=eq.{contract_id}",
                 headers={"Content-Profile": "test"},
             ).raise_for_status()
 
@@ -283,7 +283,7 @@ def db() -> Supabase:
     # The working set too (the fetch tests and the browser tests leave projects in it, and every
     # list of it is read whole): its runs and steps go with it.
     test.client.delete(
-        f"{test.url}/rest/v1/working_projects?contract_id=not.is.null",
+        f"{test.url}/rest/v1/project_work?contract_id=not.is.null",
         headers={"Content-Profile": "test"},
     ).raise_for_status()
     # And the projects published by an earlier run (their sites go with them).
@@ -308,7 +308,6 @@ def seed_published(db):
             json=[
                 {
                     "contract_id": contract_id,
-                    "status": "published",
                     "source": "huggingface",
                     "fingerprint": fingerprint,
                     "retrieved_at": now,

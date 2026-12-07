@@ -75,7 +75,7 @@ async function asFetched(contractId: string, actor: string) {
     })
     expect(answer.ok, `${path}: ${answer.status}`).toBe(true)
   }
-  await call(`working_projects?contract_id=eq.${contractId}`, { method: 'DELETE' })
+  await call(`project_work?contract_id=eq.${contractId}`, { method: 'DELETE' })
   // The map's data has the project: a published one, whose record was fingerprinted as 'x'.
   const now = new Date().toISOString()
   await call('projects', {
@@ -83,7 +83,6 @@ async function asFetched(contractId: string, actor: string) {
     headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify({
       contract_id: contractId,
-      status: 'published',
       source: 'huggingface',
       fingerprint: 'x',
       retrieved_at: now,

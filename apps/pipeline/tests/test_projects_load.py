@@ -22,7 +22,6 @@ def test_every_project_is_one_published_row_in_its_position(rows):
     ids = (FOLDER / "ids.txt").read_text(encoding="utf-8").splitlines()
     assert [r["contract_id"] for r in rows] == ids
     assert [r["position"] for r in rows] == list(range(len(ids)))
-    assert {r["status"] for r in rows} == {"published"}
     assert all(r["published_at"] and r["description"] is not None for r in rows)
 
 

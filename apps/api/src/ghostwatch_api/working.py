@@ -61,7 +61,7 @@ def pending_reviews(db: Supabase, contract_ids: list[str]) -> dict[str, int]:
         return {}
     listed = ",".join(contract_ids)  # contract IDs are letters, digits and dashes only
     drafts = db.select(
-        "working_projects", {"contract_id": f"in.({listed})", "select": "contract_id,draft"}
+        "project_work", {"contract_id": f"in.({listed})", "select": "contract_id,draft"}
     )
     marked = db.select(
         "flag_reviews",
@@ -119,7 +119,7 @@ def answer_behind(db: Supabase, contract_id: str) -> str | None:
     """DPWH's answer the draft was built from, exactly as received: public with the project when
     it is published (ADR 0077). None if no fetched answer is kept."""
     listed = db.select(
-        "working_projects", {"contract_id": f"eq.{contract_id}", "select": "import_id,draft"}
+        "project_work", {"contract_id": f"eq.{contract_id}", "select": "import_id,draft"}
     )
     if not listed:
         return None

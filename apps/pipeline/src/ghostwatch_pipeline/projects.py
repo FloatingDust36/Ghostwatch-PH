@@ -46,7 +46,6 @@ def project_rows(
         yield {
             "contract_id": contract_id,
             "position": position,
-            "status": "published",
             "source": "huggingface",
             "fingerprint": fingerprint,
             "retrieved_at": retrieved_at,

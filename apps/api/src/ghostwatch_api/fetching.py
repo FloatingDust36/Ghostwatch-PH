@@ -27,7 +27,7 @@ from ghostwatch_core.dpwh import (
 from pydantic import BaseModel, Field
 
 from ghostwatch_api.auth import staff_member
-from ghostwatch_api.changes import source_record, what_changed
+from ghostwatch_api.changes import flat_record, source_record, what_changed
 from ghostwatch_api.projects import projects
 from ghostwatch_api.site_photos import read_list
 from ghostwatch_api.supabase import Supabase, SupabaseError
@@ -69,6 +69,14 @@ class Stop(BaseModel):
     reason: str = Field(min_length=1, max_length=300)
 
 
+def published_record_of(db: Supabase, contract_id: str) -> dict | None:
+    """DPWH's record behind what was published for this project, as the project's row keeps it
+    (none for a project of the first load, whose record is the map's own data)."""
+    rows = db.select("projects", {"contract_id": f"eq.{contract_id}", "select": "published_record"})
+    text = rows[0]["published_record"] if rows else None
+    return flat_record(json.loads(text)) if text else None
+
+
 def _hash(key: str) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
@@ -91,7 +99,7 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
         if not CONTRACT_ID.match(contract_id):
             raise HTTPException(422, "Not a contract ID.")
         listed = db.select(
-            "working_projects", {"contract_id": f"eq.{contract_id}", "select": "import_id"}
+            "project_work", {"contract_id": f"eq.{contract_id}", "select": "import_id"}
         )
         kept = (
             db.select("imports", {"id": f"eq.{listed[0]['import_id']}", "select": "storage_path"})
@@ -116,14 +124,11 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
         contract_id = contract_id.upper()
         if not CONTRACT_ID.match(contract_id):
             raise HTTPException(422, "Not a contract ID.")
-        rows = db.select(
-            "working_projects",
-            {"contract_id": f"eq.{contract_id}", "select": "record,published_record"},
-        )
+        rows = db.select("project_work", {"contract_id": f"eq.{contract_id}", "select": "record"})
         if not rows or not rows[0].get("record"):
             raise HTTPException(404, "This project has no fetched record.")
         theirs = comparable(rows[0]["record"])
-        original = rows[0].get("published_record") or source_record(contract_id)
+        original = published_record_of(db, contract_id) or source_record(contract_id)
         ours = comparable(original) if original else None
         return {
             "contract_id": contract_id,
@@ -260,10 +265,7 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
         # A project already being run or in review is left as it is: fetching it again must not
         # send it back to "ready".
         held = (
-            db.select(
-                "working_projects",
-                {"contract_id": f"eq.{contract_id}", "select": "state,published_record"},
-            )
+            db.select("project_work", {"contract_id": f"eq.{contract_id}", "select": "state"})
             if verdict != "unchanged"
             else []
         )
@@ -272,7 +274,7 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
             result = {"contract_id": contract_id, "comparison": verdict, "changes": [],
                       "kept": held[0]["state"]}  # fmt: skip
         elif verdict != "unchanged":
-            changes = what_changed(flat, verdict, held[0]["published_record"] if held else None)
+            changes = what_changed(flat, verdict, published_record_of(db, contract_id))
             result = import_answer(
                 db, fetch["started_by"], f"{contract_id}.json", body.answer.encode("utf-8"),
                 changes=changes,

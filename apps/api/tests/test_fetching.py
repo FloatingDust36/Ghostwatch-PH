@@ -80,7 +80,7 @@ def test_a_fetch_reads_ids_and_the_records_decide_what_joins_the_list(
     # A project already in review or published is left as it is when fetched again (it must not
     # go back to "ready").
     db.client.patch(
-        f"{db.url}/rest/v1/working_projects?contract_id=eq.{fresh}",
+        f"{db.url}/rest/v1/project_work?contract_id=eq.{fresh}",
         json={"state": "draft"},
         headers={"Content-Profile": db.schema, "Accept-Profile": db.schema},
     )
@@ -88,7 +88,7 @@ def test_a_fetch_reads_ids_and_the_records_decide_what_joins_the_list(
         "/dpwh/fetch/record", headers=key, json={"summary": summary(fresh), "answer": answer}
     )
     assert again_sent.json()["comparison"] == "unchanged" and again_sent.json()["kept"] == "draft"
-    state = rows("working_projects", f"select=state&contract_id=eq.{fresh}")[0]["state"]
+    state = rows("project_work", f"select=state&contract_id=eq.{fresh}")[0]["state"]
     assert state == "draft"
     # Page 2 seen again (carrying on after a stop) isn't counted twice.
     client.post("/dpwh/fetch/page", headers=key, json=again)
