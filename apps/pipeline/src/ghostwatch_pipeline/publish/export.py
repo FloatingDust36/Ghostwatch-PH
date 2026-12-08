@@ -10,6 +10,7 @@ from pathlib import Path
 
 import duckdb
 import numpy as np
+from ghostwatch_core import mapformat as fmt
 from ghostwatch_core.ledger.raw import sha256_of
 from ghostwatch_core.ledger.record import (
     BIDDER_FIELDS,
@@ -20,7 +21,6 @@ from ghostwatch_core.ledger.record import (
     water,
 )
 
-from ghostwatch_pipeline.publish import format as fmt
 from ghostwatch_pipeline.publish import geography
 
 

@@ -15,11 +15,11 @@ from pathlib import Path
 
 import duckdb
 import numpy as np
+from ghostwatch_core import mapformat as fmt
 from ghostwatch_core.dpwh import RAW_COLUMNS, fingerprint
 from ghostwatch_core.ledger.raw import RawSnapshot, open_raw
 
 from ghostwatch_pipeline.paths import HF_SNAPSHOT, PUBLIC, SNAPSHOTS
-from ghostwatch_pipeline.publish import format as fmt
 from ghostwatch_pipeline.supabase import Supabase
 
 FINGERPRINT_BATCH = 5000

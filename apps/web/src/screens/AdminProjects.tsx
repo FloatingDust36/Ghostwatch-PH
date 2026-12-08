@@ -9,6 +9,7 @@ import styles from './AdminProjects.module.css'
 import staff from './StaffScreen.module.css'
 import { ComparePanel } from './ComparePanel'
 import { FetchPanel } from './FetchPanel'
+import { MapBuildPanel } from './MapBuildPanel'
 import { COMPARISON_LABELS, messageOf, runnerSeen, STATE_LABELS } from './projectWords'
 import { StepsDrawer } from './StepsDrawer'
 import {
@@ -272,6 +273,7 @@ export function ProjectsTab({
         </aside>
       )}
       <div className={styles.projects}>
+        {admin && <MapBuildPanel api={api} />}
         {!admin && <RunnerSeen running={set.runner} />}
         {problem && (
           <p className={form.problem} role="alert">

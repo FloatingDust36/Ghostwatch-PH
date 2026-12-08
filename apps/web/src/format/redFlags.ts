@@ -229,3 +229,20 @@ export function documentName(code: string): string {
 export function documentTitle(code: string): string {
   return documentName(code).replace(/(?<=^| )(?!of |to )[a-z]/g, (letter) => letter.toUpperCase())
 }
+
+/** Page numbers as ranges: "5 to 17, 21". */
+export function pageRanges(pages: number[]): string {
+  const runs: [number, number][] = []
+  for (const page of [...pages].sort((a, b) => a - b)) {
+    const last = runs[runs.length - 1]
+    if (last && page === last[1] + 1) last[1] = page
+    else runs.push([page, page])
+  }
+  return runs.map(([from, to]) => (from === to ? `${from}` : `${from} to ${to}`)).join(', ')
+}
+
+/** Which pages of a long document were not read, said where its findings are shown. */
+export function notReadWords(notRead: number[], total?: number): string {
+  const of = total ? ` of ${total}` : ''
+  return `Pages ${pageRanges(notRead)}${of} were not read.`
+}

@@ -1,6 +1,6 @@
 /**
  * The public data format, TypeScript side. Spec: docs/public-data.md.
- * Mirrors apps/pipeline/src/ghostwatch_pipeline/publish/format.py; change both together.
+ * Mirrors packages/core/src/ghostwatch_core/mapformat.py; change both together.
  */
 import { z } from 'zod'
 

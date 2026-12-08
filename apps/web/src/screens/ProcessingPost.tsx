@@ -2,9 +2,11 @@ import { useState, type ReactNode } from 'react'
 import type { Comment } from '../api/comments'
 import type { ProcessingReport } from '../api/processing'
 import { DocumentLink } from '../components/DocumentLink'
+import { KeptPage } from '../components/KeptPage'
 import { SitePhotos } from '../components/SitePhotos'
 import type { PhotoReview } from '../data'
-import { documentTitle } from '../format/redFlags'
+import type { Box } from '../ocr/positions'
+import { documentTitle, notReadWords } from '../format/redFlags'
 import { shortDate } from '../format/timeline'
 import { Comments } from './Comments'
 import { PostHead } from './PostParts'
@@ -16,24 +18,34 @@ interface Item {
   /** Where it was found, and the document to open when it is one. */
   source: string
   url?: string
+  /** Which pages of a long document were not read, when some were not. */
+  notRead?: string
   title: string
   why: string
   quote?: string | null
+  /** The page of the kept copy to show, with the passage's lines marked on it. */
+  kept?: { contractId: string; docType: string; page: number; marks?: Box[] }
   /** What it rests on: each record field or page, with its value. */
   facts: string[][]
   photos?: { review: PhotoReview; only: Set<number> }
 }
 
-function itemsOf({ record, photos, documents }: ProcessingReport): Item[] {
+function itemsOf({ contract_id, record, photos, documents }: ProcessingReport): Item[] {
   return [
     ...documents.flatMap((d) =>
       d.red_flags.map((f) => ({
         key: f.key,
         source: `${documentTitle(d.doc_type)}, Page ${f.page}`,
         url: d.url,
+        notRead: d.facts?.not_read?.length
+          ? notReadWords(d.facts.not_read, d.facts.pages)
+          : undefined,
         title: f.title,
         why: f.why,
         quote: f.quote,
+        kept: d.copy
+          ? { contractId: contract_id, docType: d.doc_type, page: f.page, marks: f.marks }
+          : undefined,
         facts: f.fields.map((x) => [x.path, x.value]),
       })),
     ),
@@ -112,11 +124,18 @@ function Finding({ item }: { item: Item }) {
         <span>{item.source}</span>
         {item.url && <DocumentLink href={item.url} />}
       </div>
+      {item.notRead && <p className={styles.credit}>{item.notRead}</p>}
       {item.photos && (
         <>
           <SitePhotos review={item.photos.review} only={item.photos.only} />
           <p className={styles.credit}>Photos: DPWH Transparency Portal.</p>
         </>
+      )}
+      {item.kept && (
+        <details className={styles.rests}>
+          <summary>See the Page</summary>
+          <KeptPage {...item.kept} />
+        </details>
       )}
       {rests && (
         <details className={styles.rests}>

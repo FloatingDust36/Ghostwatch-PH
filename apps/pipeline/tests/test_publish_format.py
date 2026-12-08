@@ -7,8 +7,8 @@ import json
 import duckdb
 import numpy as np
 import pytest
+from ghostwatch_core import mapformat as fmt
 from ghostwatch_pipeline.paths import PUBLIC, SNAPSHOTS
-from ghostwatch_pipeline.publish import format as fmt
 
 numbered = [p for p in SNAPSHOTS.glob("v*") if p.is_dir() and p.name[1:].isdigit()]
 LEDGER = max(numbered, key=lambda p: int(p.name[1:]), default=None)
@@ -156,7 +156,7 @@ def test_borders_have_a_file_per_level(manifest):
 
 def test_descriptions_are_split_into_parts_under_the_hosts_file_limit(tmp_path, monkeypatch):
     """Parts of DESCRIPTION_PART_LINES lines, listed in the manifest in project order."""
-    from ghostwatch_pipeline.publish.format import description_parts
+    from ghostwatch_core.mapformat import description_parts
 
     lines = [f"PROJECT {k}\n" for k in range(250_001)]
     parts = description_parts(lines)

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+
 from ghostwatch_core.ledger.record import BANDS, CATEGORY_GROUPS, STATUSES, band, category_group
 from ghostwatch_core.ledger.redflags import CODES
 
@@ -148,6 +149,27 @@ def _blocks(table: str, values_by_name: dict[str, np.ndarray], rows: int):
     return blocks, offset
 
 
+def _table_bytes(blocks, size: int) -> bytes:
+    out = bytearray(size)
+    for _, _, offset, values in blocks:
+        out[offset : offset + values.nbytes] = values.tobytes()
+    return bytes(out)
+
+
+def table_file(table: str, values_by_name: dict[str, np.ndarray], rows: int) -> tuple[dict, bytes]:
+    """projects.bin or sites.bin: the manifest's entry for the table, and the file's bytes."""
+    blocks, size = _blocks(table, values_by_name, rows)
+    return _table_entry(table, blocks, size), _table_bytes(blocks, size)
+
+
+def _table_entry(table: str, blocks, size: int) -> dict:
+    return {
+        "file": f"{table}.bin",
+        "bytes": size,
+        "columns": [{"name": n, "type": t, "offset": o} for n, t, o, _ in blocks],
+    }
+
+
 def write(snapshot: Snapshot, out: Path) -> dict:
     """Write a complete snapshot folder. Refuses to write over anything already there."""
     count = len(snapshot.records)
@@ -183,14 +205,7 @@ def write(snapshot: Snapshot, out: Path) -> dict:
             "water": WATER,
             "statuses": STATUSES,
         },
-        **{
-            table: {
-                "file": f"{table}.bin",
-                "bytes": size,
-                "columns": [{"name": n, "type": t, "offset": o} for n, t, o, _ in blocks],
-            }
-            for table, (blocks, size) in tables.items()
-        },
+        **{table: _table_entry(table, blocks, size) for table, (blocks, size) in tables.items()},
     }
 
     outlines = snapshot.barangay_outlines
@@ -231,11 +246,7 @@ def write(snapshot: Snapshot, out: Path) -> dict:
     (out / "details").mkdir(parents=True)
 
     for table, (blocks, size) in tables.items():
-        with open(out / f"{table}.bin", "wb") as f:
-            for _, _, block_offset, values in blocks:
-                f.seek(block_offset)
-                f.write(values.tobytes())
-            f.truncate(size)
+        (out / f"{table}.bin").write_bytes(_table_bytes(blocks, size))
 
     def write_text(name: str, text: str) -> None:
         (out / name).write_text(text, encoding="utf-8", newline="\n")
@@ -297,10 +308,8 @@ def _write_source_records(texts: Iterable[str], folder: Path, count: int) -> Non
         raise ValueError(f"{written} source records for {count} projects")
 
 
-def read_table(folder: Path, table: str) -> dict[str, np.ndarray]:
-    """Read projects.bin or sites.bin back, as the web app does. Used by tests."""
-    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    raw = (folder / manifest[table]["file"]).read_bytes()
+def decode_table(raw: bytes, manifest: dict, table: str) -> dict[str, np.ndarray]:
+    """The columns of projects.bin or sites.bin, read as the web app does."""
     count = manifest["counts"][table]
     return {
         c["name"]: np.frombuffer(
@@ -308,3 +317,9 @@ def read_table(folder: Path, table: str) -> dict[str, np.ndarray]:
         )
         for c in manifest[table]["columns"]
     }
+
+
+def read_table(folder: Path, table: str) -> dict[str, np.ndarray]:
+    """Read projects.bin or sites.bin back, as the web app does. Used by tests."""
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    return decode_table((folder / manifest[table]["file"]).read_bytes(), manifest, table)

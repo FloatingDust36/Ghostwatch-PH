@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { DocType, DraftDocument, StaffApi } from '../api/staff'
 import type { Box } from '../ocr/positions'
 import { Busy } from '../components/Busy'
 import { DocumentLink } from '../components/DocumentLink'
 import { useFades } from '../components/useFades'
-import { documentName, documentTitle } from '../format/redFlags'
+import { documentName, documentTitle, notReadWords } from '../format/redFlags'
 import { messageOf } from './projectWords'
 import styles from './DocumentViewer.module.css'
 import fade from '../styles/fade.module.css'
 
-/** How many pages of a document are read, at most (the API's own limit). */
+/** How many pages are shown of a document the AI read before it said which pages it read. */
 const MOST = 8
 
 /** A page to go to; `n` goes up with each press, so the same page can be gone to again. */
@@ -112,6 +112,13 @@ function Pages({
     },
     [fades],
   )
+  // The pages the AI read, by their numbers in the document: a long one is read at its start and
+  // end and at the pages the AI asked for, and only those are shown. An older review has them all.
+  const { read_pages: readPages, pages: pageCount } = d
+  const sequence = useMemo(
+    () => readPages ?? Array.from({ length: pageCount ?? MOST }, (_, i) => i + 1),
+    [readPages, pageCount],
+  )
   const total = d.pages ?? (end && !end.problem ? pages.length : null)
 
   /** The page taking up most of the view. */
@@ -164,14 +171,14 @@ function Pages({
     const urls: string[] = []
     void (async () => {
       let problem: string | null = null
-      for (let k = 0; k < (d.pages ?? MOST); k++) {
+      for (const number of sequence) {
         try {
-          const blob = await api.documentPage(contractId, docType, k)
+          const blob = await api.documentPage(contractId, docType, number - 1)
           if (!live) return
           urls.push(URL.createObjectURL(blob))
           setPages([...urls])
         } catch (error) {
-          if (k === 0 || d.pages) problem = messageOf(error)
+          if (urls.length === 0 || readPages || pageCount) problem = messageOf(error)
           break
         }
       }
@@ -181,12 +188,13 @@ function Pages({
       live = false
       urls.forEach((url) => URL.revokeObjectURL(url))
     }
-  }, [api, contractId, docType, d.pages])
+  }, [api, contractId, docType, sequence, readPages, pageCount])
 
   // Go to the page asked for, once it and those above it are drawn.
   useEffect(() => {
     const box = scroller.current
-    if (!at || hidden || !box || gone.current === at.n || drawn < at.page) return
+    const at_ = at ? sequence.indexOf(at.page) : -1
+    if (!at || hidden || !box || gone.current === at.n || at_ < 0 || drawn <= at_) return
     const sheet = box.querySelector<HTMLElement>(`[data-page="${at.page}"]`)
     if (!sheet) return
     gone.current = at.n
@@ -197,7 +205,7 @@ function Pages({
       : sheet.offsetTop
     if (first) box.scrollLeft = first[0] * sheet.scrollWidth - 16
     if (at.reveal) box.parentElement?.scrollIntoView?.({ block: 'nearest' })
-  }, [at, hidden, drawn])
+  }, [at, hidden, drawn, sequence])
 
   return (
     <div className={styles.document} hidden={hidden}>
@@ -211,7 +219,7 @@ function Pages({
         onPointerUp={() => (drag.current = null)}
       >
         {pages.map((url, k) => (
-          <figure key={url} data-page={k + 1}>
+          <figure key={url} data-page={sequence[k]}>
             <button
               type="button"
               className={styles.sheet}
@@ -225,14 +233,14 @@ function Pages({
             >
               <img
                 src={url}
-                alt={`Page ${k + 1} of the ${documentName(docType)}`}
+                alt={`Page ${sequence[k]} of the ${documentName(docType)}`}
                 draggable={false}
                 onLoad={() => {
-                  setDrawn((now) => Math.max(now, k + 1))
+                  setDrawn((now) => Math.max(now, k + 1)) // pages drawn in order, from the first
                   look()
                 }}
               />
-              {at?.page === k + 1 &&
+              {at?.page === sequence[k] &&
                 at.marks?.map(([left, top, right, bottom], n) => (
                   <span
                     key={n}
@@ -262,9 +270,9 @@ function Pages({
             <DocumentLink href={d.url} />
           </div>
         )}
-        {end && !end.problem && pages.length === MOST && (
+        {end && !end.problem && (d.not_read?.length ?? 0) > 0 && (
           <div className={styles.beyond}>
-            <p className={styles.quiet}>Only the first {MOST} pages are read and shown here.</p>
+            <p className={styles.quiet}>{notReadWords(d.not_read ?? [], d.pages)}</p>
             <DocumentLink href={d.url}>Open the Whole Document</DocumentLink>
           </div>
         )}

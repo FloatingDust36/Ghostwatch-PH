@@ -15,6 +15,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from ghostwatch_api.app import ORIGINALS, create_app
+from ghostwatch_api.map_build import read_overlay
 from ghostwatch_api.settings import settings
 from ghostwatch_api.supabase import Supabase
 
@@ -162,7 +163,7 @@ def drive(client):
                 response = client.post(f"{base}/documents/{step['doc_type']}", headers=headers)
             elif step["step"] == "read_pages":
                 pages = []
-                for k in range(step["pages"]):
+                for k in step["pages"]:  # the places in the document, from 0
                     picture = client.get(
                         f"{base}/documents/{step['doc_type']}/pages/{k}", headers=headers
                     )
@@ -291,8 +292,14 @@ def db() -> Supabase:
         f"{test.url}/rest/v1/projects?contract_id=not.is.null",
         headers={"Content-Profile": "test"},
     ).raise_for_status()
+    test.client.delete(
+        f"{test.url}/rest/v1/map_builds?id=gt.0", headers={"Content-Profile": "test"}
+    ).raise_for_status()
     for bucket in (ORIGINALS, PUBLISHED):
         test.remove(bucket, test.files(bucket, "test"))
+    overlay = read_overlay(test)  # the files a build left, as its list names them
+    if overlay:
+        test.remove("map-test", [*overlay["files"], "overlay.json"])
     return test
 
 

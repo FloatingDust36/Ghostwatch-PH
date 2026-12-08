@@ -36,7 +36,7 @@ What the record's fields mean:
 {meanings}
 
 Rules:
-- Say only what these pages show. Pages not shown to you here are not missing. Many things have \
+- Say only what these pages show. Pages not shown to you here are not missing.{unread} Many things have \
 ordinary explanations. Never say or hint that anyone did wrong, and never use words like fraud, \
 corrupt, anomaly, overpriced, ghost project, or their equivalents.
 - Each finding names its page by the page's number. Quote the passage exactly as the page has it, \
@@ -45,27 +45,33 @@ with its value exactly as in the record.
 - At most {most} findings, the clearest first. None is a fine answer.
 
 Answer with JSON only: {{"findings": [{{"title": "a short plain title", "why": "one or two plain \
-sentences", "page": 1, "quote": "...", "fields": [{{"path": "...", "value": "..."}}]}}]}}"""
+sentences", "page": 1, "quote": "...", "fields": [{{"path": "...", "value": "..."}}]}}]{ask}}}"""
+
+UNREAD = """ This document has more pages than are shown to you (page numbers {pages}): they were not \
+read. If you need any of them to judge what you are shown, for example a page the document refers \
+to, name up to {may} of them in "look_at"."""
+ASK = ', "look_at": [the page numbers you need, or none]'
 
 
 def _bare(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-def _kept(finding: Any, shown: dict, texts: list[str], pages: range) -> dict | None:
-    """A finding as it is kept, or None: it names a page it was shown, says something, accuses no
-    one; its quote and fields stay only where the page's text and the record have them."""
+def _kept(finding: Any, shown: dict, text_of: dict[int, str], pages: list[int]) -> dict | None:
+    """A finding as it is kept, or None: it names a page it was shown (by its number in the
+    document), says something, accuses no one; its quote and fields stay only where the page's
+    text and the record have them."""
     if not isinstance(finding, dict):
         return None
     title = str(finding.get("title") or "").strip()[:120]
     why = str(finding.get("why") or "").strip()[:600]
     page = finding.get("page")
-    if not title or not why or not isinstance(page, int) or page - 1 not in pages:
+    if not title or not why or not isinstance(page, int) or page not in pages:
         return None
     if ACCUSING.search(f"{title} {why}"):
         return None
     quote = str(finding.get("quote") or "").strip()[:400]
-    if len(_bare(quote)) < 4 or _bare(quote) not in _bare(texts[page - 1]):
+    if len(_bare(quote)) < 4 or _bare(quote) not in _bare(text_of[page]):
         quote = ""
     fields = finding.get("fields")
     fields = [
@@ -77,31 +83,70 @@ def _kept(finding: Any, shown: dict, texts: list[str], pages: range) -> dict | N
 
 
 def review_document(
-    chain: Chain, record: dict, doc_type: str, name: str, texts: list[str], pictures: list[bytes]
-) -> tuple[list[dict], str, int]:
-    """(the findings kept, the model that read it, how many were dropped) for a document whose
-    pages have these texts and pictures, a few pages to a call."""
+    chain: Chain,
+    record: dict,
+    doc_type: str,
+    name: str,
+    texts: list[str],
+    pictures: list[bytes],
+    numbers: list[int] | None = None,
+    unread: list[int] | None = None,
+    may_ask: int = 0,
+    kept_before: int = 0,
+) -> tuple[list[dict], str, int, list[int]]:
+    """(the findings kept, the model that read it, how many were dropped, the unread pages it
+    asked to see) for a document whose pages have these texts and pictures, a few pages to a call.
+
+    `numbers` are the pages' numbers in the document (from 1), which are not 1, 2, 3… when only
+    part of a long document is read; `unread` are the numbers of the pages not shown, and the
+    model may name up to `may_ask` of them. `kept_before` findings were already kept from other
+    pages of the document, so their keys go on from there."""
     shown = for_review(record)
-    system = INSTRUCTIONS.format(name=name, meanings=meanings(shown), most=MOST_FINDINGS)
+    numbers = numbers or list(range(1, len(pictures) + 1))
+    text_of = dict(zip(numbers, texts, strict=True))
+    note = UNREAD.format(pages=_ranges(unread or []), may=may_ask) if unread and may_ask else ""
+    system = INSTRUCTIONS.format(
+        name=name,
+        meanings=meanings(shown),
+        most=MOST_FINDINGS,
+        unread=note,
+        ask=ASK if note else "",
+    )
     kept: list[dict] = []
     dropped = 0
     model = ""
+    asked_for: list[int] = []
     for first in range(0, len(pictures), PAGES_A_CALL):
-        pages = range(first, min(first + PAGES_A_CALL, len(pictures)))
+        group = list(range(first, min(first + PAGES_A_CALL, len(pictures))))
         asked = {
             "record": shown,
-            "pages": [{"page": k + 1, "text": texts[k][:6000]} for k in pages],
+            "pages": [{"page": numbers[k], "text": texts[k][:6000]} for k in group],
         }
         answer, model = chain.look(
             system,
             json.dumps(asked, ensure_ascii=False, default=str),
-            [pictures[k] for k in pages],
+            [pictures[k] for k in group],
         )
         found = answer.get("findings")
         for finding in found if isinstance(found, list) else []:
-            good = _kept(finding, shown, texts, pages)
-            if good and len(kept) < MOST_FINDINGS:
-                kept.append({"key": f"{doc_type}:{len(kept) + 1}", **good})
+            good = _kept(finding, shown, text_of, [numbers[k] for k in group])
+            if good and kept_before + len(kept) < MOST_FINDINGS:
+                kept.append({"key": f"{doc_type}:{kept_before + len(kept) + 1}", **good})
             else:
                 dropped += 1
-    return kept, model, dropped
+        wanted = answer.get("look_at") if note else None
+        for page in wanted if isinstance(wanted, list) else []:
+            if isinstance(page, int) and page in (unread or []) and page not in asked_for:
+                asked_for.append(page)
+    return kept, model, dropped, asked_for[:may_ask]
+
+
+def _ranges(pages: list[int]) -> str:
+    """Page numbers as ranges: 5-17, 21."""
+    out: list[tuple[int, int]] = []
+    for page in sorted(pages):
+        if out and page == out[-1][1] + 1:
+            out[-1] = (out[-1][0], page)
+        else:
+            out.append((page, page))
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in out)

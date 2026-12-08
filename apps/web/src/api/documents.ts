@@ -30,4 +30,8 @@ export interface DocumentFinding {
   /** What the AI found (the column keeps its first name). */
   red_flags: DocumentNote[]
   checked_at: string
+  /** How many pages the document has and which of them were read (a long one is read in part). */
+  facts?: { pages?: number; read_pages?: number[]; not_read?: number[] }
+  /** A copy of the document is kept with the findings (ADR 0082): its pages can be shown. */
+  copy?: boolean
 }

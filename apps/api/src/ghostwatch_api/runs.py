@@ -31,11 +31,13 @@ from ghostwatch_core.documents.fetch import Fetcher, Refused, Unavailable
 from ghostwatch_core.documents.sources import DOC_TYPES, Document, fetchable
 from ghostwatch_core.documents.text import (
     Unreadable,
-    page_count,
     page_lines,
     page_picture,
     page_texts,
+    page_total,
+    pages_text,
     quote_boxes,
+    reading_plan,
 )
 from ghostwatch_core.dpwh import CONTRACT_ID, RAW_COLUMNS, data_gaps
 from ghostwatch_core.ledger.bidders import build_bidders
@@ -62,7 +64,7 @@ from ghostwatch_api.changes import flat_record, what_changed
 from ghostwatch_api.document_review import review_document
 from ghostwatch_api.reference import reference
 from ghostwatch_api.review import review
-from ghostwatch_api.settings import ai_keys
+from ghostwatch_api.settings import ai_keys, page_budget
 from ghostwatch_api.site_photos import VISION_CHAIN, choose, review_photos
 from ghostwatch_api.supabase import Supabase
 
@@ -90,9 +92,9 @@ class Line(BaseModel):
 
 
 class ReadPages(BaseModel):
-    pages: list[PageText] = Field(min_length=1, max_length=8)
+    pages: list[PageText] = Field(min_length=1, max_length=40)
     lines: list[Annotated[list[Line], Field(max_length=2_000)]] = Field(
-        default_factory=list, max_length=8
+        default_factory=list, max_length=40
     )
 
 
@@ -421,15 +423,16 @@ class Runner:
         except Unavailable as error:
             return self._unreadable(run, doc_type, base, str(error), "Couldn't be had")
         try:
-            texts = page_texts(path)
-            if texts is None:
-                pages = page_count(path)
+            total = page_total(path)
+            plan = reading_plan(total, page_budget())
+            texts = page_texts(path, plan)
         except Unreadable as error:
             return self._unreadable(run, doc_type, base | origin, str(error), "Couldn't be read")
+        known = base | origin | {"total": total}
         if texts is not None:
-            return self.read(run, doc_type, texts, "text", base | origin)
-        # A scan: the page reads it with OCR, page by page.
-        run["work"].setdefault("pending", {})[doc_type] = base | origin | {"pages": pages}
+            return self.read(run, doc_type, texts, "text", known, plan=plan)
+        # A scan: the page reads the pages to read with OCR, one by one.
+        run["work"].setdefault("pending", {})[doc_type] = known | {"pages": plan}
         self.record(run, None)
 
     def _unreadable(self, run: dict, doc_type: str, known: dict, why: str, lead: str) -> None:
@@ -447,19 +450,38 @@ class Runner:
 
     def read(
         self, run: dict, doc_type: str, texts: list[str], text_source: str, known: dict,
-        lines: list[list[dict]] | None = None,
+        lines: list[list[dict]] | None = None, plan: list[int] | None = None,
     ) -> None:  # fmt: skip
-        """The AI's review of the document: its pages as pictures, with their text (ADR 0070).
-        `lines` is where the OCR read each line; the PDF's own text is placed here."""
+        """The AI's review of the document: the pages to read as pictures, with their text (ADR
+        0070, 0083). `plan` is those pages' places in the document (from 0), all of it by default;
+        `lines` is where the OCR read each line (the PDF's own text is placed here). A long
+        document is read at its start and end first; the AI may ask for pages from the rest,
+        which are read in a second round within the page budget."""
+        plan = plan if plan is not None else list(range(len(texts)))
+        total = known.get("total") or len(plan)
+        earlier = known.get("earlier")  # the first round, when these are the pages asked for
+        known = {k: v for k, v in known.items() if k not in ("earlier", "total")}
         path, _ = self._file(run, doc_type)
         try:
-            pictures = [_jpeg(page_picture(path, k)) for k in range(len(texts))]
+            pictures = [_jpeg(page_picture(path, k)) for k in plan]
         except Unreadable as error:
             return self._unreadable(run, doc_type, known, str(error), "Couldn't be read")
+        before = earlier["read"] if earlier else []
+        left = 0 if earlier else max(0, page_budget() - len(plan))
+        unread = [k + 1 for k in range(total) if k not in plan and k not in before]
         name = DOCUMENT_NAMES[doc_type].split(" (")[0]
         try:
-            findings, model, dropped = review_document(
-                self.vision, run["record"], doc_type, name, texts, pictures
+            findings, model, dropped, asked = review_document(
+                self.vision,
+                run["record"],
+                doc_type,
+                name,
+                texts,
+                pictures,
+                numbers=[k + 1 for k in plan],
+                unread=unread,
+                may_ask=left,
+                kept_before=len(earlier["findings"]) if earlier else 0,
             )
         except AllBusy as busy:
             return self._done(
@@ -470,23 +492,46 @@ class Runner:
             )  # fmt: skip
         if lines is None:
             try:
-                lines = page_lines(path)
+                lines = page_lines(path, plan)
             except Unreadable:  # the review stands; its passages just aren't marked on the page
                 lines = []
         for found in findings:
-            if found["quote"] and found["page"] <= len(lines):
-                found["marks"] = quote_boxes(found["quote"], lines[found["page"] - 1])
+            at = found["page"] - 1
+            if found["quote"] and at in plan and plan.index(at) < len(lines):
+                found["marks"] = quote_boxes(found["quote"], lines[plan.index(at)])
+        if earlier:
+            findings = [*earlier["findings"], *findings]
+            dropped += earlier["dropped"]
+        if asked and not earlier:
+            more = [k - 1 for k in asked]
+            round_one = {"findings": findings, "dropped": dropped, "read": plan, "model": model}
+            carried = known | {"total": total, "earlier": round_one}
+            if text_source == "text":  # a text PDF has them at once
+                try:
+                    return self.read(
+                        run, doc_type, pages_text(path, more), "text", carried, plan=more
+                    )
+                except Unreadable as error:
+                    return self._unreadable(run, doc_type, known, str(error), "Couldn't be read")
+            # A scan: the page reads the pages asked for, as it read the first ones.
+            run["work"].setdefault("pending", {})[doc_type] = carried | {"pages": more}
+            return self.record(run, None)
+        read_pages = sorted({*before, *plan})
         finding = known | {
             "status": "read",
             "text_source": text_source,
             "reader": model,
-            "pages": len(texts),
+            "pages": total,
+            "read_pages": [k + 1 for k in read_pages],
+            "not_read": [k + 1 for k in range(total) if k not in read_pages],
             "red_flags": findings,
             "checked_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         }
         how = "OCR in the browser" if text_source == "ocr" else "its text"
         read_from = known.get("read_from", "its link")
-        looked = _plural(len(texts), "page")
+        looked = _plural(len(read_pages), "page")
+        if finding["not_read"]:
+            looked += f" of {total}"
         lead = (f"{_plural(len(findings), 'thing')} to look at in {looked}"
                 if findings else f"Nothing wrong seen in {looked}")  # fmt: skip
         summary = f"{lead}; read from {read_from} ({how}) by {model}"
@@ -496,8 +541,9 @@ class Runner:
             summary += f" ({_plural(dropped, 'finding')} dropped)"
         self._done(run, doc_type, finding, "warning" if findings else "done", summary[:500])
 
-    def draft_page(self, contract_id: str, doc_type: str, index: int) -> bytes:
-        """A page of a reviewed document, as a picture: from the same file the review read."""
+    def draft_file(self, contract_id: str, doc_type: str) -> tuple[Path, dict]:
+        """A reviewed document's PDF on this server, the very file the review read: fetched or
+        downloaded again, and checked against the fingerprint it was reviewed with."""
         rows = self.db.select(
             "project_work", {"contract_id": f"eq.{contract_id}", "select": "draft"}
         )
@@ -517,10 +563,18 @@ class Runner:
         }
         try:
             path, origin = self._file(run, doc_type)
-            if origin["sha256"] != document["sha256"]:
-                raise HTTPException(409, "The file changed since it was reviewed: run it again.")
-            return _jpeg(page_picture(path, index))
         except (Refused, Unavailable, Unreadable) as error:
+            raise HTTPException(404, f"The page isn't available: {error}") from error
+        if origin["sha256"] != document["sha256"]:
+            raise HTTPException(409, "The file changed since it was reviewed: run it again.")
+        return path, origin
+
+    def draft_page(self, contract_id: str, doc_type: str, index: int) -> bytes:
+        """A page of a reviewed document, as a picture: from the same file the review read."""
+        path, _ = self.draft_file(contract_id, doc_type)
+        try:
+            return _jpeg(page_picture(path, index))
+        except Unreadable as error:
             raise HTTPException(404, f"The page isn't available: {error}") from error
 
     # --- step 3: the card ------------------------------------------------------------------
@@ -632,11 +686,17 @@ def add_run_routes(app: FastAPI, db: Supabase) -> None:
         if not pending:
             raise HTTPException(409, "This document isn't waiting to be read.")
         known = {k: v for k, v in pending.items() if k != "pages"}
-        if len("\n".join(body.pages).strip()) < 40:
+        if len(body.pages) != len(pending["pages"]):
+            raise HTTPException(422, "The text of every page asked for is needed.")
+        # (Pages asked for in a second round may be blank: the first round's review stands.)
+        if not known.get("earlier") and len("\n".join(body.pages).strip()) < 40:
             return guarded(run, lambda: runner._unreadable(
                 run, doc_type, known, "no readable text, even by OCR", "Couldn't be read"))  # fmt: skip
         lines = [[line.model_dump() for line in page] for page in body.lines]
-        return guarded(run, lambda: runner.read(run, doc_type, body.pages, "ocr", known, lines))
+        plan = pending["pages"]
+        return guarded(
+            run, lambda: runner.read(run, doc_type, body.pages, "ocr", known, lines, plan)
+        )
 
     @app.post("/staff/runs/{run_id}/finish")
     def finish(run_id: int, request: Request) -> dict:

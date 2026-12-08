@@ -423,27 +423,48 @@ def scan_pdf(path: Path, pages: int = 2) -> None:
 
 
 def test_a_pdf_with_text_inside_is_read_on_the_server(tmp_path):
-    from ghostwatch_core.documents.text import text_inside
+    from ghostwatch_core.documents.text import page_texts
 
     path = tmp_path / "text.pdf"
     path.write_bytes(text_pdf("CONTRACT ID 24MC0100 " * 20))
-    assert "24MC0100" in text_inside(path)
+    assert "24MC0100" in page_texts(path, [0])[0]
 
 
 def test_a_scan_is_left_to_the_browsers_ocr_as_page_pictures(tmp_path):
-    from ghostwatch_core.documents.text import Unreadable, page_count, page_picture, text_inside
+    from ghostwatch_core.documents.text import Unreadable, page_picture, page_texts, page_total
 
     path = tmp_path / "scan.pdf"
     scan_pdf(path, pages=2)
-    assert text_inside(path) is None
-    assert page_count(path) == 2
+    assert page_texts(path, [0, 1]) is None
+    assert page_total(path) == 2
     assert page_picture(path, 1).startswith(b"\x89PNG")
     with pytest.raises(Unreadable):
         page_picture(path, 2)
     broken = tmp_path / "broken.pdf"
     broken.write_bytes(b"%PDF-1.4 not really")
     with pytest.raises(Unreadable):
-        text_inside(broken)
+        page_texts(broken, [0])
+
+
+def test_a_short_document_is_read_whole_and_a_long_one_at_its_start_and_end():
+    from ghostwatch_core.documents.text import reading_plan
+
+    assert reading_plan(1) == [0]
+    assert reading_plan(20) == list(range(20))  # up to about 20 pages: all of them
+    assert reading_plan(21) == [0, 1, 2, 3, 17, 18, 19, 20]
+    assert reading_plan(300) == [0, 1, 2, 3, 296, 297, 298, 299]
+    # A small budget shortens the edges, never to nothing.
+    assert reading_plan(50, budget=4) == [0, 1, 48, 49]
+    assert reading_plan(50, budget=1) == [0, 49]
+
+
+def test_pages_far_into_a_long_document_can_be_shown_and_read(tmp_path):
+    from ghostwatch_core.documents.text import page_picture, page_total
+
+    path = tmp_path / "long.pdf"
+    scan_pdf(path, pages=30)
+    assert page_total(path) == 30
+    assert page_picture(path, 29).startswith(b"\x89PNG")
 
 
 def test_a_passage_is_placed_on_the_lines_it_runs_over():
@@ -475,7 +496,7 @@ def test_the_pdfs_own_text_is_placed_on_the_pages_picture(tmp_path):
 
     path = tmp_path / "text.pdf"
     path.write_bytes(text_pdf("CONTRACT ID 24MC0100"))
-    pages = page_lines(path)
+    pages = page_lines(path, [0])
     assert len(pages) == 1
     [box] = quote_boxes("contract id 24MC0100", pages[0])
     left, top, right, bottom = box

@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from ghostwatch_core.documents.text import PAGE_BUDGET
+
 ROOT = Path(__file__).resolve().parents[4]  # apps/api/src/ghostwatch_api -> repo root
 NAMES = (
     "SUPABASE_URL",
@@ -60,3 +62,14 @@ def ai_keys() -> dict[str, str]:
     values = read_env_file(ROOT / ".env") | dict(os.environ)
     names = {"groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
     return {provider: values[name] for provider, name in names.items() if values.get(name)}
+
+
+def page_budget() -> int:
+    """The most pages of one document the AI reads, those it asks for included (ADR 0083). Set
+    PAGE_BUDGET to change it; at least 2 and at most 40."""
+    values = read_env_file(ROOT / ".env") | dict(os.environ)
+    try:
+        wanted = int(values.get("PAGE_BUDGET", PAGE_BUDGET))
+    except ValueError:
+        wanted = PAGE_BUDGET
+    return max(2, min(40, wanted))

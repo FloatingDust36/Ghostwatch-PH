@@ -52,6 +52,22 @@ class Supabase:
             raise SupabaseError(f"{table}: {response.status_code} {response.text[:200]}")
         return response.json()
 
+    def count(self, table: str, params: dict[str, str]) -> int:
+        """How many rows of a table match (PostgREST filters), counted by the database."""
+        response = self.client.get(
+            f"{self.url}/rest/v1/{table}",
+            params={**params, "select": "contract_id"},
+            headers={
+                "Accept-Profile": self.schema,
+                "Prefer": "count=exact",
+                "Range-Unit": "items",
+                "Range": "0-0",
+            },
+        )
+        if response.status_code not in (200, 206):
+            raise SupabaseError(f"{table}: {response.status_code} {response.text[:200]}")
+        return int(response.headers["content-range"].rpartition("/")[2])
+
     def update(self, table: str, params: dict[str, str], values: dict[str, Any]) -> None:
         """Change the rows of a table that match (PostgREST filters)."""
         response = self.client.patch(

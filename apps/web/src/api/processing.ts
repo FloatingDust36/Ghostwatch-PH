@@ -37,7 +37,11 @@ export const findingCount = (report: ProcessingReport): number =>
   report.documents.reduce((n, d) => n + d.red_flags.length, 0)
 
 /** Each published project's findings gathered, leaving out the projects with none. */
-export function gather(published: PublishedRow[], documents: DocumentRow[]): ProcessingReport[] {
+export function gather(
+  published: PublishedRow[],
+  documents: DocumentRow[],
+  copies: { contract_id: string; doc_type: string }[] = [],
+): ProcessingReport[] {
   return published
     .map((row) => ({
       contract_id: row.contract_id,
@@ -47,7 +51,11 @@ export function gather(published: PublishedRow[], documents: DocumentRow[]): Pro
       documents: documents
         .filter((d) => d.contract_id === row.contract_id)
         // A row published in an earlier shape has findings with no title: they can't be shown.
-        .map((d) => ({ ...d, red_flags: d.red_flags.filter((f) => f.title) }))
+        .map((d) => ({
+          ...d,
+          red_flags: d.red_flags.filter((f) => f.title),
+          copy: copies.some((c) => c.contract_id === d.contract_id && c.doc_type === d.doc_type),
+        }))
         .filter((d) => d.red_flags.length > 0)
         .sort((a, b) => ORDER.indexOf(a.doc_type) - ORDER.indexOf(b.doc_type)),
     }))
@@ -65,15 +73,22 @@ export async function processingReports(project?: string): Promise<ProcessingRep
     .limit(MOST)
   let documents = supabase()
     .from('document_findings')
-    .select('contract_id, doc_type, url, status, reader, red_flags, checked_at')
+    .select('contract_id, doc_type, url, status, reader, facts, red_flags, checked_at')
     .eq('status', 'read')
     .limit(MOST * ORDER.length)
   if (project) {
     published = published.eq('contract_id', project.toUpperCase())
     documents = documents.eq('contract_id', project.toUpperCase())
   }
-  const [projects, found] = await Promise.all([published, documents])
+  let kept = supabase().from('document_copies').select('contract_id, doc_type')
+  if (project) kept = kept.eq('contract_id', project.toUpperCase())
+  const [projects, found, copies] = await Promise.all([published, documents, kept])
   if (projects.error || found.error)
     throw new Error('The reports couldn’t be loaded. Please try again.')
-  return gather(projects.data as unknown as PublishedRow[], found.data as DocumentRow[])
+  // A copy that cannot be listed only means its page is not offered: the finding shows as before.
+  return gather(
+    projects.data as unknown as PublishedRow[],
+    found.data as DocumentRow[],
+    copies.error ? [] : (copies.data ?? []),
+  )
 }

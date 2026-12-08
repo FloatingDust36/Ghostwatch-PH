@@ -153,7 +153,9 @@ def test_a_project_runs_is_reviewed_published_and_comes_back_when_dpwh_changes_i
     ]
 
     assert client.post(f"/staff/projects/{fresh}/publish", headers=admin).json() == {
-        "status": "published"
+        "status": "published",
+        "copied": [],  # no finding of a document was accepted, so no document is kept
+        "link_only": [],
     }
     shown = httpx.get(read, headers=anon).json()
     # DPWH's answer goes public with the project, exactly as received.
@@ -221,3 +223,51 @@ def test_a_document_can_be_uploaded_for_a_blocked_link(
     assert client.post(url, headers=admin, files=pdf).status_code == 200
     opened = client.get(f"/staff/projects/{fresh}", headers=admin).json()
     assert opened["uploaded_documents"] == ["notice_of_award"]
+
+
+def test_a_document_with_an_accepted_finding_is_kept_and_its_page_is_public(
+    client, accounts, run_project, db, monkeypatch
+):
+    from ghostwatch_api import copies
+
+    admin = as_(accounts, "administrator")
+    fresh = new_id()
+    run_project(fresh)
+    draft = client.get(f"/staff/projects/{fresh}", headers=admin).json()["draft"]
+    document = next(d for d in draft["documents"] if d.get("red_flags"))
+    for finding in document["red_flags"]:
+        marked = client.post(
+            f"/staff/projects/{fresh}/reviews", headers=admin,
+            json={"flag_key": finding["key"], "status": "accepted"},
+        )  # fmt: skip
+        assert marked.status_code == 200
+
+    # At 80% full Storage keeps no copy: the finding is published with its link only.
+    full = copies.LIMIT
+    monkeypatch.setattr(copies, "storage_state", lambda _db: {"full": True, "used": full})
+    first = client.post(f"/staff/projects/{fresh}/publish", headers=admin).json()
+    assert first["copied"] == [] and first["link_only"] == [document["doc_type"]]
+    assert client.get(f"/documents/{fresh}/{document['doc_type']}/pages/0").status_code == 404
+    monkeypatch.undo()
+
+    # With room, the document is copied, once, and its page is public with the finding.
+    done = client.post(f"/staff/projects/{fresh}/publish", headers=admin).json()
+    assert done["copied"] == [document["doc_type"]] and done["link_only"] == []
+    kept = db.select("document_copies", {"contract_id": f"eq.{fresh}"})
+    assert [(c["doc_type"], c["sha256"], c["bytes"] > 0) for c in kept] == [
+        (document["doc_type"], document["sha256"], True)
+    ]
+    page = client.get(f"/documents/{fresh}/{document['doc_type']}/pages/0")
+    assert page.status_code == 200 and page.headers["content-type"] == "image/jpeg"
+    assert page.content[:2] == bytes([0xFF, 0xD8])  # a JPEG
+    assert client.get(f"/documents/{fresh}/{document['doc_type']}/pages/999").status_code == 404
+    assert client.get(f"/documents/{fresh}/contract_agreement/pages/0").status_code == 404
+
+    # Published again, the copy is replaced, not added to.
+    client.post(f"/staff/projects/{fresh}/publish", headers=admin)
+    assert len(db.select("document_copies", {"contract_id": f"eq.{fresh}"})) == 1
+
+    # The admin screen can see how full Storage is.
+    state = client.get("/staff/storage", headers=admin).json()
+    assert state["limit"] == copies.LIMIT and 0 < state["used"] < state["limit"]
+    assert client.get("/staff/storage").status_code == 401

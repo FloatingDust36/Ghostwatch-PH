@@ -6,19 +6,21 @@ export const PAGE = 1000
 
 /**
  * Projects administrators published from the admin screen (A17, ADR 0029), read with the
- * publishable key, a page at a time in their fixed order. A failure here never stops the map: it
+ * publishable key, a page at a time in their fixed order, and only those published after `since`
+ * (when a build ran). A failure here never stops the map: it
  * shows its files alone.
  */
-export async function publishedProjects(): Promise<Published[]> {
+export async function publishedProjects(since: string | null = null): Promise<Published[]> {
   try {
     const all: Published[] = []
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await supabase()
+      let query = supabase()
         .from('projects')
         .select('contract_id, entry:published_entry')
         .not('published_entry', 'is', null)
-        .order('position')
-        .range(from, from + PAGE - 1)
+      // Those a build already folded into the files are not read again.
+      if (since) query = query.gt('published_at', since)
+      const { data, error } = await query.order('position').range(from, from + PAGE - 1)
       if (error) return []
       const page = data as unknown as Published[]
       all.push(...page)

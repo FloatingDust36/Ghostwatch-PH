@@ -2,23 +2,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PAGE, publishedProjects } from './published'
 
 const read = vi.fn()
+const since = vi.fn()
+const chain = {
+  gt: (column: string, value: string) => {
+    since(column, value)
+    return chain
+  },
+  order: () => ({ range: (from: number, to: number) => read(from, to) }),
+}
 vi.mock('./supabase', () => ({
-  supabase: () => ({
-    from: () => ({
-      select: () => ({
-        not: () => ({
-          order: () => ({ range: (from: number, to: number) => read(from, to) }),
-        }),
-      }),
-    }),
-  }),
+  supabase: () => ({ from: () => ({ select: () => ({ not: () => chain }) }) }),
 }))
 
 const rows = (n: number, start = 0) =>
   Array.from({ length: n }, (_, i) => ({ contract_id: `P${start + i}`, entry: {} }))
 
 describe('publishedProjects', () => {
-  beforeEach(() => read.mockReset())
+  beforeEach(() => {
+    read.mockReset()
+    since.mockReset()
+  })
 
   it('reads every page until one comes back short', async () => {
     read
@@ -50,5 +53,13 @@ describe('publishedProjects', () => {
     read.mockReset()
     read.mockRejectedValueOnce(new Error('offline'))
     expect(await publishedProjects()).toEqual([])
+  })
+
+  it('reads only what was published after the last build', async () => {
+    read.mockResolvedValueOnce({ data: rows(2), error: null })
+    expect(await publishedProjects('2026-12-08T10:00:00+00:00')).toHaveLength(2)
+    expect(since).toHaveBeenCalledWith('published_at', '2026-12-08T10:00:00+00:00')
+    await publishedProjects()
+    expect(since).toHaveBeenCalledTimes(1)
   })
 })

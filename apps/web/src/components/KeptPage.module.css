@@ -1,0 +1,33 @@
+/* A page of a kept document. The paper is white in either theme. */
+.sheet {
+  position: relative;
+  margin-top: var(--space-2);
+  max-width: 34rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: #fff;
+  overflow: hidden;
+}
+
+.sheet img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.mark {
+  position: absolute;
+  border-radius: 2px;
+  background: rgb(255 213 0 / 0.4);
+  box-shadow: 0 0 0 3px rgb(255 213 0 / 0.4);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}

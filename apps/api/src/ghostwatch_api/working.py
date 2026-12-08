@@ -16,7 +16,8 @@ from ghostwatch_core.dpwh import CONTRACT_ID, NotAProject, fingerprint, flatten
 from pydantic import BaseModel, Field
 
 from ghostwatch_api.auth import staff_member
-from ghostwatch_api.supabase import Supabase
+from ghostwatch_api.copies import copy_documents
+from ghostwatch_api.supabase import Supabase, SupabaseError
 
 IMPORTS = "imports"
 DOCUMENTS = "uploaded-documents"
@@ -229,4 +230,10 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
         )
         if not done:
             raise HTTPException(409, "There is no finished draft to publish.")
-        return {"status": "published"}
+        # The documents its accepted findings rest on are kept (a copy that cannot be made does
+        # not undo the publishing: the finding keeps its link).
+        try:
+            kept = copy_documents(db, request.app.state.runner, contract_id)
+        except SupabaseError:
+            kept = {"copied": [], "link_only": []}
+        return {"status": "published", **kept}

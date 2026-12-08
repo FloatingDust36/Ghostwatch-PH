@@ -8,10 +8,11 @@ import datetime as dt
 import json
 import time
 
+from ghostwatch_core import mapformat as fmt
+
 from ghostwatch_pipeline.ledger.inspect import latest_snapshot
 from ghostwatch_pipeline.paths import HF_SNAPSHOT, PLACES, PUBLIC, SNAPSHOTS
 from ghostwatch_pipeline.publish import export
-from ghostwatch_pipeline.publish import format as fmt
 
 
 def main() -> None:

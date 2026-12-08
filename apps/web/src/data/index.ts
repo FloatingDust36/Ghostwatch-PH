@@ -1,5 +1,6 @@
 import { publishedProjects } from '../api/published'
-import { httpSource, openPublicData, type PublicData } from './publicData'
+import { openPublicData, type PublicData } from './publicData'
+import { withOverlay } from './overlay'
 export { withPublished, type Published, type PublishedEntry } from './published'
 import { withPublished } from './published'
 import { resetProgress } from './progress'
@@ -25,9 +26,14 @@ let pending: Promise<PublicData> | undefined
  * can show it, instead of React retrying in a loop) until retryPublicData() clears it.
  */
 export function loadPublicData(): Promise<PublicData> {
-  pending ??= Promise.all([openPublicData(httpSource(DATA_URL)), publishedProjects()]).then(
-    ([data, published]) => withPublished(data, published),
-  )
+  pending ??= withOverlay(DATA_URL).then(async ({ source, builtAt }) => {
+    // What a build folded into the files is in them; only the projects published since are read.
+    const [data, published] = await Promise.all([
+      openPublicData(source),
+      publishedProjects(builtAt),
+    ])
+    return withPublished(data, published)
+  })
   return pending
 }
 

@@ -14,8 +14,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ghostwatch_api import codes, photos
+from ghostwatch_api.copies import add_copy_routes
 from ghostwatch_api.fetching import add_fetch_routes
 from ghostwatch_api.ghost import add_ghost_routes
+from ghostwatch_api.map_build import add_map_routes
 from ghostwatch_api.matching import match
 from ghostwatch_api.projects import projects
 from ghostwatch_api.runs import add_run_routes
@@ -73,6 +75,8 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
     add_fetch_routes(app, db)
     add_run_routes(app, db)
     add_ghost_routes(app, db)
+    add_map_routes(app, db)
+    add_copy_routes(app, db)
 
     @app.get("/health")
     def health() -> dict:

@@ -7,8 +7,8 @@ import json
 import duckdb
 import numpy as np
 import pytest
+from ghostwatch_core import mapformat as fmt
 from ghostwatch_pipeline.paths import HF_SNAPSHOT, PUBLIC, SNAPSHOTS
-from ghostwatch_pipeline.publish import format as fmt
 
 numbered = [p for p in SNAPSHOTS.glob("v*") if p.is_dir() and p.name[1:].isdigit()]
 LEDGER = max(numbered, key=lambda p: int(p.name[1:]), default=None)

@@ -91,9 +91,11 @@ async function drive(runId: number, contractId: string) {
     } else if (step.step === 'read_pages') {
       const { readPage } = await import('../ocr/readPage')
       const pages: Awaited<ReturnType<typeof readPage>>[] = []
-      for (let k = 0; k < step.pages; k++) {
+      // The pages the API asks for, by their places in the document (from 0): a long document is
+      // read at its start and end, and then at the pages the AI asked to see.
+      for (const [n, k] of step.pages.entries()) {
         show({
-          doing: `reading the ${documentName(step.doc_type)}, page ${k + 1} of ${step.pages}`,
+          doing: `reading the ${documentName(step.doc_type)}, page ${k + 1} (${n + 1} of ${step.pages.length})`,
           contractId,
         })
         pages.push(await readPage(await pictureOf(await api.runPage(runId, step.doc_type, k))))

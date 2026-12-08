@@ -180,8 +180,11 @@ export type DraftDocument = Omit<
   status: DocumentFinding['status'] | 'not_fetched'
   reason?: string
   read_from?: string
-  /** How many pages the AI was shown. */
+  /** How many pages the document has. */
   pages?: number
+  /** The pages the AI read, by their numbers (from 1), and the ones it did not. */
+  read_pages?: number[]
+  not_read?: number[]
   reader?: string | null
   red_flags?: DocumentNote[]
   checked_at?: string
@@ -220,7 +223,7 @@ export type RunNext =
   | { step: 'record' | 'review' | 'finish' | 'done' | 'stopped' }
   | { step: 'photos'; photos: { url: string }[] }
   | { step: 'document'; doc_type: DocType }
-  | { step: 'read_pages'; doc_type: DocType; pages: number }
+  | { step: 'read_pages'; doc_type: DocType; pages: number[] }
 
 export class StaffError extends Error {
   readonly status: number
@@ -341,6 +344,12 @@ export function staffApi(token: string, fetcher = fetch) {
       ).blob(),
     publishProject: (id: string) =>
       call<{ status: string }>('POST', `/staff/projects/${encodeURIComponent(id)}/publish`),
+    /** How full Supabase's Storage is (the documents' copies stop at 80%). */
+    storage: () => call<StorageState>('GET', '/staff/storage'),
+    /** What the last build of the map's files did, and how many published projects wait. */
+    mapBuild: () => call<MapBuildState>('GET', '/staff/map/build'),
+    /** Folds the published projects into the map's files (A19). */
+    startMapBuild: () => call<{ id: number }>('POST', '/staff/map/build'),
     // Runs, driven by this page (ADR 0031).
     takeRun: () =>
       call<{ run: { run_id: number; contract_id: string } | null }>('POST', '/staff/runs/take'),
@@ -357,6 +366,28 @@ export function staffApi(token: string, fetcher = fetch) {
       call<RunNext>('POST', `/staff/runs/${run}/documents/${docType}/text`, { pages, lines }),
     runFinish: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/finish`),
   }
+}
+
+export interface StorageState {
+  used: number
+  limit: number
+  full: boolean
+  share: number
+}
+
+/** A build of the map's files: the last one's row, and how many published projects wait. */
+export interface MapBuildState {
+  built_at: string | null
+  waiting: number
+  latest: {
+    id: number
+    state: 'running' | 'done' | 'failed'
+    started_at: string
+    finished_at: string | null
+    changed: number | null
+    files: number | null
+    error: string | null
+  } | null
 }
 
 export type StaffApi = ReturnType<typeof staffApi>
