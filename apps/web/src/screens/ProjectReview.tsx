@@ -31,7 +31,7 @@ import { DocumentViewer, type PageSpot } from './DocumentViewer'
 import { MarkList } from './MarkList'
 import { CardBand, CardDisclaimer, CardEssentials } from './ProjectCard'
 import { useDraftCard } from './useDraftCard'
-import { messageOf, REVIEW_LABELS, runnerSeen } from './projectWords'
+import { messageOf, REVIEW_ACTIONS, REVIEW_LABELS, runnerSeen } from './projectWords'
 import styles from './ProjectReview.module.css'
 import fade from '../styles/fade.module.css'
 import staff from './StaffScreen.module.css'
@@ -44,7 +44,7 @@ import { StepsDrawer } from './StepsDrawer'
  * ones the AI reviewed); and the documents (what the AI found in them, with the documents
  * themselves open beside it, and the ones to upload). Under the card are how much is marked, which
  * opens into the list of what to mark, and the Publish button. Each of the AI's findings is
- * Accepted or Dismissed with one press. How the project was processed is one press away (the same
+ * Confirmed or Rejected with one press. How the project was processed is one press away (the same
  * steps drawer the list uses). A narrow screen has no room at the side: there the card is a tab of
  * its own and the marking bar stays at the bottom.
  */
@@ -97,7 +97,7 @@ const GROUPS: Record<Group, { name: string; none: string }> = {
   photos: { name: 'Photos', none: 'No photos were reviewed. View the Process says why.' },
   ai: {
     name: 'AI Review of the Record',
-    none: 'The AI’s review of the record has nothing to mark. View the Process says what it did.',
+    none: 'The AI’s review of the record has nothing to check. View the Process says what it did.',
   },
 }
 
@@ -271,7 +271,7 @@ export function ProjectRun({
   const canPublish = admin && p.state === 'draft' && draft !== null
   // The red flags come from fixed rules: only the AI's work is marked.
   const toMark = items.filter((i) => i.group !== 'record')
-  /** A part's tab says how many it holds to mark (a tick once all are), or how many red flags. */
+  /** A part's tab says how many it holds to check (a tick once all are), or how many red flags. */
   const badge = (group: Group) => {
     const inGroup = items.filter((i) => i.group === group)
     if (inGroup.length === 0) return null
@@ -283,11 +283,11 @@ export function ProjectRun({
       )
     const open = inGroup.filter((i) => (p.reviews[i.key]?.status ?? 'new') === 'new').length
     return open > 0 ? (
-      <span className={staff.count} aria-label={`${open} to mark`}>
+      <span className={staff.count} aria-label={`${open} to check`}>
         {open}
       </span>
     ) : (
-      <span className={styles.tick} aria-label="all marked">
+      <span className={styles.tick} aria-label="all checked">
         ✓
       </span>
     )
@@ -696,7 +696,7 @@ function ReviewCard({
         </span>
       </div>
       <Evidence item={item} />
-      <div className={styles.decide} role="group" aria-label={`Mark: ${item.title}`}>
+      <div className={styles.decide} role="group" aria-label={`Check: ${item.title}`}>
         {CHOICES.map((choice) => (
           <button
             key={choice.status}
@@ -705,11 +705,11 @@ function ReviewCard({
             data-choice={choice.status}
             aria-pressed={status === choice.status}
             title={choice.hint}
-            // Pressing the marked choice again takes the mark off.
+            // Pressing the chosen button again takes the check off.
             onClick={() => void save(status === choice.status ? 'new' : choice.status)}
           >
             <span aria-hidden="true">{choice.status === 'accepted' ? '✓' : '✕'}</span>
-            {REVIEW_LABELS[choice.status]}
+            {REVIEW_ACTIONS[choice.status]}
           </button>
         ))}
       </div>
@@ -724,7 +724,7 @@ function ReviewCard({
   )
 }
 
-/** One document the AI reviewed, with what it found there to accept or dismiss. */
+/** One document the AI reviewed, with what it found there to confirm or reject. */
 function DocumentBlock({
   document: d,
   onShow,

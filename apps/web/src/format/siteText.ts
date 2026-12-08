@@ -33,7 +33,7 @@ export const COLUMNS =
 
 export const PROCESSING_FINDINGS =
   'For some projects, GhostWatch processes the public record, DPWH’s photos, and the contract ' +
-  'documents with an AI. A watcher accepts or dismisses each finding; the accepted ones are in the ' +
+  'documents with an AI. A watcher checks each finding; only those that hold up are in the ' +
   'project’s reports, under Processing Findings, apart from citizen reports.'
 
 export const BORDERS =

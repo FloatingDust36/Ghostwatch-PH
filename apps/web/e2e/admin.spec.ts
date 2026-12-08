@@ -209,23 +209,23 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
       await quoting.getByRole('button').first().click()
       await expect(viewer.getByTestId('passage').first()).toBeVisible({ timeout: 90_000 })
     }
-    // Accept one finding, if the AI had any: only accepted findings reach the project's Reports.
-    const accept = documents.getByRole('button', { name: 'Accepted' }).first()
+    // Confirm one finding, if the AI had any: only confirmed findings reach the project's Reports.
+    const accept = documents.getByRole('button', { name: 'Confirm' }).first()
     const accepted = (await accept.count()) > 0
-    const meter = page.getByRole('button', { name: /\d+ of \d+ marked/ })
+    const meter = page.getByRole('button', { name: /\d+ of \d+ checked/ })
     if (accepted) {
       await accept.click()
-      await expect(meter).toContainText(/1 of \d+ marked/)
+      await expect(meter).toContainText(/1 of \d+ checked/)
     }
-    // How much is marked opens into the list; a press on something unmarked goes to it.
+    // How much is checked opens into the list; a press on something not checked goes to it.
     await meter.click()
-    const list = page.getByRole('region', { name: 'What to mark' })
-    const unmarked = list.getByRole('button', { name: /Not marked yet/ }).first()
-    if ((await unmarked.count()) > 0) {
-      const tab = await unmarked.evaluate(
+    const list = page.getByRole('region', { name: 'What to check' })
+    const unchecked = list.getByRole('button', { name: /Not checked yet/ }).first()
+    if ((await unchecked.count()) > 0) {
+      const tab = await unchecked.evaluate(
         (el) => el.closest('section')!.querySelector('h4')!.innerText,
       )
-      await unmarked.click()
+      await unchecked.click()
       await expect(list).toBeHidden()
       await expect(parts.getByRole('tab', { name: new RegExp(`^${tab}`) })).toHaveAttribute(
         'aria-selected',

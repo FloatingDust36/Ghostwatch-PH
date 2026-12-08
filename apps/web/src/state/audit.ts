@@ -31,6 +31,13 @@ const A_ROLE = { administrator: 'an administrator', reviewer: 'a reviewer' } as 
   string,
   string
 >
+/** What a check of a finding did, for the log (the stored values are `accepted` and `dismissed`). */
+const CHECKED: Record<string, string> = {
+  accepted: 'Confirmed',
+  dismissed: 'Rejected',
+  new: 'Cleared the check of',
+}
+
 const COMPARISON: Record<string, string> = {
   new: 'new',
   changed: 'changed since the current data',
@@ -121,7 +128,7 @@ export function describe(entry: AuditEntry): string {
     case 'upload_document':
       return `Uploaded the ${documentName(String(d.doc_type))} for ${project}`
     case 'review_flag':
-      return `Marked ${flagName(String(d.flag_key ?? ''))} on ${project} as ${String(d.status)}`
+      return `${CHECKED[String(d.status)] ?? 'Cleared the check of'} ${flagName(String(d.flag_key ?? ''))} on ${project}`
     case 'check_fact': {
       const fact = FACT_LABELS[String(d.fact)] ?? String(d.fact)
       return `Checked the AI’s ${lowerFirst(fact)} in the ${documentName(String(d.doc_type))} for ${project}: ${String(d.verdict)}`

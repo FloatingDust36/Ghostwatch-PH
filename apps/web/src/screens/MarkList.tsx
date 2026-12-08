@@ -54,7 +54,7 @@ export function MarkList({
   return (
     <div ref={box} className={styles.marks}>
       {open && (
-        <div id={id} className={styles.list} role="region" aria-label="What to mark">
+        <div id={id} className={styles.list} role="region" aria-label="What to check">
           <div ref={listBox} className={`${styles.scroll} ${fade.fades}`}>
             {tabs.map((tab) => (
               <section key={tab}>
@@ -98,13 +98,13 @@ export function MarkList({
       >
         <span className={styles.count}>
           {entries.length === 0 ? (
-            <strong>Nothing to mark</strong>
+            <strong>Nothing to check</strong>
           ) : (
             <span>
               <strong>
                 {marked} of {entries.length}
               </strong>{' '}
-              marked
+              checked
             </span>
           )}
           {entries.length > 0 && (

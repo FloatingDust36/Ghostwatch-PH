@@ -120,7 +120,7 @@ export interface WorkingItem {
   red_flags: number
   /** What changed against the map's data, in words (fetched projects). */
   changes?: string[]
-  /** For a draft: how many red flags, findings and checks are still unmarked (none: ready to publish). */
+  /** For a draft: how many red flags, findings and checks are still to check (none: ready to publish). */
   pending?: number
 }
 

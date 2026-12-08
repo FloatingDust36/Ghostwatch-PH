@@ -16,11 +16,17 @@ export const STATE_LABELS: Record<WorkingState, string> = {
   published: 'Published',
 }
 
-/** How one of the AI's findings stands. */
+/** How one of the AI's findings stands (the stored values stay `accepted` and `dismissed`). */
 export const REVIEW_LABELS: Record<ReviewStatus, string> = {
-  new: 'Not marked yet',
-  accepted: 'Accepted',
-  dismissed: 'Dismissed',
+  new: 'Not checked yet',
+  accepted: 'Confirmed',
+  dismissed: 'Rejected',
+}
+
+/** The buttons that check a finding. */
+export const REVIEW_ACTIONS: Record<Exclude<ReviewStatus, 'new'>, string> = {
+  accepted: 'Confirm',
+  dismissed: 'Reject',
 }
 
 /** An administrator's page that looked for runs this recently is running projects. */
