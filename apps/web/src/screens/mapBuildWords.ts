@@ -11,7 +11,7 @@ export function buildSummary(state: MapBuildState): string {
       ? 'Every published project is in the map’s files.'
       : `${number.format(state.waiting)} published ${state.waiting === 1 ? 'project waits' : 'projects wait'} for the next build; the map shows them already.`
   const built = state.built_at ? ` Last built ${shortDate(state.built_at.slice(0, 10))}.` : ''
-  return waiting + built
+  return `${waiting}${built} It also builds by itself every day at 3:00 AM, Philippine time.`
 }
 
 /** How full Storage is, and what that means for the documents kept with findings. */

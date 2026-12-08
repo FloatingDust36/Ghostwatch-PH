@@ -1,4 +1,5 @@
-"""Fold published projects into the map's files, from the admin screen's button (A19, ADR 0081).
+"""Fold published projects into the map's files, from the admin screen's button and once a day
+(A19, ADR 0081, ADR 0084).
 
 The map's files were built once, on one computer, and sit on the site. A build reads what
 administrators published since the last one from the `projects` table, rewrites only the pieces
@@ -8,6 +9,7 @@ has one and from the site otherwise, and reads live only what was published afte
 It also saves the point values it worked out as columns of `projects` and `project_sites`.
 """
 
+import hmac
 import json
 import os
 from collections.abc import Callable
@@ -140,6 +142,15 @@ def run(db: Supabase, base_read: Callable[[str], bytes], build_id: int, started_
 
 
 def add_map_routes(app: FastAPI, db: Supabase) -> None:
+    def begin(background: BackgroundTasks, actor: str | None) -> dict | None:
+        """Starts a build after this answer: its row, or None when one is already running."""
+        started = db.rpc("start_map_build", {"p_actor": actor})
+        if not started:
+            return None
+        reader = getattr(app.state, "map_base_read", None) or http_base()
+        background.add_task(run, db, reader, started["id"], started["started_at"])
+        return started
+
     @app.get("/staff/map/build")
     def map_state(request: Request) -> dict:
         """What the last build did, and how many published projects wait for the next."""
@@ -156,9 +167,22 @@ def add_map_routes(app: FastAPI, db: Supabase) -> None:
     def start_build(request: Request, background: BackgroundTasks) -> dict:
         """Folds the published projects into the map's files (runs after this answer)."""
         me = staff_member(db, request, need="administrator")
-        started = db.rpc("start_map_build", {"p_actor": me.user_id})
+        started = begin(background, me.user_id)
         if not started:
             raise HTTPException(409, "A build is already running.")
-        reader = getattr(app.state, "map_base_read", None) or http_base()
-        background.add_task(run, db, reader, started["id"], started["started_at"])
         return {"id": started["id"]}
+
+    @app.post("/internal/map-build", status_code=202)
+    def scheduled_build(request: Request, background: BackgroundTasks) -> dict:
+        """The daily build, called by Supabase's scheduler with the shared secret. It starts a
+        build only when a published project waits and none is running."""
+        secret = os.environ.get("GHOSTWATCH_SCHEDULER_SECRET", "")
+        given = request.headers.get("x-scheduler-secret", "")
+        if not secret or not hmac.compare_digest(given.encode(), secret.encode()):
+            raise HTTPException(403, "Not allowed.")
+        if waiting(db, read_overlay(db)) == 0:
+            return {"started": False, "why": "nothing waits"}
+        started = begin(background, None)
+        if not started:
+            return {"started": False, "why": "a build is already running"}
+        return {"started": True, "id": started["id"]}

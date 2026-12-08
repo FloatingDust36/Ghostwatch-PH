@@ -183,3 +183,32 @@ def test_only_an_administrator_builds(client, accounts):
     reviewer = {"Authorization": f"Bearer {accounts['tokens']['reviewer']}"}
     assert client.post("/staff/map/build", headers=reviewer).status_code == 403
     assert client.get("/staff/map/build").status_code == 401
+
+
+def test_the_daily_call_builds_only_with_the_secret_and_only_when_something_waits(
+    client, db, app, base, monkeypatch
+):
+    app.state.map_base_read = base
+
+    def daily(secret: str | None):
+        headers = {} if secret is None else {"X-Scheduler-Secret": secret}
+        return client.post("/internal/map-build", headers=headers)
+
+    monkeypatch.delenv("GHOSTWATCH_SCHEDULER_SECRET", raising=False)
+    assert daily("anything").status_code == 403  # no secret is set: nothing is allowed
+    monkeypatch.setenv("GHOSTWATCH_SCHEDULER_SECRET", "right")
+    assert daily(None).status_code == 403
+    assert daily("wrong").status_code == 403
+    assert read_overlay(db) is None
+
+    answer = daily("right")
+    assert answer.status_code == 202 and answer.json() == {"started": False, "why": "nothing waits"}
+    assert read_overlay(db) is None
+
+    publish(db, "P00001", 1, entry_of("P00001", ["no_photos"], 2))
+    answer = daily("right")
+    assert answer.status_code == 202 and answer.json()["started"] is True
+    assert read_overlay(db)["built_at"]
+    audit = db.select("audit_log", {"action": "eq.build_map", "order": "id.desc", "limit": "1"})
+    assert audit[0]["actor"] is None and audit[0]["details"]["scheduled"] is True
+    assert daily("right").json() == {"started": False, "why": "nothing waits"}
