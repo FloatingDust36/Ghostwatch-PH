@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { MapBuildState, StaffApi } from '../api/staff'
 import { MapBuildPanel } from './MapBuildPanel'
@@ -16,7 +16,6 @@ let storageState = { used: 412e6, limit: 1e9, full: false, share: 0.412 }
 function panel(found: MapBuildState) {
   const api = {
     mapBuild: vi.fn(() => Promise.resolve(found)),
-    startMapBuild: vi.fn(() => Promise.resolve({ id: 1 })),
     storage: vi.fn(() => Promise.resolve(storageState)),
   } as unknown as StaffApi
   render(<MapBuildPanel api={api} />)
@@ -24,17 +23,16 @@ function panel(found: MapBuildState) {
 }
 
 describe('MapBuildPanel', () => {
-  it('says how many published projects wait, and builds on the button', async () => {
-    const api = panel(state(3))
+  it('says how many published projects wait and when the files are built, with no button', async () => {
+    panel(state(3))
     expect(await screen.findByText(/3 published projects wait/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Build the Map’s Files' }))
-    await waitFor(() => expect(api.startMapBuild).toHaveBeenCalledOnce())
+    expect(screen.getByText(/built every day at 3:00 AM, Philippine time/)).toBeVisible()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('has nothing to build when every published project is in the files', async () => {
     panel(state(0))
     expect(await screen.findByText(/Every published project is in the map’s files/)).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Build the Map’s Files' })).toBeDisabled()
   })
 
   it('shows a build that did not finish', async () => {

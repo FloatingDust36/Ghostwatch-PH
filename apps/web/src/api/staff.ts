@@ -348,8 +348,6 @@ export function staffApi(token: string, fetcher = fetch) {
     storage: () => call<StorageState>('GET', '/staff/storage'),
     /** What the last build of the map's files did, and how many published projects wait. */
     mapBuild: () => call<MapBuildState>('GET', '/staff/map/build'),
-    /** Folds the published projects into the map's files (A19). */
-    startMapBuild: () => call<{ id: number }>('POST', '/staff/map/build'),
     // Runs, driven by this page (ADR 0031).
     takeRun: () =>
       call<{ run: { run_id: number; contract_id: string } | null }>('POST', '/staff/runs/take'),

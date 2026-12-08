@@ -5,8 +5,8 @@ import { messageOf } from './projectWords'
 import styles from './MapBuildPanel.module.css'
 
 /**
- * The map's files (A19, ADR 0081): publishing shows a project at the next page load, and this
- * folds the published projects into the files themselves, so the page reads less on load.
+ * The map's files (A19, ADR 0085): publishing shows a project at the next page load, and the daily
+ * build folds the published projects into the files themselves, so the page reads less on load.
  */
 export function MapBuildPanel({ api }: { api: StaffApi }) {
   const [state, setState] = useState<MapBuildState | null>(null)
@@ -39,16 +39,6 @@ export function MapBuildPanel({ api }: { api: StaffApi }) {
     return () => window.clearInterval(timer)
   }, [running])
 
-  const start = async () => {
-    setProblem(null)
-    try {
-      await api.startMapBuild()
-      setReload((n) => n + 1)
-    } catch (error) {
-      setProblem(messageOf(error))
-    }
-  }
-
   const failed = state?.latest?.state === 'failed' ? state.latest.error : null
   return (
     <section className={styles.panel} aria-label="The Map’s Files">
@@ -62,14 +52,6 @@ export function MapBuildPanel({ api }: { api: StaffApi }) {
           </p>
         )}
       </div>
-      <button
-        type="button"
-        className={styles.go}
-        disabled={!state || running || state.waiting === 0}
-        onClick={() => void start()}
-      >
-        {running ? 'Building…' : 'Build the Map’s Files'}
-      </button>
     </section>
   )
 }

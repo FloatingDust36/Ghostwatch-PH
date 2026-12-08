@@ -129,7 +129,7 @@ export function describe(entry: AuditEntry): string {
     case 'publish_project':
       return `Published project ${project}`
     case 'build_map':
-      return d.scheduled ? 'Built the map’s files (the daily build)' : 'Built the map’s files'
+      return 'Built the map’s files (the daily build)'
     default:
       return entry.action.charAt(0).toUpperCase() + entry.action.slice(1).replaceAll('_', ' ')
   }

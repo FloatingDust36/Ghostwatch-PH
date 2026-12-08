@@ -124,6 +124,16 @@ def publish(db, contract_id: str, position: int, entry: dict, after_a_build: boo
     ).raise_for_status()
 
 
+@pytest.fixture(autouse=True)
+def scheduler_secret(monkeypatch):
+    monkeypatch.setenv("GHOSTWATCH_SCHEDULER_SECRET", "right")
+
+
+def build_now(client):
+    """The daily call, as Supabase's scheduler makes it."""
+    return client.post("/internal/map-build", headers={"X-Scheduler-Secret": "right"})
+
+
 def test_a_build_folds_the_published_projects_into_files_the_page_reads_first(
     client, accounts, db, app, base
 ):
@@ -135,7 +145,7 @@ def test_a_build_folds_the_published_projects_into_files_the_page_reads_first(
 
     state = client.get("/staff/map/build", headers=admin).json()
     assert state["waiting"] == 2 and state["built_at"] is None
-    assert client.post("/staff/map/build", headers=admin).status_code == 202
+    assert build_now(client).json()["started"] is True
 
     state = client.get("/staff/map/build", headers=admin).json()
     assert state["waiting"] == 0 and state["built_at"]
@@ -153,11 +163,10 @@ def test_a_build_folds_the_published_projects_into_files_the_page_reads_first(
     assert len(db.select("project_sites", {"contract_id": "eq.P00001"})) == 2
 
     # Nothing waits, so another build changes nothing; one more published project is the only one.
-    assert client.post("/staff/map/build", headers=admin).status_code == 202
-    assert client.get("/staff/map/build", headers=admin).json()["latest"]["changed"] == 0
+    assert build_now(client).json() == {"started": False, "why": "nothing waits"}
     publish(db, "P00002", 2, entry_of("P00002", [], 1), after_a_build=True)
     assert client.get("/staff/map/build", headers=admin).json()["waiting"] == 1
-    assert client.post("/staff/map/build", headers=admin).status_code == 202
+    assert build_now(client).json()["started"] is True
     assert client.get("/staff/map/build", headers=admin).json()["latest"]["changed"] == 1
     assert json.loads(db.download("map-test", "manifest.json"))["counts"]["sites"] == 5
 
@@ -170,19 +179,20 @@ def test_a_build_that_fails_says_why_and_the_next_can_start(client, accounts, db
 
     app.state.map_base_read = unreachable
     publish(db, "P00001", 1, entry_of("P00001", [], 1))
-    assert client.post("/staff/map/build", headers=admin).status_code == 202
+    assert build_now(client).json()["started"] is True
     latest = client.get("/staff/map/build", headers=admin).json()["latest"]
     assert latest["state"] == "failed" and "did not answer" in latest["error"]
     assert read_overlay(db) is None
     app.state.map_base_read = base
-    assert client.post("/staff/map/build", headers=admin).status_code == 202
+    assert build_now(client).json()["started"] is True
     assert client.get("/staff/map/build", headers=admin).json()["latest"]["state"] == "done"
 
 
-def test_only_an_administrator_builds(client, accounts):
+def test_only_an_administrator_reads_the_state_of_the_build(client, accounts):
     reviewer = {"Authorization": f"Bearer {accounts['tokens']['reviewer']}"}
-    assert client.post("/staff/map/build", headers=reviewer).status_code == 403
+    assert client.get("/staff/map/build", headers=reviewer).status_code == 403
     assert client.get("/staff/map/build").status_code == 401
+    assert client.post("/staff/map/build", headers=reviewer).status_code == 405  # no manual build
 
 
 def test_the_daily_call_builds_only_with_the_secret_and_only_when_something_waits(
@@ -194,7 +204,7 @@ def test_the_daily_call_builds_only_with_the_secret_and_only_when_something_wait
         headers = {} if secret is None else {"X-Scheduler-Secret": secret}
         return client.post("/internal/map-build", headers=headers)
 
-    monkeypatch.delenv("GHOSTWATCH_SCHEDULER_SECRET", raising=False)
+    monkeypatch.delenv("GHOSTWATCH_SCHEDULER_SECRET")
     assert daily("anything").status_code == 403  # no secret is set: nothing is allowed
     monkeypatch.setenv("GHOSTWATCH_SCHEDULER_SECRET", "right")
     assert daily(None).status_code == 403

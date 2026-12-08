@@ -1,4 +1,4 @@
-/* The map's files: one row above the projects, the words on the left and the button on the right. */
+/* The map's files: one row of words above the projects. */
 
 .panel {
   composes: tile from '../styles/tile.module.css';
@@ -30,30 +30,6 @@
 
 .words .problem {
   color: var(--step-retry-ink);
-}
-
-.go {
-  composes: press from '../styles/tile.module.css';
-  flex: none;
-  padding: var(--space-3) var(--space-4);
-  border: var(--border) solid var(--step-fetch);
-  border-radius: var(--radius-lg);
-  background: var(--step-fetch);
-  color: var(--step-fetch-on);
-  box-shadow: 0 4px 0 color-mix(in srgb, var(--step-fetch) 60%, black);
-  font: inherit;
-  font-weight: var(--weight-strong);
-  cursor: pointer;
-}
-
-.go:active {
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--step-fetch) 60%, black);
-}
-
-.go:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  box-shadow: none;
 }
 
 @media (max-width: 700px) {
