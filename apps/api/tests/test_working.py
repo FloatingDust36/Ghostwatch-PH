@@ -266,8 +266,3 @@ def test_a_document_with_an_accepted_finding_is_kept_and_its_page_is_public(
     # Published again, the copy is replaced, not added to.
     client.post(f"/staff/projects/{fresh}/publish", headers=admin)
     assert len(db.select("document_copies", {"contract_id": f"eq.{fresh}"})) == 1
-
-    # The admin screen can see how full Storage is.
-    state = client.get("/staff/storage", headers=admin).json()
-    assert state["limit"] == copies.LIMIT and 0 < state["used"] < state["limit"]
-    assert client.get("/staff/storage").status_code == 401

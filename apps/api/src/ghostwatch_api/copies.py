@@ -12,12 +12,11 @@ import tempfile
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Response
 from ghostwatch_core.documents.sources import DOC_TYPES
 from ghostwatch_core.documents.text import Unreadable, page_picture
 from ghostwatch_core.dpwh import CONTRACT_ID
 
-from ghostwatch_api.auth import staff_member
 from ghostwatch_api.supabase import Supabase, SupabaseError
 
 BUCKET = "document-copies"
@@ -89,12 +88,6 @@ def _page(pdf: bytes, index: int) -> bytes:
 
 
 def add_copy_routes(app: FastAPI, db: Supabase) -> None:
-    @app.get("/staff/storage")
-    def storage(request: Request) -> dict:
-        """How full Storage is, for the admin screen."""
-        staff_member(db, request, need="administrator")
-        return storage_state(db)
-
     @app.get("/documents/{contract_id}/{doc_type}/pages/{index}")
     def copy_page(contract_id: str, doc_type: str, index: int) -> Response:
         """A page of a document copy kept with a published finding, as a picture (public: the

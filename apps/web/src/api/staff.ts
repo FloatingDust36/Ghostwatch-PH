@@ -344,10 +344,6 @@ export function staffApi(token: string, fetcher = fetch) {
       ).blob(),
     publishProject: (id: string) =>
       call<{ status: string }>('POST', `/staff/projects/${encodeURIComponent(id)}/publish`),
-    /** How full Supabase's Storage is (the documents' copies stop at 80%). */
-    storage: () => call<StorageState>('GET', '/staff/storage'),
-    /** What the last build of the map's files did, and how many published projects wait. */
-    mapBuild: () => call<MapBuildState>('GET', '/staff/map/build'),
     // Runs, driven by this page (ADR 0031).
     takeRun: () =>
       call<{ run: { run_id: number; contract_id: string } | null }>('POST', '/staff/runs/take'),
@@ -364,28 +360,6 @@ export function staffApi(token: string, fetcher = fetch) {
       call<RunNext>('POST', `/staff/runs/${run}/documents/${docType}/text`, { pages, lines }),
     runFinish: (run: number) => call<RunNext>('POST', `/staff/runs/${run}/finish`),
   }
-}
-
-export interface StorageState {
-  used: number
-  limit: number
-  full: boolean
-  share: number
-}
-
-/** A build of the map's files: the last one's row, and how many published projects wait. */
-export interface MapBuildState {
-  built_at: string | null
-  waiting: number
-  latest: {
-    id: number
-    state: 'running' | 'done' | 'failed'
-    started_at: string
-    finished_at: string | null
-    changed: number | null
-    files: number | null
-    error: string | null
-  } | null
 }
 
 export type StaffApi = ReturnType<typeof staffApi>

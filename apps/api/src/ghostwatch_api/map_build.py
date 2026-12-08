@@ -17,7 +17,6 @@ import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from ghostwatch_core.mapbuild import Change, apply, point_rows
 
-from ghostwatch_api.auth import staff_member
 from ghostwatch_api.supabase import Supabase, SupabaseError
 
 OVERLAY = "overlay.json"
@@ -141,18 +140,6 @@ def run(db: Supabase, base_read: Callable[[str], bytes], build_id: int, started_
 
 
 def add_map_routes(app: FastAPI, db: Supabase) -> None:
-    @app.get("/staff/map/build")
-    def map_state(request: Request) -> dict:
-        """What the last build did, and how many published projects wait for the next."""
-        staff_member(db, request, need="administrator")
-        overlay = read_overlay(db)
-        latest = db.select("map_builds", {"order": "id.desc", "limit": "1"})
-        return {
-            "built_at": overlay["built_at"] if overlay else None,
-            "waiting": waiting(db, overlay),
-            "latest": latest[0] if latest else None,
-        }
-
     @app.post("/internal/map-build", status_code=202)
     def scheduled_build(request: Request, background: BackgroundTasks) -> dict:
         """The daily build, called by Supabase's scheduler with the shared secret. It starts a

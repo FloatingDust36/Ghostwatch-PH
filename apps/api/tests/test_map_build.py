@@ -6,7 +6,7 @@ import json
 
 import numpy as np
 import pytest
-from ghostwatch_api.map_build import read_overlay
+from ghostwatch_api.map_build import read_overlay, waiting
 from ghostwatch_core import mapformat as fmt
 
 PLACES = {
@@ -129,25 +129,35 @@ def scheduler_secret(monkeypatch):
     monkeypatch.setenv("GHOSTWATCH_SCHEDULER_SECRET", "right")
 
 
+def build_state(db) -> dict:
+    """How many published projects wait for a build, and the last build's row."""
+    overlay = read_overlay(db)
+    latest = db.select("map_builds", {"order": "id.desc", "limit": "1"})
+    return {
+        "built_at": overlay["built_at"] if overlay else None,
+        "waiting": waiting(db, overlay),
+        "latest": latest[0] if latest else None,
+    }
+
+
 def build_now(client):
     """The daily call, as Supabase's scheduler makes it."""
     return client.post("/internal/map-build", headers={"X-Scheduler-Secret": "right"})
 
 
 def test_a_build_folds_the_published_projects_into_files_the_page_reads_first(
-    client, accounts, db, app, base
+    client, db, app, base
 ):
-    admin = {"Authorization": f"Bearer {accounts['tokens']['administrator']}"}
     app.state.map_base_read = base
     assert read_overlay(db) is None
     publish(db, "P00001", 1, entry_of("P00001", ["no_photos"], 2))
     publish(db, "P00003", 3, entry_of("P00003", [], 1))
 
-    state = client.get("/staff/map/build", headers=admin).json()
+    state = build_state(db)
     assert state["waiting"] == 2 and state["built_at"] is None
     assert build_now(client).json()["started"] is True
 
-    state = client.get("/staff/map/build", headers=admin).json()
+    state = build_state(db)
     assert state["waiting"] == 0 and state["built_at"]
     assert state["latest"]["state"] == "done" and state["latest"]["changed"] == 2
     overlay = read_overlay(db)
@@ -165,14 +175,13 @@ def test_a_build_folds_the_published_projects_into_files_the_page_reads_first(
     # Nothing waits, so another build changes nothing; one more published project is the only one.
     assert build_now(client).json() == {"started": False, "why": "nothing waits"}
     publish(db, "P00002", 2, entry_of("P00002", [], 1), after_a_build=True)
-    assert client.get("/staff/map/build", headers=admin).json()["waiting"] == 1
+    assert build_state(db)["waiting"] == 1
     assert build_now(client).json()["started"] is True
-    assert client.get("/staff/map/build", headers=admin).json()["latest"]["changed"] == 1
+    assert build_state(db)["latest"]["changed"] == 1
     assert json.loads(db.download("map-test", "manifest.json"))["counts"]["sites"] == 5
 
 
-def test_a_build_that_fails_says_why_and_the_next_can_start(client, accounts, db, app, base):
-    admin = {"Authorization": f"Bearer {accounts['tokens']['administrator']}"}
+def test_a_build_that_fails_says_why_and_the_next_can_start(client, db, app, base):
 
     def unreachable(path: str) -> bytes:
         raise RuntimeError("the site did not answer")
@@ -180,19 +189,18 @@ def test_a_build_that_fails_says_why_and_the_next_can_start(client, accounts, db
     app.state.map_base_read = unreachable
     publish(db, "P00001", 1, entry_of("P00001", [], 1))
     assert build_now(client).json()["started"] is True
-    latest = client.get("/staff/map/build", headers=admin).json()["latest"]
+    latest = build_state(db)["latest"]
     assert latest["state"] == "failed" and "did not answer" in latest["error"]
     assert read_overlay(db) is None
     app.state.map_base_read = base
     assert build_now(client).json()["started"] is True
-    assert client.get("/staff/map/build", headers=admin).json()["latest"]["state"] == "done"
+    assert build_state(db)["latest"]["state"] == "done"
 
 
-def test_only_an_administrator_reads_the_state_of_the_build(client, accounts):
-    reviewer = {"Authorization": f"Bearer {accounts['tokens']['reviewer']}"}
-    assert client.get("/staff/map/build", headers=reviewer).status_code == 403
-    assert client.get("/staff/map/build").status_code == 401
-    assert client.post("/staff/map/build", headers=reviewer).status_code == 405  # no manual build
+def test_there_is_no_way_to_start_a_build_by_hand(client, accounts):
+    admin = {"Authorization": f"Bearer {accounts['tokens']['administrator']}"}
+    assert client.post("/staff/map/build", headers=admin).status_code == 404
+    assert client.get("/staff/map/build", headers=admin).status_code == 404
 
 
 def test_the_daily_call_builds_only_with_the_secret_and_only_when_something_waits(
