@@ -56,6 +56,7 @@ import type { SiteItem } from './CardDetails'
 import { FilterChips } from './FilterChips'
 import { FilterButton, FilterPanel } from './FilterPanel'
 import { GhostButton, GhostPanel } from './GhostPanel'
+import { useGhostTalk } from '../ghost/talk'
 import { ProjectCard } from './ProjectCard'
 import { ProjectReports } from './ProjectReports'
 import { UnpinnedBadge, UnpinnedList } from './Unpinned'
@@ -212,6 +213,9 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const mapColors = useMemo(() => readMapColors(theme), [theme])
   // A project's card being open pauses the pin's focus (the project is in focus then).
   const [cardOpen, setCardOpen] = useState(false)
+  // What Ghost says on the map, and the question a line pointed to (A21).
+  const talk = useGhostTalk({ panelOpen: ghost, cardOpen, filtering: activeCount > 0 })
+  const [ghostQuestion, setGhostQuestion] = useState<string>()
   const { focus, setFocus, focusPlace, place, area, borders, labels } = useMapPlaces({
     data,
     lookup,
@@ -647,15 +651,31 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       <div className={styles.corner}>
         <GhostButton
           open={ghost}
+          line={talk.line}
+          onPutAway={talk.putAway}
+          onHold={talk.holding}
+          onSpeak={(line) => {
+            setFiltering(false)
+            setAbout(false)
+            setGhostQuestion(line.question)
+            setGhost(true)
+          }}
           onClick={() => {
             setFiltering(false)
             setAbout(false)
+            setGhostQuestion(undefined)
             setGhost((g) => !g)
           }}
         />
       </div>
       <AnimatePresence>
-        {ghost && <GhostPanel deps={ghostDeps} onClose={() => setGhost(false)} />}
+        {ghost && (
+          <GhostPanel
+            deps={ghostDeps}
+            firstQuestion={ghostQuestion}
+            onClose={() => setGhost(false)}
+          />
+        )}
       </AnimatePresence>
       <Notice message={notice} onDone={clearNotice} />
     </div>

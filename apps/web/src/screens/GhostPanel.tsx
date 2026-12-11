@@ -8,9 +8,11 @@ import {
   saveConversation,
   type Conversation,
 } from '../ghost/conversation'
-import { runTurn, type GhostStepTaken, type LoopDeps } from '../ghost/loop'
+import { act } from '../ghost/actions'
+import { runTurn, type GhostStepTaken, type ListedProject, type LoopDeps } from '../ghost/loop'
 import styles from './GhostPanel.module.css'
 import { GhostCharacter } from '../components/GhostCharacter'
+import type { Line } from '../ghost/talk'
 
 const SUGGESTIONS = [
   'What are the projects in Cebu?',
@@ -20,19 +22,60 @@ const SUGGESTIONS = [
 ]
 const WAKING_AFTER = 6000 // ms without an answer: the API may be waking up (Render's free plan)
 
-/** The round button that opens Ghost (bottom right of the map). */
-export function GhostButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+/**
+ * The round button that opens Ghost (bottom right of the map), with the line Ghost is saying
+ * above it (A21). Clicking a line opens Ghost's panel, and asks the question the line points to.
+ */
+export function GhostButton({
+  open,
+  onClick,
+  line = null,
+  onSpeak,
+  onPutAway,
+  onHold,
+}: {
+  open: boolean
+  onClick: () => void
+  line?: Line | null
+  onSpeak?: (line: Line) => void
+  onPutAway?: () => void
+  onHold?: (on: boolean) => void
+}) {
   return (
-    <button
-      type="button"
-      className={styles.button}
-      data-ghost-button
-      aria-expanded={open}
-      aria-label="Ask Ghost, the site's guide"
-      onClick={onClick}
-    >
-      <GhostCharacter size={40} />
-    </button>
+    <div className={styles.buttonWrap}>
+      {line && !open && (
+        <div
+          className={styles.bubble}
+          role="status"
+          onPointerEnter={() => onHold?.(true)}
+          onPointerLeave={() => onHold?.(false)}
+        >
+          <button type="button" className={styles.bubbleText} onClick={() => onSpeak?.(line)}>
+            {line.text}
+          </button>
+          <button
+            type="button"
+            className={styles.bubbleClose}
+            aria-label="Stop these tips"
+            onClick={onPutAway}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        className={styles.button}
+        data-ghost-button
+        aria-expanded={open}
+        aria-label="Ask Ghost, the site's guide"
+        onClick={onClick}
+      >
+        <GhostCharacter key={line?.id} size={58} talking={!!line && !open} />
+      </button>
+    </div>
   )
 }
 
@@ -69,9 +112,43 @@ function inline(text: string): ReactNode[] {
 
 /**
  * Ghost's replies, with the formatting the models use: paragraphs, bulleted and numbered lists,
- * headings (as bold lines), tables (as lists), and the inline marks above. Built as React
+ * headings (as bold lines), tables, and the inline marks above. Built as React
  * elements, never as HTML, so nothing in a reply can run.
  */
+/** A table in a reply: as a table that fits the panel; numbers line up on the right. */
+function ReplyTable({ header, rows }: { header: string[] | null; rows: string[][] }) {
+  const numeric = (cell: string) => /^[₱\d][\d,.\s]*(%|[KMBT])?$/.test(cell.replace(/\*\*/g, ''))
+  const numberColumn = (c: number) => rows.length > 0 && rows.every((row) => numeric(row[c] ?? ''))
+  return (
+    <div className={styles.tableWrap}>
+      <table className={styles.table}>
+        {header && (
+          <thead>
+            <tr>
+              {header.map((cell, c) => (
+                <th key={c} scope="col" data-number={numberColumn(c)}>
+                  {inline(cell)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {rows.map((row, r) => (
+            <tr key={r}>
+              {row.map((cell, c) => (
+                <td key={c} data-number={numeric(cell)}>
+                  {inline(cell)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export function ReplyText({ text }: { text: string }) {
   const blocks: ReactNode[] = []
   let list: { numbered: boolean; items: string[] } | null = null
@@ -87,18 +164,36 @@ export function ReplyText({ text }: { text: string }) {
   const lines = text.split('\n').map((raw) => raw.trim())
   for (let k = 0; k < lines.length; k++) {
     let line = lines[k]
-    // A table the model wrote anyway: its header and rule are dropped, each row becomes an item.
-    if (/^\|.*\|$/.test(line)) {
-      if (/^\|[\s:|-]+\|$/.test(lines[k + 1] ?? '')) {
-        k++ // the header row and its rule
-        continue
+    // Rows split by tabs, which some models write instead of bars, are a table as well.
+    if (line.includes('\t') && lines[k + 1]?.includes('\t')) {
+      flush()
+      const run: string[][] = []
+      while (k < lines.length && lines[k].includes('\t')) {
+        run.push(lines[k++].split('\t').map((cell) => cell.trim()))
       }
-      if (/^\|[\s:|-]+\|$/.test(line)) continue
-      const cells = line
-        .slice(1, -1)
-        .split('|')
-        .map((cell) => cell.trim())
-      line = `- ${cells[0]}: ${cells.slice(1).join(' · ')}`
+      k--
+      const header = run[0].every((cell) => !/\d/.test(cell)) ? run[0] : null
+      blocks.push(
+        <ReplyTable key={blocks.length} header={header} rows={header ? run.slice(1) : run} />,
+      )
+      continue
+    }
+    // A table: a run of lines in bars, with or without a header row and its rule.
+    if (/^\|.*\|$/.test(line)) {
+      flush()
+      const run: string[] = []
+      while (k < lines.length && /^\|.*\|$/.test(lines[k])) run.push(lines[k++])
+      k-- // the loop moves on from the last table line
+      const cellsOf = (row: string) =>
+        row
+          .slice(1, -1)
+          .split('|')
+          .map((cell) => cell.trim())
+      const isRule = (row: string) => /^\|[\s:|-]+\|$/.test(row)
+      const header = run.length > 1 && isRule(run[1]) ? cellsOf(run[0]) : null
+      const body = run.filter((row, i) => !isRule(row) && !(header && i === 0)).map(cellsOf)
+      blocks.push(<ReplyTable key={blocks.length} header={header} rows={body} />)
+      continue
     }
     if (/^([-*_])(\s*\1){2,}$/.test(line)) continue // a rule between sections
     const heading = line.match(/^#{1,6}\s+(.*?)\s*#*$/) // a heading reads as a bold line
@@ -125,6 +220,48 @@ export function ReplyText({ text }: { text: string }) {
   }
   flush()
   return <>{blocks}</>
+}
+
+/** The projects of the turn's last listing or search (none if it had none). */
+function foundIn(steps: GhostStepTaken[]): { projects: ListedProject[]; note?: string } {
+  const step = [...steps].reverse().find((s) => s.projects)
+  return { projects: step?.projects ?? [], note: step?.projectsNote }
+}
+
+/** The projects Ghost found, as rows: each opens that project's card on the map. */
+export function ProjectList({
+  projects,
+  note,
+  onOpen,
+}: {
+  projects: ListedProject[]
+  note?: string
+  onOpen: (contractId: string) => void
+}) {
+  if (!projects.length) return null
+  return (
+    <div className={styles.foundProjects}>
+      {note && <p className={styles.foundNote}>{note}</p>}
+      <ul className={styles.projects} aria-label="Projects Ghost found">
+        {projects.map((p) => (
+          <li key={p.contract_id}>
+            <button type="button" className={styles.project} onClick={() => onOpen(p.contract_id)}>
+              <span className={styles.projectTop}>
+                <code className={styles.projectId}>{p.contract_id}</code>
+                <span className={styles.band} data-high={p.band === 'Worth a closer look'}>
+                  {p.band}
+                </span>
+              </span>
+              <span className={styles.projectTitle}>{p.title}</span>
+              <span className={styles.projectMeta}>
+                {[p.where, p.contract_text].filter(Boolean).join(' · ')}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 /** A small sign for each kind of step (24×24 paths, drawn in the line color). */
@@ -231,7 +368,16 @@ function Trail({ steps, open: startOpen }: { steps: GhostStepTaken[]; open: bool
  * Ghost's chat panel (A18): the conversation, each answer's steps, suggested first questions, and
  * the privacy note. The page runs Ghost's loop; `deps` gives it the gateway and the map.
  */
-export function GhostPanel({ deps, onClose }: { deps: LoopDeps; onClose: () => void }) {
+export function GhostPanel({
+  deps,
+  onClose,
+  firstQuestion,
+}: {
+  deps: LoopDeps
+  onClose: () => void
+  /** A question to ask as the panel opens (a spoken line pointed to it). */
+  firstQuestion?: string
+}) {
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -245,6 +391,8 @@ export function GhostPanel({ deps, onClose }: { deps: LoopDeps; onClose: () => v
   useEffect(() => {
     input.current?.focus()
   }, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => void (firstQuestion && ask(firstQuestion)), [])
   // In braces: newer browsers' scrollIntoView returns a promise, which an effect must not return.
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' })
@@ -269,6 +417,12 @@ export function GhostPanel({ deps, onClose }: { deps: LoopDeps; onClose: () => v
       window.removeEventListener('pointerdown', onPointer)
     }
   }, [onClose])
+
+  const openProject = (contractId: string) => {
+    void act('open_project', { contract_id: contractId }, deps.ctx().data, deps.map()).catch(() =>
+      setError('Ghost couldn’t open that project.'),
+    )
+  }
 
   const ask = async (text: string) => {
     const q = text.trim()
@@ -330,7 +484,7 @@ export function GhostPanel({ deps, onClose }: { deps: LoopDeps; onClose: () => v
     >
       <header className={styles.head}>
         <span className={styles.badge} aria-hidden>
-          <GhostCharacter size={34} looking={!!running} />
+          <GhostCharacter size={34} looking={!!running} greeting />
         </span>
         <div className={styles.titles}>
           <h2 id={`${id}-title`}>Ghost</h2>
@@ -351,10 +505,7 @@ export function GhostPanel({ deps, onClose }: { deps: LoopDeps; onClose: () => v
       <div className={styles.body} aria-live="polite">
         {conversation.turns.length === 0 && !running && (
           <div className={styles.suggestions}>
-            <div className={styles.hello}>
-              <GhostCharacter size={64} />
-              <p>Try asking, in any language:</p>
-            </div>
+            <p className={styles.hello}>Try asking, in any language:</p>
             {SUGGESTIONS.map((s) => (
               <button key={s} type="button" className={styles.suggestion} onClick={() => ask(s)}>
                 {s}
@@ -370,6 +521,7 @@ export function GhostPanel({ deps, onClose }: { deps: LoopDeps; onClose: () => v
             <div className={styles.reply}>
               <ReplyText text={turn.reply} />
             </div>
+            <ProjectList {...foundIn(turn.steps)} onOpen={openProject} />
           </section>
         ))}
 

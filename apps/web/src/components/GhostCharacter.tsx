@@ -1,45 +1,89 @@
+import ghostPicture from '../assets/ghost.png'
 import styles from './GhostCharacter.module.css'
 
+/** The picture's own size, so the overlays below sit on the same points as the artwork. */
+const WIDTH = 371
+const HEIGHT = 512
+/** Where the eyes and the lens are in the picture. */
+const LEFT_EYE = { x: 144, y: 214, rx: 29, ry: 31, patch: 'ghost-patch-body' }
+const RIGHT_EYE = { x: 235, y: 217, rx: 26, ry: 26, patch: 'ghost-patch-lens' }
+const LENS = { x: 250, y: 230, r: 62 }
+
 /**
- * Ghost, the site's guide: a small ghost with a magnifying glass. It floats and blinks; while
- * `looking`, the glass sweeps from side to side. Still, with motion reduced (base.css).
+ * Ghost, the site's guide: the detective ghost of the logo, drawn from the logo's own artwork and
+ * brought to life with small movements (A20). It floats and sways, blinks now and then, and lets a
+ * glint cross the lens. While `looking`, it rocks side to side, the lens glows and the glint sweeps
+ * quickly. When `greeting`, it bows once, tipping its hat. While `talking`, it hops a little. With motion reduced (base.css) it stands
+ * still.
  */
 export function GhostCharacter({
   size = 40,
   looking = false,
+  greeting = false,
+  talking = false,
 }: {
   size?: number
   looking?: boolean
+  greeting?: boolean
+  talking?: boolean
 }) {
   return (
-    <svg
+    <span
       className={styles.ghost}
-      data-looking={looking}
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
+      style={{ width: size, height: size }}
+      data-talking={talking}
       aria-hidden
     >
-      <g className={styles.float}>
-        <path
-          className={styles.body}
-          d="M13 55V28a19 19 0 0 1 38 0v27l-6.3-4.4-6.4 4.4-6.3-4.4-6.3 4.4-6.4-4.4Z"
-        />
-        <g className={styles.eyes}>
-          <ellipse cx="25" cy="27" rx="2.6" ry="3.4" />
-          <ellipse cx="36" cy="27" rx="2.6" ry="3.4" />
-        </g>
-        <ellipse className={styles.cheek} cx="21.5" cy="33" rx="2.6" ry="1.5" />
-        <ellipse className={styles.cheek} cx="39.5" cy="33" rx="2.6" ry="1.5" />
-        <path className={styles.mouth} d="M28 34.5q2.5 2 5 0" />
-        {/* The hand, and the magnifying glass it holds. */}
-        <g className={styles.glass}>
-          <path className={styles.handle} d="M47.5 44.5 55 52" />
-          <circle className={styles.lens} cx="44" cy="40.5" r="7" />
-          <path className={styles.glint} d="M40.3 38.6a4.4 4.4 0 0 1 3-3" />
-          <ellipse className={styles.body} cx="49" cy="47" rx="3.4" ry="2.8" />
-        </g>
-      </g>
-    </svg>
+      <span className={styles.float}>
+        <span className={styles.sway} data-looking={looking} data-greeting={greeting}>
+          <img className={styles.picture} src={ghostPicture} alt="" draggable={false} />
+          <svg className={styles.overlay} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+            <defs>
+              <radialGradient id="ghost-patch-body">
+                <stop offset="0.75" stopColor="#fefef8" />
+                <stop offset="1" stopColor="#fefef8" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id="ghost-patch-lens">
+                <stop offset="0.75" stopColor="#fdf4bd" />
+                <stop offset="1" stopColor="#fdf4bd" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id="ghost-glow">
+                <stop offset="0" stopColor="#fff6c8" stopOpacity="0.95" />
+                <stop offset="1" stopColor="#ffd45a" stopOpacity="0" />
+              </radialGradient>
+              <clipPath id="ghost-lens">
+                <circle cx={LENS.x} cy={LENS.y} r={LENS.r} />
+              </clipPath>
+            </defs>
+            <g className={styles.glow} clipPath="url(#ghost-lens)">
+              <circle cx={LENS.x} cy={LENS.y} r={LENS.r} fill="url(#ghost-glow)" />
+            </g>
+            <g clipPath="url(#ghost-lens)">
+              <path
+                className={styles.glint}
+                d={`M${LENS.x - 18} ${LENS.y - 90} l26 0 l-34 180 l-26 0 Z`}
+              />
+            </g>
+            <g className={styles.lids}>
+              {[LEFT_EYE, RIGHT_EYE].map((eye) => (
+                <g key={eye.x}>
+                  <ellipse
+                    cx={eye.x}
+                    cy={eye.y}
+                    rx={eye.rx + 4}
+                    ry={eye.ry + 4}
+                    fill={`url(#${eye.patch})`}
+                  />
+                  <path
+                    className={styles.lash}
+                    d={`M${eye.x - eye.rx * 0.8} ${eye.y} q${eye.rx * 0.8} ${eye.ry * 0.6} ${eye.rx * 1.6} 0`}
+                  />
+                </g>
+              ))}
+            </g>
+          </svg>
+        </span>
+      </span>
+    </span>
   )
 }

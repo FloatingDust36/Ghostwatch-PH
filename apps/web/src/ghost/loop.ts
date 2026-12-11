@@ -41,6 +41,19 @@ export interface GhostStepTaken {
   details?: string[]
   /** How long it took (ms). */
   ms?: number
+  /** The projects a listing or search found, for the panel to show as rows (A22). */
+  projects?: ListedProject[]
+  /** Above those rows, by code: how many are shown of how many ('Showing 5 of 9,057 …'). */
+  projectsNote?: string
+}
+
+/** One project in a list the panel shows: what the tool returned, in the words it returned. */
+export interface ListedProject {
+  contract_id: string
+  title: string
+  where: string
+  band: string
+  contract_text: string
 }
 
 export interface Turn {
@@ -163,6 +176,44 @@ export function details(call: GhostCall, result: Record<string, unknown> | null)
   return lines
 }
 
+/** The line over the rows: how many are shown, of how many, and in what order. */
+function projectsNote(call: GhostCall, result: Record<string, unknown>): string | undefined {
+  const shown = Array.isArray(result.projects) ? result.projects.length : 0
+  if (!shown) return undefined
+  if (call.name === 'list_projects') {
+    const order =
+      result.sorted_by === 'largest_contract' ? 'largest contracts first' : 'most red flags first'
+    return `Showing ${n(shown)} of ${n(result.total)} projects in ${String(result.place ?? 'the area')}, ${order}`
+  }
+  if (call.name === 'search_projects') {
+    return `Showing ${n(shown)} of ${n(result.found)} projects matching “${String(result.words ?? '')}”`
+  }
+  return undefined
+}
+
+/** The projects of a listing or a search, as rows for the panel. */
+function listedProjects(
+  call: GhostCall,
+  result: Record<string, unknown>,
+): ListedProject[] | undefined {
+  if (call.name !== 'list_projects' && call.name !== 'search_projects') return undefined
+  const rows = Array.isArray(result.projects) ? (result.projects as Record<string, unknown>[]) : []
+  const listed = rows.flatMap((row) =>
+    typeof row.contract_id === 'string'
+      ? [
+          {
+            contract_id: row.contract_id,
+            title: String(row.description ?? ''),
+            where: String(row.where ?? ''),
+            band: String(row.band ?? ''),
+            contract_text: String(row.contract_text ?? ''),
+          },
+        ]
+      : [],
+  )
+  return listed.length ? listed : undefined
+}
+
 export interface LoopDeps {
   step(messages: GhostMessage[], view: Record<string, unknown>): Promise<GhostStep>
   /** The map's view now, sent with each step (it changes as Ghost acts). */
@@ -204,6 +255,8 @@ export async function runTurn(
           label: label(call, result),
           ok: true,
           details: details(call, result),
+          projects: listedProjects(call, result),
+          projectsNote: projectsNote(call, result),
           ms: Math.round(performance.now() - started),
         }
       } catch (error) {

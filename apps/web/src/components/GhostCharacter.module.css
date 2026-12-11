@@ -1,118 +1,180 @@
-/* Ghost: a soft white figure outlined in navy, its magnifying glass gold-handled. */
+/* Ghost: the logo's artwork, moved a little. Reduced motion stops every animation (base.css). */
 .ghost {
-  --ghost-ink: #16264a;
   flex: none;
-  overflow: visible;
-}
-
-.body {
-  fill: #f6f8ff;
-  stroke: var(--ghost-ink);
-  stroke-width: 2.4;
-  stroke-linejoin: round;
-}
-
-.eyes ellipse {
-  fill: var(--ghost-ink);
-}
-
-.cheek {
-  fill: #ff9fae;
-  opacity: 0.7;
-}
-
-.mouth {
-  fill: none;
-  stroke: var(--ghost-ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.lens {
-  fill: rgb(159 193 255 / 0.45);
-  stroke: var(--ghost-ink);
-  stroke-width: 2.6;
-}
-
-.glint {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-}
-
-.handle {
-  stroke: #e3a400;
-  stroke-width: 4.2;
-  stroke-linecap: round;
+  display: inline-grid;
+  place-items: center;
 }
 
 /* Floats, gently. */
 .float {
+  display: block;
+  height: 100%;
+  aspect-ratio: 371 / 512;
   animation: float 3.2s ease-in-out infinite;
 }
 
 @keyframes float {
   50% {
-    transform: translateY(-2.5px);
+    transform: translateY(-4%);
   }
 }
 
-/* Blinks now and then. */
-.eyes {
-  transform-box: fill-box;
-  transform-origin: center;
+/* Sways a little, from its hem; rocks while looking; bows once when greeting. */
+.sway {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 92%;
+  animation: sway 5.6s ease-in-out infinite;
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-1.8deg);
+  }
+  50% {
+    transform: rotate(1.8deg);
+  }
+}
+
+.sway[data-looking='true'] {
+  animation: rock 1.5s ease-in-out infinite;
+}
+
+@keyframes rock {
+  0%,
+  100% {
+    transform: rotate(-5deg) translateX(-2%);
+  }
+  50% {
+    transform: rotate(4deg) translateX(2%);
+  }
+}
+
+.sway[data-greeting='true'] {
+  animation:
+    bow 1.3s ease-in-out 1,
+    sway 5.6s ease-in-out 1.3s infinite;
+}
+
+.sway[data-greeting='true'][data-looking='true'] {
+  animation:
+    bow 1.3s ease-in-out 1,
+    rock 1.5s ease-in-out 1.3s infinite;
+}
+
+@keyframes bow {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  40%,
+  55% {
+    transform: rotate(9deg) translateY(4%);
+  }
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The lids: both eyes close for a moment, every few seconds. */
+.lids {
+  opacity: 0;
   animation: blink 4.6s infinite;
 }
 
 @keyframes blink {
   0%,
+  93%,
+  100% {
+    opacity: 0;
+  }
+  95%,
+  97% {
+    opacity: 1;
+  }
+}
+
+.lash {
+  fill: none;
+  stroke: #16264a;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+/* A glint crosses the lens now and then; quickly while looking. The lens glows as it does. */
+.glint {
+  fill: #fff;
+  opacity: 0;
+  animation: glint 6s ease-in-out infinite;
+}
+
+@keyframes glint {
+  0%,
+  70% {
+    transform: translateX(-120px);
+    opacity: 0;
+  }
+  78% {
+    opacity: 0.85;
+  }
   92%,
   100% {
-    transform: scaleY(1);
-  }
-  95% {
-    transform: scaleY(0.1);
+    transform: translateX(120px);
+    opacity: 0;
   }
 }
 
-/* The glass rests; while looking, it sweeps from side to side, the eyes following it. */
-.glass {
-  transform-box: view-box;
-  transform-origin: 49px 47px;
-  animation: hold 3.2s ease-in-out infinite;
+.glow {
+  opacity: 0;
 }
 
-@keyframes hold {
-  50% {
-    transform: rotate(-4deg);
+.sway[data-looking='true'] .glint {
+  animation: glint-fast 1.5s ease-in-out infinite;
+}
+
+@keyframes glint-fast {
+  0% {
+    transform: translateX(-120px);
+    opacity: 0.9;
   }
-}
-
-.ghost[data-looking='true'] .glass {
-  animation: sweep 1.4s ease-in-out infinite;
-}
-
-.ghost[data-looking='true'] .eyes ellipse {
-  animation: follow 1.4s ease-in-out infinite;
-}
-
-@keyframes sweep {
-  0%,
   100% {
-    transform: translateX(0) rotate(0deg);
-  }
-  50% {
-    transform: translateX(-9px) rotate(-14deg);
+    transform: translateX(120px);
+    opacity: 0.9;
   }
 }
 
-@keyframes follow {
-  0%,
-  100% {
-    transform: translateX(1.2px);
-  }
+.sway[data-looking='true'] .glow {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
   50% {
-    transform: translateX(-1.2px);
+    opacity: 0.9;
+  }
+}
+
+/* While it speaks, a small hop or two. */
+.ghost[data-talking='true'] .picture {
+  animation: hop 0.5s ease-out 2;
+}
+
+@keyframes hop {
+  40% {
+    transform: translateY(-7%);
   }
 }

@@ -55,7 +55,7 @@ describe("Ghost's replies", () => {
     expect(container.textContent).toBe('2 * 3 is 6')
   })
 
-  it('turns a table the model wrote anyway into a list', () => {
+  it('draws a table the model wrote as a table, without its bars', () => {
     const { container } = render(
       <ReplyText
         text={
@@ -63,9 +63,13 @@ describe("Ghost's replies", () => {
         }
       />,
     )
-    expect([...container.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      'Nothing unusual: 7,781',
-      'Worth a closer look: 1,276',
+    expect([...container.querySelectorAll('tbody tr')].map((tr) => tr.textContent)).toEqual([
+      'Nothing unusual7,781',
+      'Worth a closer look1,276',
+    ])
+    expect([...container.querySelectorAll('th')].map((th) => th.textContent)).toEqual([
+      'Band',
+      'Projects',
     ])
     expect(container.textContent).not.toContain('|')
   })

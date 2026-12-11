@@ -7,6 +7,7 @@ import { findingCount, type ProcessingReport } from '../api/processing'
 import type { TrackedReport } from '../api/reports'
 import { STATUS_LABELS } from '../api/reports'
 import type { Barangay, PublicData, RedFlagCode } from '../data'
+import { readableDescription, shortDescription } from '../format/description'
 import { contractorName, pesoShort, statusText } from '../format/record'
 import { documentName, explainRedFlags, RED_FLAG_CHECKS, RED_FLAG_LABELS } from '../format/redFlags'
 import {
@@ -212,8 +213,7 @@ async function rows(data: PublicData, indexes: number[]) {
     const flags = manifest.lookups.red_flags.filter((_, k) => bits & (1 << k))
     return {
       contract_id: ids[i],
-      description:
-        descriptions[i].length > 140 ? `${descriptions[i].slice(0, 137)}…` : descriptions[i],
+      description: shortDescription(descriptions[i]),
       where: whereOf(data, i),
       band: manifest.lookups.bands[projects.band[i]],
       red_flags: flags.map((code) => RED_FLAG_LABELS[code as RedFlagCode]),
@@ -291,7 +291,7 @@ export async function getProject(ctx: ToolContext, contractId: string) {
   const places = new Set(project.sites.map((_, k) => whereOfSite(data, index, k)))
   return {
     contract_id: project.contract_id,
-    description: project.description,
+    description: readableDescription(project.description),
     kind: project.category_group,
     status: statusText(project.status, project.progress),
     contract: project.award_amount,

@@ -23,10 +23,6 @@
   border-radius: var(--radius-lg);
 }
 
-.brand img {
-  border-radius: 9px;
-}
-
 .word {
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);

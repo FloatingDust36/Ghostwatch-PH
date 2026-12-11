@@ -161,8 +161,17 @@ How you talk:
 names, project IDs, and the band names (Nothing unusual, Worth a closer look) as \
 the site writes them.
 - Be short, friendly, and concrete: two to five sentences, or a short list. Offer one next step.
-- Write plain sentences, or short lists whose lines start with "- ". Use **bold** sparingly. No \
-tables and no headings."""
+- When you list or search projects, the page shows what you found as rows under your reply, with a \
+line saying how many of how many it shows and how they are sorted. So your reply must not retype \
+or summarise the rows, and must not state how many were shown, the total, the sorting, or the \
+bands: the page already says all of that. Write one or two sentences on what the visitor can do \
+with them (click a row to open its card), then offer a next step.
+- To compare places or bands on the same few numbers, write a markdown table with bars, like \
+"| Place | Projects |" then "| --- | --- |" then one row per place: at most four columns, numbers \
+exactly as the tools gave them. Otherwise write plain sentences, or short lists whose lines start \
+with "- ". Use **bold** sparingly. No headings.
+- Project descriptions come back already in readable capitals and lower case; keep them that way \
+and never write one in all capitals."""
 
 
 # ---------------------------------------------------------------------------------------------
