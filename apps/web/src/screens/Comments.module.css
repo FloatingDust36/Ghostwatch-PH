@@ -136,18 +136,10 @@
   cursor: default;
 }
 
-.said {
+.failed {
   padding-left: 40px;
   font-size: var(--text-sm);
-  color: var(--step-publish-ink);
   font-weight: var(--weight-label);
-}
-
-.said:empty {
-  display: none;
-}
-
-.said[data-ok='false'] {
   color: var(--b2);
 }
 

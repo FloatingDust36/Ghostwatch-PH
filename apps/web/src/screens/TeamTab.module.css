@@ -75,14 +75,6 @@
   color: var(--muted);
 }
 
-.sent {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--raised);
-  font-size: var(--text-sm);
-}
-
 .fallback {
   display: grid;
   gap: var(--space-2);
@@ -96,39 +88,62 @@
   margin: 0;
 }
 
-/* Filters: status and role chips with counts, and the search. */
+/* Filters: one switch for the status, and under it the search beside the role. */
 .filters {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
-.group {
+.segments {
+  justify-self: start;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-lg);
+  background: var(--raised);
 }
 
-.chip {
+.segment {
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
-  padding: 6px var(--space-3);
-  border: var(--border) solid var(--edge);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
   font-size: var(--text-sm);
   font-weight: var(--weight-label);
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segment:hover {
   color: var(--text);
 }
 
-.chip:hover {
-  border-color: var(--accent);
+.segment[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-.chip[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+.find {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+}
+
+.find .pickRole {
+  flex: none;
+  width: auto;
+  cursor: pointer;
 }
 
 .count {
@@ -141,7 +156,7 @@
   text-align: center;
 }
 
-.chip[aria-pressed='true'] .count {
+.segment[aria-pressed='true'] .count {
   background: color-mix(in srgb, var(--on-accent) 25%, transparent);
   color: var(--on-accent);
 }
@@ -162,6 +177,26 @@
   gap: var(--space-2);
   padding: var(--space-3) 0;
   border-top: 1px solid var(--edge);
+}
+
+/* Who it is on the left, what can be done on the right; under it where there's no room. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.info {
+  flex: 1 1 280px;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.row > .actions {
+  justify-content: flex-end;
+  margin-left: auto;
 }
 
 .who {
@@ -261,6 +296,23 @@
 @media (max-width: 860px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phones: the four statuses in a square. */
+@media (max-width: 520px) {
+  .segments {
+    justify-self: stretch;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .find {
+    flex-direction: column;
+  }
+
+  .find .pickRole {
+    width: 100%;
   }
 }
 

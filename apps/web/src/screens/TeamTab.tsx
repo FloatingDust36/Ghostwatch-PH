@@ -7,6 +7,7 @@ import { ALL_MEMBERS, filterMembers, teamCounts, type TeamFilter } from '../stat
 import form from './ReportScreen.module.css'
 import styles from './TeamTab.module.css'
 import { Busy } from '../components/Busy'
+import { Notice } from '../components/Notice'
 
 /**
  * The Team tab (administrators; ADR 0037): invite someone by email, and the members by status
@@ -48,18 +49,23 @@ function LinkToPassOn({
           setCopied(true)
         }}
       >
-        {copied ? '✓ Copied' : 'Copy the Link'}
+        Copy the Link
       </button>
+      <Notice message={copied ? 'Link copied.' : null} onDone={() => setCopied(false)} />
     </div>
   )
 }
 
-function InviteForm({ api, onInvited }: { api: StaffApi; onInvited: () => void }) {
+function InviteForm({ api, onInvited }: { api: StaffApi; onInvited: (message?: string) => void }) {
   const ids = useId()
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('reviewer')
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<{ email: string; sent: Invited } | null>(null)
+  // The link to pass on, when the invite email couldn't be sent.
+  const [unsent, setUnsent] = useState<{
+    email: string
+    sent: Extract<Invited, { emailed: false }>
+  } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
   const invite = async (event: FormEvent) => {
@@ -68,12 +74,12 @@ function InviteForm({ api, onInvited }: { api: StaffApi; onInvited: () => void }
     if (!/^\S+@\S+\.\S+$/.test(to)) return setProblem('Enter a valid email address.')
     setBusy(true)
     setProblem(null)
-    setResult(null)
+    setUnsent(null)
     try {
       const sent = await api.invite(to, role)
-      setResult({ email: to, sent })
+      if (!sent.emailed) setUnsent({ email: to, sent })
       setEmail('')
-      onInvited()
+      onInvited(sent.emailed ? `Invite sent to ${to}.` : undefined)
     } catch (error) {
       setProblem(messageOf(error))
     } finally {
@@ -131,12 +137,7 @@ function InviteForm({ api, onInvited }: { api: StaffApi; onInvited: () => void }
       <button type="submit" className={page.primary} disabled={busy || !email.trim()}>
         {busy ? <Busy>Sending…</Busy> : 'Send Invite'}
       </button>
-      {result?.sent.emailed && (
-        <p className={styles.sent} role="status">
-          ✓ Invite sent to <strong>{result.email}</strong>.
-        </p>
-      )}
-      {result && !result.sent.emailed && <LinkToPassOn email={result.email} sent={result.sent} />}
+      {unsent && <LinkToPassOn email={unsent.email} sent={unsent.sent} />}
     </form>
   )
 }
@@ -185,104 +186,112 @@ function MemberRow({
 
   return (
     <li className={styles.member} data-status={member.status}>
-      <div className={styles.who}>
-        <strong>{member.email}</strong>
-        {you && <span className={styles.you}>You</span>}
-      </div>
-      <div className={styles.meta}>
-        <span>{ROLE_LABEL[member.role]}</span>
-        <span
-          className={styles.badge}
-          data-status={member.status}
-          data-expired={member.link_expired}
-        >
-          {STATUS_LABEL[member.status]}
-        </span>
-        <span className={styles.when}>{when}</span>
-      </div>
-      {!you && (
-        <div className={styles.actions}>
-          {member.status === 'invited' &&
-            (confirming ? (
-              <>
-                <span className={styles.ask}>Cancel this invite?</span>
-                <button
-                  type="button"
-                  className={styles.danger}
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      () => api.cancelInvite(member.user_id),
-                      `Invite to ${member.email} cancelled.`,
-                    )
-                  }
-                >
-                  Yes, Cancel It
-                </button>
-                <button
-                  type="button"
-                  className={styles.action}
-                  onClick={() => setConfirming(false)}
-                >
-                  Keep It
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className={styles.action}
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      () => api.resendInvite(member.user_id),
-                      `Invite sent again to ${member.email}.`,
-                    )
-                  }
-                >
-                  {busy ? <Busy>Sending…</Busy> : 'Resend Invite'}
-                </button>
-                <button type="button" className={styles.action} onClick={() => setConfirming(true)}>
-                  Cancel Invite
-                </button>
-              </>
-            ))}
-          {member.status !== 'invited' && (
-            <>
-              {member.status === 'active' && (
-                <button
-                  type="button"
-                  className={styles.action}
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      () => api.change(member.user_id, other, member.active),
-                      `${member.email} is now ${ROLE_LABEL[other].toLowerCase()}.`,
-                    )
-                  }
-                >
-                  Make {ROLE_LABEL[other].toLowerCase()}
-                </button>
-              )}
-              <button
-                type="button"
-                className={styles.action}
-                disabled={busy}
-                onClick={() =>
-                  void run(
-                    () => api.change(member.user_id, member.role, !member.active),
-                    member.active
-                      ? `${member.email} can no longer sign in.`
-                      : `${member.email} can sign in again.`,
-                  )
-                }
-              >
-                {member.active ? 'Remove Access' : 'Give Access Back'}
-              </button>
-            </>
-          )}
+      <div className={styles.row}>
+        <div className={styles.info}>
+          <div className={styles.who}>
+            <strong>{member.email}</strong>
+            {you && <span className={styles.you}>You</span>}
+          </div>
+          <div className={styles.meta}>
+            <span>{ROLE_LABEL[member.role]}</span>
+            <span
+              className={styles.badge}
+              data-status={member.status}
+              data-expired={member.link_expired}
+            >
+              {STATUS_LABEL[member.status]}
+            </span>
+            <span className={styles.when}>{when}</span>
+          </div>
         </div>
-      )}
+        {!you && (
+          <div className={styles.actions}>
+            {member.status === 'invited' &&
+              (confirming ? (
+                <>
+                  <span className={styles.ask}>Cancel this invite?</span>
+                  <button
+                    type="button"
+                    className={styles.danger}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        () => api.cancelInvite(member.user_id),
+                        `Invite to ${member.email} cancelled.`,
+                      )
+                    }
+                  >
+                    Yes, Cancel It
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.action}
+                    onClick={() => setConfirming(false)}
+                  >
+                    Keep It
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={styles.action}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        () => api.resendInvite(member.user_id),
+                        `Invite sent again to ${member.email}.`,
+                      )
+                    }
+                  >
+                    {busy ? <Busy>Sending…</Busy> : 'Resend Invite'}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.action}
+                    onClick={() => setConfirming(true)}
+                  >
+                    Cancel Invite
+                  </button>
+                </>
+              ))}
+            {member.status !== 'invited' && (
+              <>
+                {member.status === 'active' && (
+                  <button
+                    type="button"
+                    className={styles.action}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        () => api.change(member.user_id, other, member.active),
+                        `${member.email} is now ${ROLE_LABEL[other].toLowerCase()}.`,
+                      )
+                    }
+                  >
+                    Make {ROLE_LABEL[other]}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={styles.action}
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      () => api.change(member.user_id, member.role, !member.active),
+                      member.active
+                        ? `${member.email} can no longer sign in.`
+                        : `${member.email} can sign in again.`,
+                    )
+                  }
+                >
+                  {member.active ? 'Remove Access' : 'Give Access Back'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
       {problem && (
         <p className={form.problem} role="alert">
           {problem}
@@ -317,22 +326,19 @@ export function TeamTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
 
   const shown = members ? filterMembers(members, filter) : []
   const counts = members ? teamCounts(members, filter) : null
-  const chip = <K extends 'status' | 'role'>(
-    kind: K,
-    value: TeamFilter[K],
-    label: string,
-    n?: number,
-  ) => (
+  const segment = (value: TeamFilter['status'], label: string, n?: number) => (
     <button
-      key={String(value)}
       type="button"
-      className={styles.chip}
-      aria-pressed={filter[kind] === value}
-      onClick={() => setFilter({ ...filter, [kind]: value })}
+      className={styles.segment}
+      aria-pressed={filter.status === value}
+      onClick={() => setFilter({ ...filter, status: value })}
     >
       {label}
       {n !== undefined && <span className={styles.count}>{n}</span>}
     </button>
+  )
+  const roleOption = (value: TeamFilter['role'], label: string, n?: number) => (
+    <option value={value}>{n === undefined ? label : `${label} (${n})`}</option>
   )
 
   return (
@@ -340,39 +346,44 @@ export function TeamTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
       <div className={styles.wide}>
         <Applications api={api} onApproved={() => reload()} />
       </div>
-      <InviteForm api={api} onInvited={() => reload()} />
+      <InviteForm api={api} onInvited={reload} />
       <section className={styles.card} aria-labelledby={`${ids}-members`}>
         <h2 id={`${ids}-members`}>
           Members{members && <span className={styles.total}>{members.length}</span>}
         </h2>
         <div className={styles.filters}>
-          <div className={styles.group} role="group" aria-label="Status">
-            {chip('status', 'all', 'All', counts?.status.all)}
-            {chip('status', 'active', 'Active', counts?.status.active)}
-            {chip('status', 'invited', 'Invited', counts?.status.invited)}
-            {chip('status', 'removed', 'Access removed', counts?.status.removed)}
+          <div className={styles.segments} role="group" aria-label="Status">
+            {segment('all', 'All', counts?.status.all)}
+            {segment('active', 'Active', counts?.status.active)}
+            {segment('invited', 'Invited', counts?.status.invited)}
+            {segment('removed', 'Access removed', counts?.status.removed)}
           </div>
-          <div className={styles.group} role="group" aria-label="Role">
-            {chip('role', 'all', 'Every role', counts?.role.all)}
-            {chip('role', 'administrator', 'Administrators', counts?.role.administrator)}
-            {chip('role', 'reviewer', 'Reviewers', counts?.role.reviewer)}
+          <div className={styles.find}>
+            <label className={styles.search}>
+              <span className={styles.hidden}>Search members by email</span>
+              <input
+                className={form.input}
+                type="search"
+                placeholder="Search by email"
+                value={filter.query}
+                onChange={(event) => setFilter({ ...filter, query: event.target.value })}
+              />
+            </label>
+            <select
+              className={`${form.input} ${styles.pickRole}`}
+              aria-label="Role"
+              value={filter.role}
+              onChange={(event) =>
+                setFilter({ ...filter, role: event.target.value as TeamFilter['role'] })
+              }
+            >
+              {roleOption('all', 'Every role', counts?.role.all)}
+              {roleOption('administrator', 'Administrators', counts?.role.administrator)}
+              {roleOption('reviewer', 'Reviewers', counts?.role.reviewer)}
+            </select>
           </div>
-          <label className={styles.search}>
-            <span className={styles.hidden}>Search members by email</span>
-            <input
-              className={form.input}
-              type="search"
-              placeholder="Search by email"
-              value={filter.query}
-              onChange={(event) => setFilter({ ...filter, query: event.target.value })}
-            />
-          </label>
         </div>
-        {notice && (
-          <p className={styles.sent} role="status">
-            ✓ {notice}
-          </p>
-        )}
+        <Notice message={notice} onDone={() => setNotice(null)} />
         {problem && (
           <p className={form.problem} role="alert">
             {problem}

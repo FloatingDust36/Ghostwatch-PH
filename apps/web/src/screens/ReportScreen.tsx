@@ -1,4 +1,5 @@
 import { ButtonIcon } from '../components/ButtonIcon'
+import { Notice } from '../components/Notice'
 import { Link, useSearch } from '@tanstack/react-router'
 import {
   Suspense,
@@ -432,8 +433,9 @@ function Sent({ code, match, named }: SentReport & { named: boolean }) {
             void navigator.clipboard?.writeText(code).then(() => setCopied(true))
           }}
         >
-          {copied ? 'Copied' : 'Copy the Code'}
+          Copy the Code
         </button>
+        <Notice message={copied ? 'Code copied.' : null} onDone={() => setCopied(false)} />
         <Link to="/track" search={{ code }} className={page.primary}>
           <ButtonIcon name="track" />
           Track It

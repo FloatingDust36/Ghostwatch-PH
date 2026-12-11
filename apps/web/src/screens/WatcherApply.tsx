@@ -10,6 +10,7 @@ import {
 import { Backdrop } from '../components/Backdrop'
 import { Busy } from '../components/Busy'
 import { ButtonIcon } from '../components/ButtonIcon'
+import { Notice } from '../components/Notice'
 import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
 import { shortDate } from '../format/timeline'
@@ -230,8 +231,9 @@ function Sent({ code }: { code: string }) {
           void navigator.clipboard?.writeText(code).then(() => setCopied(true))
         }}
       >
-        {copied ? 'Copied' : 'Copy the Code'}
+        Copy the Code
       </button>
+      <Notice message={copied ? 'Code copied.' : null} onDone={() => setCopied(false)} />
     </section>
   )
 }

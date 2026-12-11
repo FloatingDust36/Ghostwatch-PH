@@ -8,6 +8,7 @@ import {
   type StaffApi,
 } from '../api/staff'
 import { Busy } from '../components/Busy'
+import { Notice } from '../components/Notice'
 import page from '../components/Page.module.css'
 import { Skeleton } from '../components/Skeleton'
 import form from './ReportScreen.module.css'
@@ -76,17 +77,49 @@ function Waiting({
 
   return (
     <li className={styles.member}>
-      <div className={styles.who}>
-        <strong>{name}</strong>
-        <span className={styles.when}>{application.place}</span>
+      <div className={styles.row}>
+        <div className={styles.info}>
+          <div className={styles.who}>
+            <strong>{name}</strong>
+            <span className={styles.when}>{application.place}</span>
+          </div>
+          <div className={styles.meta}>
+            <span>{email}</span>
+            <span className={styles.when}>Applied {day(application.created_at)}</span>
+          </div>
+          <p className={styles.reason}>{application.reason}</p>
+        </div>
+        {asking === null && (
+          <div className={styles.actions}>
+            <button type="button" className={styles.action} onClick={() => setAsking('approve')}>
+              Approve
+            </button>
+            <button type="button" className={styles.action} onClick={() => setAsking('decline')}>
+              Decline
+            </button>
+          </div>
+        )}
+        {asking === 'approve' && (
+          <div className={styles.actions}>
+            <span className={styles.ask}>
+              Let {name} read citizen reports before they’re public?
+            </span>
+            <button
+              type="button"
+              className={page.primary}
+              disabled={busy}
+              onClick={() => void approve()}
+            >
+              {busy ? <Busy>Approving…</Busy> : 'Yes, Approve'}
+            </button>
+            <button type="button" className={styles.action} onClick={() => setAsking(null)}>
+              Back
+            </button>
+          </div>
+        )}
       </div>
-      <div className={styles.meta}>
-        <span>{email}</span>
-        <span className={styles.when}>Applied {day(application.created_at)}</span>
-      </div>
-      <p className={styles.reason}>{application.reason}</p>
 
-      {asking === 'decline' ? (
+      {asking === 'decline' && (
         <div className={styles.decline}>
           <label className={form.label} htmlFor={`${ids}-reason`}>
             Why? They will read this.
@@ -129,36 +162,6 @@ function Waiting({
               Back
             </button>
           </div>
-        </div>
-      ) : (
-        <div className={styles.actions}>
-          {asking === 'approve' ? (
-            <>
-              <span className={styles.ask}>
-                Let {name} read citizen reports before they’re public?
-              </span>
-              <button
-                type="button"
-                className={page.primary}
-                disabled={busy}
-                onClick={() => void approve()}
-              >
-                {busy ? <Busy>Approving…</Busy> : 'Yes, Approve'}
-              </button>
-              <button type="button" className={styles.action} onClick={() => setAsking(null)}>
-                Back
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className={styles.action} onClick={() => setAsking('approve')}>
-                Approve
-              </button>
-              <button type="button" className={styles.action} onClick={() => setAsking('decline')}>
-                Decline
-              </button>
-            </>
-          )}
         </div>
       )}
       {problem && (
@@ -205,11 +208,7 @@ export function Applications({ api, onApproved }: { api: StaffApi; onApproved: (
       <h2 id={`${ids}-title`}>
         Applications{waiting.length > 0 && <span className={styles.total}>{waiting.length}</span>}
       </h2>
-      {notice && (
-        <p className={styles.sent} role="status">
-          ✓ {notice}
-        </p>
-      )}
+      <Notice message={notice} onDone={() => setNotice(null)} />
       {byHand && (
         <div className={styles.fallback} role="status">
           <p>

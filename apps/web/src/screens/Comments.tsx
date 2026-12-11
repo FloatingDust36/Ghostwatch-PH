@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
+import { Notice } from '../components/Notice'
 import {
   commentsOpen,
   MAX_COMMENT,
@@ -22,20 +23,22 @@ export function Comments({ target, comments }: { target: CommentTarget; comments
   const [all, setAll] = useState(false)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
-  const [said, setSaid] = useState<{ ok: boolean; words: string } | null>(null)
+  const [sent, setSent] = useState(false)
+  const [failed, setFailed] = useState(false)
   if (!commentsOpen) return null
 
   const send = async (event: FormEvent) => {
     event.preventDefault()
     if (!text.trim() || sending) return
     setSending(true)
-    setSaid(null)
+    setSent(false)
+    setFailed(false)
     try {
       await sendComment(target, text)
       setText('')
-      setSaid({ ok: true, words: 'Sent. It appears once a watcher publishes it.' })
+      setSent(true)
     } catch {
-      setSaid({ ok: false, words: 'Your comment couldn’t be sent. Please try again.' })
+      setFailed(true)
     } finally {
       setSending(false)
     }
@@ -85,7 +88,7 @@ export function Comments({ target, comments }: { target: CommentTarget; comments
             autoComplete="off"
             onChange={(event) => {
               setText(event.target.value)
-              setSaid(null)
+              setFailed(false)
             }}
           />
           {text.length > MAX_COMMENT - 100 && (
@@ -96,9 +99,15 @@ export function Comments({ target, comments }: { target: CommentTarget; comments
           </button>
         </div>
       </form>
-      <p className={styles.said} data-ok={said?.ok} role="status">
-        {said?.words}
-      </p>
+      {failed && (
+        <p className={styles.failed} role="alert">
+          Your comment couldn’t be sent. Please try again.
+        </p>
+      )}
+      <Notice
+        message={sent ? 'Sent. It appears once a watcher publishes it.' : null}
+        onDone={() => setSent(false)}
+      />
     </div>
   )
 }

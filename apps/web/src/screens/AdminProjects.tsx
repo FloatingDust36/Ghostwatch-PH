@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Notice } from '../components/Notice'
 import { Skeleton } from '../components/Skeleton'
 import type { StaffApi, WorkingItem, WorkingSet } from '../api/staff'
 import { shortDate } from '../format/timeline'
@@ -278,11 +279,7 @@ export function ProjectsTab({
             {problem}
           </p>
         )}
-        {notice && (
-          <p className={form.hint} role="status">
-            {notice}
-          </p>
-        )}
+        <Notice message={notice} onDone={() => setNotice(null)} />
         <div className={styles.toolbar}>
           <form
             className={styles.search}
