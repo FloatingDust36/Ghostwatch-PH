@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Reports are the third view beside the map and the table: citizens' reports and, apart from them,
-// what processing found. Both are read straight from Supabase (locally, the test schema: the API's
-// tests publish a citizen report about 24MC0100 each run). Moderation itself is tested in apps/api.
+// Reports are the third view beside the map and the table: citizens' reports, read straight from
+// Supabase (locally, the test schema: the API's tests publish a report about 24MC0100 each run).
+// Moderation itself is tested in apps/api.
 const reports = (page: Page) => page.getByRole('region', { name: 'Reports', exact: true })
 
 async function openReports(page: Page, url = '/map?view=reports') {
@@ -52,45 +52,6 @@ test('a report opens its project on the map, and filters narrow the reports', as
 test('the old /reports address lands on the Reports view', async ({ page }) => {
   await page.goto('/reports')
   await expect(page).toHaveURL(/\/map\?view=reports/)
-})
-
-/** Where on screen deck.gl draws the first report mark: found by halving the screen until the
- * part holding it is a few pixels across. */
-async function reportMarkAt(page: Page) {
-  return page.evaluate(() => {
-    const overlay = window.__ghostwatch!.overlay
-    const holds = (x: number, y: number, width: number, height: number) =>
-      overlay.pickObjects({ x, y, width, height, layerIds: ['report-marks'] }).length > 0
-    let box = { x: 0, y: 0, width: innerWidth, height: innerHeight }
-    if (!holds(box.x, box.y, box.width, box.height)) return null
-    while (box.width > 4 || box.height > 4) {
-      const halves =
-        box.width >= box.height
-          ? [
-              { ...box, width: Math.ceil(box.width / 2) },
-              { ...box, x: box.x + Math.floor(box.width / 2), width: Math.ceil(box.width / 2) },
-            ]
-          : [
-              { ...box, height: Math.ceil(box.height / 2) },
-              { ...box, y: box.y + Math.floor(box.height / 2), height: Math.ceil(box.height / 2) },
-            ]
-      box = halves.find((h) => holds(h.x, h.y, h.width, h.height)) ?? halves[0]
-    }
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  })
-}
-
-test('a project with published reports is marked on the map, and its mark opens them', async ({
-  page,
-}) => {
-  await openReports(page) // skips when nothing is published
-  await page.goto('/map?lat=7.2546&lng=124.998&zoom=10&pitch=0&bearing=0') // 24MC0100's site
-  await page.waitForFunction(() => window.__ghostwatch?.readyAt, null, { timeout: 30_000 })
-  await expect.poll(() => reportMarkAt(page), { timeout: 15_000 }).not.toBeNull()
-  const at = (await reportMarkAt(page))!
-  await page.mouse.click(at.x, at.y)
-  await expect(page).toHaveURL(/view=reports/)
-  await expect(page.getByLabel('Search reports')).toHaveValue('24MC0100')
 })
 
 test('the home page shows the newest published reports', async ({ page }) => {

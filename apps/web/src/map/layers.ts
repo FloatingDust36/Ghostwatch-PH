@@ -1,5 +1,5 @@
 import { HexagonLayer } from '@deck.gl/aggregation-layers'
-import { ColumnLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import { ColumnLayer, PathLayer, TextLayer } from '@deck.gl/layers'
 import { type Lines, type Outline, type Projects, type Sites } from '../data'
 import type { MapColors } from './colors'
 import { inFocus, keepsColor, type Focus } from './focus'
@@ -123,18 +123,7 @@ interface LayerOptions {
   labelLevel?: Level
   /** Set while crossing between hex-bins and single columns. */
   handoff?: Handoff | null
-  /** The sites of projects with published citizen reports, each marked with how many. */
-  reportMarks?: ReportMark[]
 }
-
-/** A site of a project with published citizen reports, and how many that project has. */
-export interface ReportMark {
-  row: number
-  count: number
-}
-
-/** The layers that draw the report marks; a click on either opens that project's reports. */
-export const REPORT_MARK_LAYERS = ['report-marks', 'report-mark-counts']
 
 /**
  * A hex-bin rises this share of its radius for each step of its height value (hexHeight), the
@@ -230,79 +219,7 @@ const splitByFocus = lastResult((index: Uint32Array, sites: Sites, focus: Focus)
 
 /** Everything deck.gl draws: the projects, then the borders over them. */
 export function projectLayers(options: LayerOptions) {
-  return [
-    ...siteLayers(options),
-    ...borderLayers(options),
-    ...labelLayers(options),
-    ...reportMarkLayers(options),
-    ...WARM_UP,
-  ]
-}
-
-function onePerProject(marks: ReportMark[], project: Uint32Array): ReportMark[] {
-  const seen = new Set<number>()
-  return marks.filter((mark) => {
-    const p = project[mark.row]
-    if (seen.has(p)) return false
-    seen.add(p)
-    return true
-  })
-}
-
-/**
- * Published citizen reports, marked where they are: a small disc with the project's count of
- * reports, on top of each of its columns (on the ground among hex-bins), drawn over everything so
- * a tall column in front never hides one.
- */
-function reportMarkLayers({ reportMarks: all = [], mapped, zoom, colors, handoff }: LayerOptions) {
-  if (all.length === 0) return []
-  const { sites, projects } = mapped
-  const onColumns = zoom >= COLUMNS_FROM_ZOOM && !handoff
-  // Among hex-bins, one mark per project (at its first site), not a pile of them where its sites
-  // are close together; on single columns, one on each of its columns.
-  const reportMarks = onColumns ? all : onePerProject(all, sites.project)
-  const position = (mark: ReportMark): [number, number, number] => [
-    sites.lng[mark.row],
-    sites.lat[mark.row],
-    onColumns ? columnHeight(redFlagKinds(projects.redFlags[sites.project[mark.row]])) : 0,
-  ]
-  const parameters = { depthCompare: 'always', depthWriteEnabled: false } as const
-  return [
-    new ScatterplotLayer<ReportMark>({
-      id: 'report-marks',
-      data: reportMarks,
-      getPosition: position,
-      getRadius: 12,
-      radiusUnits: 'pixels',
-      billboard: true,
-      stroked: true,
-      getLineWidth: 2,
-      lineWidthUnits: 'pixels',
-      getFillColor: colors.markFill,
-      getLineColor: colors.markInk,
-      pickable: true,
-      parameters,
-      updateTriggers: { getPosition: onColumns, getFillColor: colors, getLineColor: colors },
-    }),
-    new TextLayer<ReportMark>({
-      id: 'report-mark-counts',
-      data: reportMarks,
-      getPosition: position,
-      getText: (mark) => (mark.count > 99 ? '99+' : String(mark.count)),
-      getSize: 13,
-      sizeUnits: 'pixels',
-      fontFamily: '"Nunito Variable", Nunito, system-ui, sans-serif',
-      fontWeight: 800,
-      characterSet: '0123456789+',
-      getColor: colors.markInk,
-      getTextAnchor: 'middle',
-      getAlignmentBaseline: 'center',
-      billboard: true,
-      pickable: true,
-      parameters,
-      updateTriggers: { getPosition: onColumns, getColor: colors },
-    }),
-  ]
+  return [...siteLayers(options), ...borderLayers(options), ...labelLayers(options), ...WARM_UP]
 }
 
 /** Name sizes by level, in pixels: regions largest, barangays smallest. */
