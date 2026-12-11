@@ -106,6 +106,10 @@ export function describe(entry: AuditEntry): string {
       if (was.role !== role) return `Made ${email} ${A_ROLE[role] ?? role}`
       return `Saved ${email} with no changes`
     }
+    case 'approve_application':
+      return `Approved the watcher application from ${email}`
+    case 'decline_application':
+      return `Declined the watcher application from ${email}`
     case 'resend_invite':
       return `Sent the invite to ${email} again`
     case 'cancel_invite':

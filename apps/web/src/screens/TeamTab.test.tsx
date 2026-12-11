@@ -19,6 +19,7 @@ const member = (email: string, role: Member['role'], status: Member['status'], e
 /** The API, as a stand-in (the real one is tested in apps/api). */
 function api(overrides: Partial<StaffApi> = {}) {
   return {
+    applications: vi.fn(async () => []),
     members: vi.fn(async () => [
       member('me@example.com', 'administrator', 'active'),
       member('new@example.com', 'reviewer', 'invited'),

@@ -1,3 +1,4 @@
+import { ButtonIcon } from '../components/ButtonIcon'
 import { Link, useSearch } from '@tanstack/react-router'
 import {
   Suspense,
@@ -53,6 +54,7 @@ export function ReportScreen() {
       <Backdrop />
       <PageBar theme={theme} onToggleTheme={toggle}>
         <Link to="/track" className={page.secondary}>
+          <ButtonIcon name="track" />
           Track a Report
         </Link>
       </PageBar>
@@ -286,7 +288,14 @@ function ReportForm({ theme }: { theme: Theme }) {
               }
             }}
           >
-            {locating ? <Busy>Finding you…</Busy> : 'Use My Location'}
+            {locating ? (
+              <Busy>Finding you…</Busy>
+            ) : (
+              <>
+                <ButtonIcon name="pin" />
+                Use My Location
+              </>
+            )}
           </button>
         </div>
         <div className={styles.map}>
@@ -384,7 +393,14 @@ function ReportForm({ theme }: { theme: Theme }) {
           </p>
         )}
         <button type="submit" className={page.primary} disabled={sending}>
-          {sending ? <Busy>Sending…</Busy> : 'Send Report'}
+          {sending ? (
+            <Busy>Sending…</Busy>
+          ) : (
+            <>
+              <ButtonIcon name="send" />
+              Send Report
+            </>
+          )}
         </button>
       </section>
     </form>
@@ -419,6 +435,7 @@ function Sent({ code, match, named }: SentReport & { named: boolean }) {
           {copied ? 'Copied' : 'Copy the Code'}
         </button>
         <Link to="/track" search={{ code }} className={page.primary}>
+          <ButtonIcon name="track" />
           Track It
         </Link>
       </div>

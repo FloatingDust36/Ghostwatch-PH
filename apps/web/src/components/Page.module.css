@@ -83,6 +83,7 @@
 }
 
 .primary {
+  border: 0; /* a <button> would otherwise keep the browser's grey one */
   background: var(--cta);
   color: var(--on-cta);
   box-shadow: 0 4px 0 var(--cta-edge);

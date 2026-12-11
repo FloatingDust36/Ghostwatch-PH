@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BecomeAWatcherRouteImport } from './routes/become-a-watcher'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as ReportsRouteImport } from './routes/reports'
@@ -20,6 +21,11 @@ import { Route as WatchersRouteImport } from './routes/watchers'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BecomeAWatcherRoute = BecomeAWatcherRouteImport.update({
+  id: '/become-a-watcher',
+  path: '/become-a-watcher',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MapRoute = MapRouteImport.update({
@@ -55,6 +61,7 @@ const WatchersRoute = WatchersRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/become-a-watcher': typeof BecomeAWatcherRoute
   '/map': typeof MapRoute
   '/report': typeof ReportRoute
   '/reports': typeof ReportsRoute
@@ -64,6 +71,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/become-a-watcher': typeof BecomeAWatcherRoute
   '/map': typeof MapRoute
   '/report': typeof ReportRoute
   '/reports': typeof ReportsRoute
@@ -74,6 +82,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/become-a-watcher': typeof BecomeAWatcherRoute
   '/map': typeof MapRoute
   '/report': typeof ReportRoute
   '/reports': typeof ReportsRoute
@@ -84,12 +93,28 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/map' | '/report' | '/reports' | '/staff' | '/track' | '/watchers'
+    | '/'
+    | '/become-a-watcher'
+    | '/map'
+    | '/report'
+    | '/reports'
+    | '/staff'
+    | '/track'
+    | '/watchers'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/map' | '/report' | '/reports' | '/staff' | '/track' | '/watchers'
+  to:
+    | '/'
+    | '/become-a-watcher'
+    | '/map'
+    | '/report'
+    | '/reports'
+    | '/staff'
+    | '/track'
+    | '/watchers'
   id:
     | '__root__'
     | '/'
+    | '/become-a-watcher'
     | '/map'
     | '/report'
     | '/reports'
@@ -100,6 +125,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BecomeAWatcherRoute: typeof BecomeAWatcherRoute
   MapRoute: typeof MapRoute
   ReportRoute: typeof ReportRoute
   ReportsRoute: typeof ReportsRoute
@@ -115,6 +141,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/become-a-watcher': {
+      id: '/become-a-watcher'
+      path: '/become-a-watcher'
+      fullPath: '/become-a-watcher'
+      preLoaderRoute: typeof BecomeAWatcherRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/map': {
@@ -164,6 +197,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BecomeAWatcherRoute: BecomeAWatcherRoute,
   MapRoute: MapRoute,
   ReportRoute: ReportRoute,
   ReportsRoute: ReportsRoute,

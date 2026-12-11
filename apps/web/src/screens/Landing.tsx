@@ -2,8 +2,10 @@ import { Link } from '@tanstack/react-router'
 import { Suspense, use, useEffect, useState } from 'react'
 import { latestReports, photoUrl, type PublishedReport } from '../api/feed'
 import { usePublishedVersion } from '../api/live'
+import { ButtonIcon } from '../components/ButtonIcon'
 import { HoverReveal } from '../components/HoverReveal'
 import { Kicker } from '../components/Kicker'
+import { Logo } from '../components/Logo'
 import { PageBar } from '../components/PageBar'
 import { Reveal } from '../components/Reveal'
 import page from '../components/Page.module.css'
@@ -25,8 +27,8 @@ const CONTEXT_SOURCE =
  * The home page (ADR 0039, ADR 0044, design.md "Home page"): the deck's night watch, Filipino first.
  * The question, over a building seen through Ghost's magnifying glass; what the records say; what people see
  * (the newest published citizen reports); the evidence at night; how it works; what a red flag is
- * and isn't; the call to watch over it together; the sources. Every number is counted from the
- * data. Nothing here accuses anyone: a red flag is a reason to look.
+ * and isn't; the call to watch over it together, with the ways to take part; the footer. Every
+ * number is counted from the data. Nothing here accuses anyone: a red flag is a reason to look.
  */
 export function Landing() {
   const { theme, toggle } = useTheme()
@@ -34,8 +36,13 @@ export function Landing() {
     <div className={page.page}>
       <HoverReveal />
       <PageBar theme={theme} onToggleTheme={toggle}>
-        <Link to="/map" className={page.secondary}>
-          Open the Map
+        <Link to="/become-a-watcher" className={`${page.secondary} ${styles.barButton}`}>
+          <ButtonIcon name="watcher" />
+          <span className={styles.barMore}>Become a </span>Watcher
+        </Link>
+        <Link to="/map" className={`${page.secondary} ${styles.barButton}`}>
+          <ButtonIcon name="map" />
+          <span className={styles.barMore}>Open the </span>Map
         </Link>
       </PageBar>
 
@@ -54,9 +61,11 @@ export function Landing() {
             </p>
             <div className={styles.ctas}>
               <Link to="/map" className={`${page.primary} ${styles.big}`}>
+                <ButtonIcon name="map" />
                 Explore the Map
               </Link>
               <Link to="/report" className={`${page.secondary} ${styles.big}`}>
+                <ButtonIcon name="report" />
                 Report a Project
               </Link>
             </div>
@@ -250,34 +259,56 @@ export function Landing() {
                 </span>
                 <small>Let’s watch over it, together.</small>
               </h2>
+              <p className={styles.callLead}>
+                If what you see on the ground doesn’t match the record, tell us. No account, no name
+                needed.
+              </p>
             </Reveal>
             <Reveal delay={250}>
-              <div>
-                <p>
-                  Look up the projects near you. If what you see on the ground doesn’t match the
-                  record, tell us. No account, no name needed.
-                </p>
-                <div className={styles.ctas}>
-                  <Link to="/report" className={`${page.primary} ${styles.big}`}>
+              <ul className={styles.ways}>
+                <li className={styles.way}>
+                  <h3>Find Your Place</h3>
+                  <p>See the projects in your city or municipality, and what their records say.</p>
+                  <Link to="/map" className={styles.wayButton}>
+                    <ButtonIcon name="map" />
+                    Explore the Map
+                  </Link>
+                </li>
+                <li className={styles.way} data-main>
+                  <h3>Report What You See</h3>
+                  <p>
+                    A road that stops halfway, a site with nothing on it. Add a photo if you can.
+                  </p>
+                  <Link to="/report" className={styles.wayButton}>
+                    <ButtonIcon name="report" />
                     Report a Project
                   </Link>
-                  <Link
-                    to="/map"
-                    search={{ view: 'reports' }}
-                    className={`${styles.onNight} ${styles.big}`}
-                  >
+                </li>
+                <li className={styles.way}>
+                  <h3>Read What Others See</h3>
+                  <p>Citizen reports, each one checked by a reviewer before it was published.</p>
+                  <Link to="/map" search={{ view: 'reports' }} className={styles.wayButton}>
+                    <ButtonIcon name="reports" />
                     Read Citizen Reports
                   </Link>
-                </div>
+                </li>
+              </ul>
+              <div className={styles.join}>
+                <p>
+                  <strong>Want to do more?</strong> Watchers check each report before it is
+                  published.
+                </p>
+                <Link to="/become-a-watcher" className={styles.joinButton}>
+                  <ButtonIcon name="watcher" />
+                  Become a Watcher
+                </Link>
               </div>
             </Reveal>
           </div>
         </section>
       </main>
 
-      <Suspense fallback={null}>
-        <Sources />
-      </Suspense>
+      <Footer />
     </div>
   )
 }
@@ -313,6 +344,7 @@ function TheRecordsOpened() {
           </p>
           <div className={styles.openedCtas}>
             <Link to="/map" className={`${page.primary} ${styles.big}`}>
+              <ButtonIcon name="map" />
               Explore the Map
             </Link>
             <Link
@@ -320,6 +352,7 @@ function TheRecordsOpened() {
               search={{ view: 'table' }}
               className={`${page.secondary} ${styles.big}`}
             >
+              <ButtonIcon name="table" />
               Every Project, in a Table
             </Link>
           </div>
@@ -423,6 +456,7 @@ function LatestReports() {
             <p className={styles.sub}>Each one checked by a reviewer before it was published.</p>
           </div>
           <Link to="/map" search={{ view: 'reports' }} className={page.secondary}>
+            <ButtonIcon name="reports" />
             All Citizen Reports
           </Link>
         </div>
@@ -524,22 +558,57 @@ function LitRecord() {
   )
 }
 
-/** Where the data comes from, with each license and retrieval date (required attribution). */
-function Sources() {
-  const { manifest } = use(loadPublicData())
+/**
+ * The end of the page: who this is, where to go, and what a red flag is not. The data's sources and
+ * licenses are in the map's About panel and on each project's card.
+ */
+function Footer() {
   return (
     <footer className={styles.footer}>
-      <h2>Sources</h2>
-      <ul>
-        {manifest.sources.map((source) => (
-          <li key={source.name}>
-            {source.url ? <a href={source.url}>{source.name}</a> : source.name}
-            {source.license && ` · ${source.license}`} · retrieved{' '}
-            {source.retrieved_at.slice(0, 10)}
-          </li>
-        ))}
-      </ul>
-      <p>Red flags show where a closer look is warranted. They are not findings of wrongdoing.</p>
+      <div className={styles.footerInner}>
+        <div className={styles.footerBrand}>
+          <p className={styles.footerName}>
+            <Logo size={44} />
+            GhostWatch PH
+          </p>
+          <p>Every DPWH project record, where anyone can check it.</p>
+        </div>
+        <nav aria-labelledby="footer-explore">
+          <h2 id="footer-explore">Explore</h2>
+          <ul>
+            <li>
+              <Link to="/map">The Map</Link>
+            </li>
+            <li>
+              <Link to="/map" search={{ view: 'table' }}>
+                The Projects Table
+              </Link>
+            </li>
+            <li>
+              <Link to="/map" search={{ view: 'reports' }}>
+                Citizen Reports
+              </Link>
+            </li>
+          </ul>
+        </nav>
+        <nav aria-labelledby="footer-part">
+          <h2 id="footer-part">Take Part</h2>
+          <ul>
+            <li>
+              <Link to="/report">Send a Report</Link>
+            </li>
+            <li>
+              <Link to="/track">Track a Report</Link>
+            </li>
+            <li>
+              <Link to="/become-a-watcher">Become a Watcher</Link>
+            </li>
+          </ul>
+        </nav>
+      </div>
+      <p className={styles.fine}>
+        Red flags show where a closer look is warranted. They are not findings of wrongdoing.
+      </p>
     </footer>
   )
 }

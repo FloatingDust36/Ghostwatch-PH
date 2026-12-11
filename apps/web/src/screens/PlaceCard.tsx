@@ -1,3 +1,4 @@
+import { ButtonIcon } from '../components/ButtonIcon'
 import { pesoShort } from '../format/record'
 import type { Summary } from '../state/areaSummary'
 import styles from './PlaceCard.module.css'
@@ -66,10 +67,12 @@ export function PlaceCard({
       )}
       <div className={styles.actions}>
         <button type="button" className={styles.primary} onClick={onReport}>
+          <ButtonIcon name="report" />
           Report What You See Here
         </button>
         {!none && (
           <button type="button" className={styles.secondary} onClick={onSeeProjects}>
+            <ButtonIcon name="table" />
             See These Projects
           </button>
         )}

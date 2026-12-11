@@ -1,3 +1,4 @@
+import { ButtonIcon } from '../components/ButtonIcon'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import {
@@ -94,6 +95,7 @@ export function TrackScreen() {
       <Backdrop />
       <PageBar theme={theme} onToggleTheme={toggle}>
         <Link to="/report" className={page.secondary}>
+          <ButtonIcon name="report" />
           Report a Project
         </Link>
       </PageBar>
@@ -178,6 +180,7 @@ function MyReports({
       <div className={track.mineHead}>
         <h2 id="my-reports">My Reports</h2>
         <Link to="/report" className={page.primary}>
+          <ButtonIcon name="report" />
           Send Another Report
         </Link>
       </div>
@@ -307,6 +310,7 @@ function Result({ code, report }: { code: string; report: TrackedReport }) {
             }
             className={page.primary}
           >
+            <ButtonIcon name="map" />
             See It on the Map
           </Link>
         </div>

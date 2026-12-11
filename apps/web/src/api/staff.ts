@@ -225,6 +225,30 @@ export type RunNext =
   | { step: 'document'; doc_type: DocType }
   | { step: 'read_pages'; doc_type: DocType; pages: number[] }
 
+/** An application to be a watcher (A23). */
+export interface Application {
+  id: number
+  name: string
+  email: string
+  /** Their city or municipality. */
+  place: string
+  reason: string
+  status: 'received' | 'approved' | 'declined'
+  decline_reason: string | null
+  created_at: string
+  decided_at: string | null
+}
+
+export type DeclineReason = 'not_enough_detail' | 'enough_watchers' | 'duplicate' | 'own'
+
+/** The ready reasons, as the applicant reads them (apps/api applications.py). */
+export const DECLINE_REASONS: Record<Exclude<DeclineReason, 'own'>, string> = {
+  not_enough_detail:
+    'We couldn’t tell enough from your application. You’re welcome to apply again and tell us a bit more.',
+  enough_watchers: 'We aren’t adding more watchers right now.',
+  duplicate: 'We already have another application from you.',
+}
+
 export class StaffError extends Error {
   readonly status: number
   constructor(message: string, status: number) {
@@ -282,6 +306,10 @@ export function staffApi(token: string, fetcher = fetch) {
     ) => call<{ status: string }>('POST', `/staff/reports/${id}/publish`, decision),
     reject: (id: number, reason: RejectReason, text?: string) =>
       call<{ status: string }>('POST', `/staff/reports/${id}/reject`, { reason, text }),
+    applications: () => call<Application[]>('GET', '/staff/applications'),
+    approveApplication: (id: number) => call<Invited>('POST', `/staff/applications/${id}/approve`),
+    declineApplication: (id: number, reason: DeclineReason, text?: string) =>
+      call<{ status: string }>('POST', `/staff/applications/${id}/decline`, { reason, text }),
     members: () => call<Member[]>('GET', '/staff/members'),
     invite: (email: string, role: Role) => call<Invited>('POST', '/staff/members', { email, role }),
     resendInvite: (userId: string) => call<Invited>('POST', `/staff/members/${userId}/resend`),

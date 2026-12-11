@@ -1,3 +1,4 @@
+import { ButtonIcon } from '../components/ButtonIcon'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CommentTarget } from '../api/comments'
@@ -207,6 +208,7 @@ function Posts({ data, feed, keep, query, onQuery, onOpen, memory, mine }: Props
           </p>
         )}
         <Link to="/report" className={`${page.primary} ${styles.report}`}>
+          <ButtonIcon name="report" />
           Report a Project
         </Link>
       </aside>

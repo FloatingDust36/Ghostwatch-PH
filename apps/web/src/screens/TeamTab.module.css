@@ -281,3 +281,27 @@
 .action:disabled {
   opacity: 0.5;
 }
+
+/* Applications (A23): across the top, above the invite form and the members. */
+.wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* Why they want to help, or why they were declined, as written. */
+.reason {
+  max-width: 70em;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.decline {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 40em;
+}
+
+.more {
+  justify-self: start;
+}

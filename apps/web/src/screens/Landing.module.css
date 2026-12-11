@@ -793,18 +793,15 @@
 
 .callInner {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: clamp(28px, 4vw, 64px);
-  align-items: center;
-  max-width: 1360px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 88px max(var(--gutter), 5vw) 112px;
+  padding: 96px max(var(--gutter), 5vw) 104px;
+  text-align: center;
 }
 
 .call h2 {
   margin: 0;
-  font-size: clamp(52px, 6vw, 104px);
+  font-size: clamp(52px, 7vw, 112px);
   line-height: 0.9;
   font-weight: 1000;
   letter-spacing: -0.045em;
@@ -825,22 +822,61 @@
   opacity: 0.88;
 }
 
-.call p {
-  margin: 0;
+.callLead {
+  max-width: 34em;
+  margin: var(--space-5) auto 0;
   font-size: var(--text-lg);
   line-height: 1.55;
+  color: #dfe7f7;
 }
 
-/* On the call's blue: the main button turns the searchlight's gold in both themes. */
-.call .ctas a:first-child {
-  background: #ffc93c;
-  color: #1a1300;
-  box-shadow: 0 4px 0 #b8870f;
+/* The ways to take part: three cards of glass on the night, reporting lit gold in the middle. */
+.ways {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: 56px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
 }
 
-.onNight {
-  display: inline-flex;
-  align-items: center;
+.way {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  height: 100%;
+  padding: 28px 26px 26px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: var(--radius-xl);
+  background: rgb(255 255 255 / 0.07);
+}
+
+.way[data-main] {
+  border-color: rgb(255 201 60 / 0.65);
+  background: linear-gradient(170deg, rgb(255 201 60 / 0.16), rgb(255 255 255 / 0.05) 70%);
+}
+
+.way h3 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 1000;
+  line-height: 1.15;
+}
+
+.way p {
+  flex: 1;
+  margin: 0;
+  line-height: 1.55;
+  color: #cbd8f2;
+}
+
+.wayButton {
+  composes: press from '../styles/tile.module.css';
+  display: inline-block;
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-5);
   border: 2px solid rgb(255 255 255 / 0.55);
   border-radius: var(--radius-lg);
   font-weight: var(--weight-strong);
@@ -848,32 +884,120 @@
   text-decoration: none;
 }
 
-.onNight:hover {
+.wayButton:hover {
   border-color: #fff;
 }
 
-/* --- Sources --------------------------------------------------------------------------------- */
+.way[data-main] .wayButton {
+  border-color: #ffc93c;
+  background: #ffc93c;
+  color: #1a1300;
+  box-shadow: 0 4px 0 #b8870f;
+}
+
+/* Under the ways to take part: joining the watchers. */
+.join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding: var(--space-4) 26px;
+  border: 1px dashed rgb(255 255 255 / 0.35);
+  border-radius: var(--radius-xl);
+  text-align: left;
+}
+
+.call .join p {
+  margin: 0;
+  color: #dfe7f7;
+}
+
+.join strong {
+  color: #fff;
+}
+
+.joinButton {
+  composes: press from '../styles/tile.module.css';
+  display: inline-block;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  color: #133a7d;
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+  box-shadow: 0 4px 0 #a9bbe0;
+}
+
+/* --- The footer -------------------------------------------------------------------------------- */
 .footer {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--space-7) max(var(--gutter), 5vw) 40px;
-  font-size: var(--text-sm);
+  border-top: 1px solid var(--edge);
+  background: var(--surface);
   color: var(--muted);
 }
 
-.footer h2 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-md);
+.footerInner {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-7);
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 56px max(var(--gutter), 5vw) 40px;
+}
+
+.footerBrand p {
+  max-width: 22em;
+  margin: 0;
+  line-height: 1.55;
+}
+
+.footerBrand .footerName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: 1000;
   color: var(--text);
 }
 
+.footer h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--kicker);
+}
+
 .footer ul {
-  margin: 0 0 var(--space-4);
-  padding-left: var(--space-5);
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .footer a {
-  color: var(--accent);
+  display: inline-block;
+  padding: 3px 0;
+  font-weight: var(--weight-label);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fine {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-5) max(var(--gutter), 5vw) var(--space-7);
+  border-top: 1px solid var(--edge);
+  font-size: var(--text-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -899,7 +1023,7 @@
   .plates,
   .openedInner,
   .problemInner,
-  .callInner,
+  .ways,
   .flow,
   .verdict {
     grid-template-columns: 1fr;
@@ -923,6 +1047,26 @@
     width: 60vw;
   }
 
+  .footerInner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .footerBrand {
+    grid-column: 1 / -1;
+  }
+
+  .wayButton,
+  .joinButton {
+    align-self: stretch;
+    text-align: center;
+  }
+
+  .join {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
   .problem {
     min-height: 0;
     padding: 72px 0;
@@ -930,5 +1074,29 @@
 
   .figure {
     font-size: clamp(130px, 44vw, 220px);
+  }
+}
+
+/* Phones: the top bar's two buttons say one word each; screen readers still hear them whole. */
+@media (max-width: 520px) {
+  .barButton {
+    padding-inline: var(--space-3);
+    white-space: nowrap;
+  }
+
+  .barMore {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: pre;
+  }
+}
+
+/* The narrowest phones: the words alone. */
+@media (max-width: 360px) {
+  .barButton svg {
+    display: none;
   }
 }

@@ -1,0 +1,118 @@
+/* Becoming a watcher: what it is and where an application stands, beside the form. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: var(--space-5);
+  align-items: start;
+  margin-top: var(--space-5);
+}
+
+.side {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.card {
+  composes: tile from '../styles/tile.module.css';
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+}
+
+.card h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+.card p {
+  margin: 0;
+}
+
+.does {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.does li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  line-height: 1.45;
+}
+
+.does svg {
+  flex: none;
+  margin-top: 0.1em;
+  color: var(--accent);
+}
+
+.card .approves {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--edge);
+  color: var(--muted);
+}
+
+/* The status: a band of color down its side, its word large. */
+.status {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border-left: 5px solid var(--sun);
+  background: var(--raised);
+}
+
+.status[data-status='approved'] {
+  border-left-color: var(--accent);
+}
+
+.status[data-status='declined'] {
+  border-left-color: var(--b2);
+}
+
+.status strong {
+  font-size: var(--text-lg);
+}
+
+.status small {
+  color: var(--muted);
+}
+
+.lookup {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.lookup > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.lookup input {
+  flex: 1 1 180px;
+  width: auto;
+}
+
+/* Narrow screens: one column: what it is, the form, then checking on an application. */
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    display: contents;
+  }
+
+  .side > :last-child {
+    order: 1;
+  }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Skeleton } from '../components/Skeleton'
+import { Applications } from './Applications'
 import { StaffError, type Invited, type Member, type Role, type StaffApi } from '../api/staff'
 import page from '../components/Page.module.css'
 import { ALL_MEMBERS, filterMembers, teamCounts, type TeamFilter } from '../state/team'
@@ -336,6 +337,9 @@ export function TeamTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
 
   return (
     <div className={styles.columns}>
+      <div className={styles.wide}>
+        <Applications api={api} onApproved={() => reload()} />
+      </div>
       <InviteForm api={api} onInvited={() => reload()} />
       <section className={styles.card} aria-labelledby={`${ids}-members`}>
         <h2 id={`${ids}-members`}>

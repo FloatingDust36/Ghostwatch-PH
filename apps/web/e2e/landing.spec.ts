@@ -27,8 +27,13 @@ test('the home page asks where the projects are, with the records’ own numbers
     /gulfnews\.com/,
   )
   await expect(page.getByRole('heading', { name: /Bantayan natin/ })).toBeVisible()
-  await expect(page.getByRole('contentinfo')).toContainText('CC0-1.0')
-  await expect(page.getByRole('contentinfo')).toContainText('not findings of wrongdoing')
+  const footer = page.getByRole('contentinfo')
+  await expect(footer.getByRole('navigation', { name: 'Explore' })).toBeVisible()
+  await expect(footer.getByRole('link', { name: 'Track a Report' })).toHaveAttribute(
+    'href',
+    '/track',
+  )
+  await expect(footer).toContainText('not findings of wrongdoing')
 
   await page.getByRole('link', { name: 'Explore the Map' }).first().click()
   await expect(page).toHaveURL(/\/map/)
