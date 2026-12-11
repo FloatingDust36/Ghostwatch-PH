@@ -14,6 +14,15 @@ export const STATUS_LABELS: Record<ReportStatus, string> = {
   closed: 'Closed',
 }
 
+/** The color each status takes, wherever it shows (design.md: Color by Meaning). */
+export const STATUS_TONES: Record<ReportStatus, string> = {
+  received: 'wait',
+  under_review: 'info',
+  published: 'go',
+  not_published: 'stop',
+  closed: 'quiet',
+}
+
 export interface NewReport {
   body: string
   latitude: number

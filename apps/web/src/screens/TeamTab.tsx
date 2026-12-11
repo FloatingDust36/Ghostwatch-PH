@@ -1,21 +1,24 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { ButtonIcon } from '../components/ButtonIcon'
 import { Skeleton } from '../components/Skeleton'
 import { Applications } from './Applications'
-import { StaffError, type Invited, type Member, type Role, type StaffApi } from '../api/staff'
-import page from '../components/Page.module.css'
+import { StaffError, type Member, type Role, type StaffApi } from '../api/staff'
 import { ALL_MEMBERS, filterMembers, teamCounts, type TeamFilter } from '../state/team'
+import tone from '../styles/tone.module.css'
 import form from './ReportScreen.module.css'
 import styles from './TeamTab.module.css'
-import { Busy } from '../components/Busy'
 import { Notice } from '../components/Notice'
 
 /**
- * The Team tab (administrators; ADR 0037): invite someone by email, and the members by status
- * (invited, active, access removed), filtered by status and role and searched by email.
+ * The Team tab (administrators; ADR 0037, 0094): on the left the members, active or with access
+ * removed, filtered by status and role and searched by email; on the right the applications to
+ * join them.
  */
 
 const ROLE_LABEL: Record<Role, string> = { administrator: 'Administrator', reviewer: 'Reviewer' }
-const STATUS_LABEL = { invited: 'Invited', active: 'Active', removed: 'Access removed' } as const
+const ROLE_TONE: Record<Role, string> = { administrator: 'admin', reviewer: 'info' }
+const STATUS_LABEL = { active: 'Active', removed: 'Access removed' } as const
+const STATUS_TONE = { active: 'go', removed: 'stop' } as const
 
 const day = (iso: string | null) =>
   iso
@@ -24,123 +27,6 @@ const day = (iso: string | null) =>
 
 const messageOf = (error: unknown) =>
   error instanceof StaffError ? error.message : 'Something went wrong. Please try again.'
-
-/** The one-time link to pass on, when an invite email couldn't be sent. */
-function LinkToPassOn({
-  email,
-  sent,
-}: {
-  email: string
-  sent: Extract<Invited, { emailed: false }>
-}) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <div className={styles.fallback} role="status">
-      <p>
-        <strong>The email couldn’t be sent.</strong> {sent.reason} Send this one-time link to{' '}
-        <strong>{email}</strong> another way (it works once, for 24 hours):
-      </p>
-      <input className={form.input} readOnly value={sent.invite_link} aria-label="Invite link" />
-      <button
-        type="button"
-        className={page.secondary}
-        onClick={() => {
-          void navigator.clipboard?.writeText(sent.invite_link)
-          setCopied(true)
-        }}
-      >
-        Copy the Link
-      </button>
-      <Notice message={copied ? 'Link copied.' : null} onDone={() => setCopied(false)} />
-    </div>
-  )
-}
-
-function InviteForm({ api, onInvited }: { api: StaffApi; onInvited: (message?: string) => void }) {
-  const ids = useId()
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState<Role>('reviewer')
-  const [busy, setBusy] = useState(false)
-  // The link to pass on, when the invite email couldn't be sent.
-  const [unsent, setUnsent] = useState<{
-    email: string
-    sent: Extract<Invited, { emailed: false }>
-  } | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-
-  const invite = async (event: FormEvent) => {
-    event.preventDefault()
-    const to = email.trim().toLowerCase()
-    if (!/^\S+@\S+\.\S+$/.test(to)) return setProblem('Enter a valid email address.')
-    setBusy(true)
-    setProblem(null)
-    setUnsent(null)
-    try {
-      const sent = await api.invite(to, role)
-      if (!sent.emailed) setUnsent({ email: to, sent })
-      setEmail('')
-      onInvited(sent.emailed ? `Invite sent to ${to}.` : undefined)
-    } catch (error) {
-      setProblem(messageOf(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form className={styles.card} onSubmit={invite} noValidate>
-      <h2>Invite Someone</h2>
-      <p className={form.hint}>
-        They get an email with a link to choose a password and join. The link works once, for 24
-        hours.
-      </p>
-      <label className={form.label} htmlFor={`${ids}-email`}>
-        Email
-      </label>
-      <input
-        id={`${ids}-email`}
-        className={form.input}
-        type="email"
-        inputMode="email"
-        autoComplete="off"
-        placeholder="name@example.com"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-      />
-      <fieldset className={styles.roles}>
-        <legend className={form.label}>Role</legend>
-        {(['reviewer', 'administrator'] as Role[]).map((r) => (
-          <label key={r} className={styles.role} data-checked={role === r}>
-            <input
-              type="radio"
-              name={`${ids}-role`}
-              value={r}
-              checked={role === r}
-              onChange={() => setRole(r)}
-            />
-            <span>
-              <strong>{ROLE_LABEL[r]}</strong>
-              <span>
-                {r === 'reviewer'
-                  ? 'Reviews citizen reports and red flags.'
-                  : 'Also runs projects, publishes, and manages the team.'}
-              </span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      {problem && (
-        <p className={form.problem} role="alert">
-          {problem}
-        </p>
-      )}
-      <button type="submit" className={page.primary} disabled={busy || !email.trim()}>
-        {busy ? <Busy>Sending…</Busy> : 'Send Invite'}
-      </button>
-      {unsent && <LinkToPassOn email={unsent.email} sent={unsent.sent} />}
-    </form>
-  )
-}
 
 function MemberRow({
   member,
@@ -154,51 +40,46 @@ function MemberRow({
   onChanged: (message: string) => void
 }) {
   const [busy, setBusy] = useState(false)
-  const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [link, setLink] = useState<Extract<Invited, { emailed: false }> | null>(null)
   const run = async (action: () => Promise<unknown>, done: string) => {
     setBusy(true)
     setProblem(null)
     try {
-      const result = await action()
-      if (result && typeof result === 'object' && 'emailed' in result && !result.emailed) {
-        setLink(result as Extract<Invited, { emailed: false }>)
-      } else {
-        onChanged(done)
-      }
+      await action()
+      onChanged(done)
     } catch (error) {
       setProblem(messageOf(error))
     } finally {
       setBusy(false)
-      setConfirming(false)
     }
   }
   const other: Role = member.role === 'administrator' ? 'reviewer' : 'administrator'
-  const when =
-    member.status === 'invited'
-      ? member.link_expired
-        ? `Invited ${day(member.invited_at)} · the link has expired`
-        : `Invited ${day(member.invited_at)}`
-      : member.status === 'active'
-        ? `Last signed in ${day(member.last_sign_in_at)}`
-        : 'Can’t sign in'
+  const when = !member.active
+    ? 'Can’t sign in'
+    : member.last_sign_in_at
+      ? `Last signed in ${day(member.last_sign_in_at)}`
+      : 'Hasn’t signed in yet'
 
   return (
     <li className={styles.member} data-status={member.status}>
       <div className={styles.row}>
+        <span
+          className={`${tone.mark} ${styles.initial}`}
+          data-tone={member.active ? ROLE_TONE[member.role] : 'quiet'}
+          aria-hidden
+        >
+          {member.email.charAt(0).toUpperCase()}
+        </span>
         <div className={styles.info}>
           <div className={styles.who}>
             <strong>{member.email}</strong>
             {you && <span className={styles.you}>You</span>}
           </div>
           <div className={styles.meta}>
-            <span>{ROLE_LABEL[member.role]}</span>
-            <span
-              className={styles.badge}
-              data-status={member.status}
-              data-expired={member.link_expired}
-            >
+            <span className={tone.badge} data-tone={ROLE_TONE[member.role]}>
+              {ROLE_LABEL[member.role]}
+            </span>
+            <span className={tone.badge} data-tone={STATUS_TONE[member.status]}>
               {STATUS_LABEL[member.status]}
             </span>
             <span className={styles.when}>{when}</span>
@@ -206,89 +87,38 @@ function MemberRow({
         </div>
         {!you && (
           <div className={styles.actions}>
-            {member.status === 'invited' &&
-              (confirming ? (
-                <>
-                  <span className={styles.ask}>Cancel this invite?</span>
-                  <button
-                    type="button"
-                    className={styles.danger}
-                    disabled={busy}
-                    onClick={() =>
-                      void run(
-                        () => api.cancelInvite(member.user_id),
-                        `Invite to ${member.email} cancelled.`,
-                      )
-                    }
-                  >
-                    Yes, Cancel It
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.action}
-                    onClick={() => setConfirming(false)}
-                  >
-                    Keep It
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className={styles.action}
-                    disabled={busy}
-                    onClick={() =>
-                      void run(
-                        () => api.resendInvite(member.user_id),
-                        `Invite sent again to ${member.email}.`,
-                      )
-                    }
-                  >
-                    {busy ? <Busy>Sending…</Busy> : 'Resend Invite'}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.action}
-                    onClick={() => setConfirming(true)}
-                  >
-                    Cancel Invite
-                  </button>
-                </>
-              ))}
-            {member.status !== 'invited' && (
-              <>
-                {member.status === 'active' && (
-                  <button
-                    type="button"
-                    className={styles.action}
-                    disabled={busy}
-                    onClick={() =>
-                      void run(
-                        () => api.change(member.user_id, other, member.active),
-                        `${member.email} is now ${ROLE_LABEL[other].toLowerCase()}.`,
-                      )
-                    }
-                  >
-                    Make {ROLE_LABEL[other]}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={styles.action}
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      () => api.change(member.user_id, member.role, !member.active),
-                      member.active
-                        ? `${member.email} can no longer sign in.`
-                        : `${member.email} can sign in again.`,
-                    )
-                  }
-                >
-                  {member.active ? 'Remove Access' : 'Give Access Back'}
-                </button>
-              </>
+            {member.active && (
+              <button
+                type="button"
+                className={tone.button}
+                data-tone={ROLE_TONE[other]}
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    () => api.change(member.user_id, other, member.active),
+                    `${member.email} is now ${ROLE_LABEL[other].toLowerCase()}.`,
+                  )
+                }
+              >
+                Make {ROLE_LABEL[other]}
+              </button>
             )}
+            <button
+              type="button"
+              className={tone.button}
+              data-tone={member.active ? 'stop' : 'go'}
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  () => api.change(member.user_id, member.role, !member.active),
+                  member.active
+                    ? `${member.email} can no longer sign in.`
+                    : `${member.email} can sign in again.`,
+                )
+              }
+            >
+              {member.active ? 'Remove Access' : 'Give Access Back'}
+            </button>
           </div>
         )}
       </div>
@@ -297,7 +127,6 @@ function MemberRow({
           {problem}
         </p>
       )}
-      {link && <LinkToPassOn email={member.email} sent={link} />}
     </li>
   )
 }
@@ -330,6 +159,7 @@ export function TeamTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
     <button
       type="button"
       className={styles.segment}
+      data-tone={value === 'all' ? 'info' : STATUS_TONE[value]}
       aria-pressed={filter.status === value}
       onClick={() => setFilter({ ...filter, status: value })}
     >
@@ -343,19 +173,17 @@ export function TeamTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
 
   return (
     <div className={styles.columns}>
-      <div className={styles.wide}>
-        <Applications api={api} onApproved={() => reload()} />
-      </div>
-      <InviteForm api={api} onInvited={reload} />
-      <section className={styles.card} aria-labelledby={`${ids}-members`}>
+      <section className={styles.card} data-tone="info" aria-labelledby={`${ids}-members`}>
         <h2 id={`${ids}-members`}>
+          <span className={tone.mark} aria-hidden>
+            <ButtonIcon name="people" />
+          </span>
           Members{members && <span className={styles.total}>{members.length}</span>}
         </h2>
         <div className={styles.filters}>
           <div className={styles.segments} role="group" aria-label="Status">
             {segment('all', 'All', counts?.status.all)}
             {segment('active', 'Active', counts?.status.active)}
-            {segment('invited', 'Invited', counts?.status.invited)}
             {segment('removed', 'Access removed', counts?.status.removed)}
           </div>
           <div className={styles.find}>
@@ -407,6 +235,9 @@ export function TeamTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
           </ul>
         )}
       </section>
+      <div className={styles.applications}>
+        <Applications api={api} onApproved={() => reload()} />
+      </div>
     </div>
   )
 }

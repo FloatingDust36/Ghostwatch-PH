@@ -98,7 +98,7 @@ export function describe(entry: AuditEntry): string {
         // Recorded before team changes kept what came before.
         return `Set ${email} as ${ROLE[role] ?? role}${d.active ? '' : ', without access'}`
       }
-      if (was === null) return `Invited ${email} as ${ROLE[role] ?? role}`
+      if (was === null) return `Added ${email} as ${ROLE[role] ?? role}`
       if (was.active && !d.active) return `Removed access for ${email}`
       if (!was.active && d.active) {
         return `Gave access back to ${email}${was.role !== role ? ` as ${ROLE[role] ?? role}` : ''}`
@@ -143,6 +143,32 @@ export function describe(entry: AuditEntry): string {
       return 'Built the map’s files (the daily build)'
     default:
       return entry.action.charAt(0).toUpperCase() + entry.action.slice(1).replaceAll('_', ' ')
+  }
+}
+
+/** The color of an entry's dot: what kind of thing happened (design.md: Color by Meaning). */
+export function toneOf(entry: AuditEntry): string {
+  const d = entry.details as { active?: boolean; was?: { active: boolean } | null; status?: string }
+  switch (entry.action) {
+    case 'publish_report':
+    case 'publish_project':
+    case 'approve_application':
+      return 'go'
+    case 'reject_report':
+    case 'decline_application':
+    case 'cancel_invite':
+      return 'stop'
+    case 'set_staff':
+      if (d.active === false) return 'stop'
+      return d.was === null || d.was?.active === false ? 'go' : 'admin'
+    case 'open_report':
+    case 'review_flag':
+    case 'check_fact':
+      return 'wait'
+    case 'sign_in':
+      return 'quiet'
+    default:
+      return 'info'
   }
 }
 

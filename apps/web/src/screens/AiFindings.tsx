@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import type { Comment } from '../api/comments'
 import type { ProcessingReport } from '../api/processing'
 import { DocumentLink } from '../components/DocumentLink'
@@ -8,9 +8,8 @@ import type { PhotoReview } from '../data'
 import type { Box } from '../ocr/positions'
 import { documentTitle, notReadWords } from '../format/redFlags'
 import { shortDate } from '../format/timeline'
+import styles from './AiFindings.module.css'
 import { Comments } from './Comments'
-import { PostHead } from './PostParts'
-import styles from './Posts.module.css'
 
 /** One finding, whichever review it came from. */
 interface Item {
@@ -68,32 +67,25 @@ function itemsOf({ contract_id, record, photos, documents }: ProcessingReport): 
 }
 
 /**
- * What processing found in one project, as a post: the AI's findings a watcher accepted, each with
- * what it rests on, the first shown and the rest on request (ADRs 0072, 0074).
+ * What the AI found in one project and a watcher accepted, on the project's card (ADR 0096): each
+ * finding with what it rests on, the first shown and the rest on request, and the comments on them.
  */
-export function ProcessingPost({
+export function AiFindings({
   report,
-  place,
   comments,
-  preview,
 }: {
   report: ProcessingReport
-  place: string | null
   comments: Comment[]
-  preview?: ReactNode
 }) {
   const [all, setAll] = useState(false)
   const items = itemsOf(report)
   const more = items.length - 1
-  const when = shortDate(report.published_at.slice(0, 10))
   return (
-    <li className={styles.post} data-processing>
-      <PostHead
-        by="GhostWatch Processing"
-        processing
-        line={`${place ?? 'Place not named'} · ${when}`}
-      />
-      <ul className={styles.findings}>
+    <div className={styles.found}>
+      <p className={styles.note}>
+        Found by AI and confirmed by a watcher on {shortDate(report.published_at.slice(0, 10))}.
+      </p>
+      <ul className={styles.findings} aria-label="AI findings">
         {(all ? items : items.slice(0, 1)).map((item) => (
           <Finding key={item.key} item={item} />
         ))}
@@ -108,9 +100,8 @@ export function ProcessingPost({
           {all ? 'Show Fewer Findings' : `Show ${more} More ${more === 1 ? 'Finding' : 'Findings'}`}
         </button>
       )}
-      {preview}
       <Comments target={`project:${report.contract_id}`} comments={comments} />
-    </li>
+    </div>
   )
 }
 

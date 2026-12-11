@@ -1,48 +1,19 @@
 import { expect, test } from '@playwright/test'
 
-// What processing found is in a project's Reports, apart from citizens' reports, and not on its
-// card (ADR 0072). Both are read from Supabase (locally, the test schema, where publishing from the
-// admin screen and the API's tests fill them).
-test('processing findings are listed in Reports, marked apart from citizen reports', async ({
-  page,
-}) => {
+// What the AI found is on a project's card, under AI Findings, and not among the Reports, which are
+// citizens' only (ADR 0096).
+test('the Reports view lists citizen reports only', async ({ page }) => {
   await page.goto('/map?view=reports')
   const reports = page.getByRole('region', { name: 'Reports', exact: true })
-  const kinds = reports.getByRole('group', { name: 'Kind of report' })
-  await expect(kinds.getByRole('button', { name: /Citizen Reports/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-    { timeout: 30_000 },
-  )
-  await kinds.getByRole('button', { name: /Processing Findings/ }).click()
-  const list = reports.getByRole('list', { name: 'Processing Findings' })
-  const empty = reports.getByText('No processing findings published yet.')
-  await expect(list.or(empty)).toBeVisible()
-  test.skip(await empty.isVisible(), 'nothing found by processing is published in this schema yet')
-
-  const first = list.locator(':scope > li').first()
-  await expect(first).toContainText('GhostWatch Processing')
-
-  // Its project opens on the map, and Back returns to the same kind of report.
-  await first.locator('button', { hasText: '₱' }).click()
-  await expect(page).toHaveURL(/project=/)
-  await expect(page).not.toHaveURL(/view=reports/)
-  await expect(reports).toBeHidden()
-  await page.goBack()
-  await expect(kinds.getByRole('button', { name: /Processing Findings/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-    { timeout: 30_000 },
-  )
+  await expect(reports.getByRole('searchbox')).toBeVisible({ timeout: 30_000 })
+  await expect(reports.getByRole('group', { name: 'Kind of report' })).toHaveCount(0)
+  await expect(reports.getByText('Processing Findings')).toHaveCount(0)
 })
 
-test('the card has no processing findings, and offers the project’s reports', async ({ page }) => {
+test('the card offers the project’s reports beside it', async ({ page }) => {
   await page.goto('/map?project=24MC0100')
-  const card = page.getByRole('dialog').filter({ hasText: 'not findings of wrongdoing' })
+  const card = page.getByRole('dialog').filter({ hasText: 'not findings of wrongdoing' }).first()
   await expect(card).toContainText('24MC0100', { timeout: 30_000 })
-  await expect(
-    card.getByRole('button', { name: /Document Check|AI Review|Site Photos/ }),
-  ).toHaveCount(0)
   const view = card.getByRole('button', { name: /View Reports|No Reports Yet/ })
   await expect(view).toBeVisible()
   await expect(
@@ -54,7 +25,6 @@ test('the card has no processing findings, and offers the project’s reports', 
   await view.click()
   const drawer = page.getByRole('dialog', { name: 'Reports' })
   await expect(drawer).toContainText('24MC0100')
-  await expect(drawer.getByRole('group', { name: 'Kind of report' })).toBeVisible()
   await expect(page).toHaveURL(/reports=true/)
   await page.goBack()
   await expect(drawer).toBeHidden()

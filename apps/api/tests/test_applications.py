@@ -2,6 +2,8 @@
 
 import secrets
 
+from ghostwatch_api.supabase import EmailNotSent
+
 
 def as_(accounts, name: str) -> dict:
     return {"Authorization": f"Bearer {accounts['tokens'][name]}"}
@@ -21,7 +23,7 @@ def apply(client, **changes) -> tuple[str, str]:
     sent = application(**changes)
     answer = client.post("/watcher-applications", json=sent)
     assert answer.status_code == 201, answer.text
-    return answer.json()["code"], sent["email"]
+    return answer.json()["code"], sent["email"].lower()
 
 
 def listed(client, accounts, email: str) -> dict:
@@ -78,11 +80,36 @@ def test_approving_invites_the_applicant_as_a_reviewer(client, accounts, no_emai
     member = next(
         m for m in client.get("/staff/members", headers=admin).json() if m["email"] == email
     )
-    assert (member["role"], member["status"]) == ("reviewer", "invited")
+    assert (member["role"], member["status"]) == ("reviewer", "active")
+    assert member["last_sign_in_at"] is None  # until they set their password
     assert client.get(f"/watcher-applications/{code}").json()["status"] == "approved"
     assert client.post(url, headers=admin).status_code == 409  # already decided
     log = client.get("/staff/audit", params={"kind": "team"}, headers=admin).json()
     assert any(e["action"] == "approve_application" and e["details"]["email"] == email for e in log)
+
+
+def test_an_invite_that_cant_be_emailed_gives_the_link_instead(client, accounts, db, monkeypatch):
+    def refuse(email, redirect_to):
+        raise EmailNotSent("Too many emails were sent in the last hour.")
+
+    monkeypatch.setattr(db, "invite_by_email", refuse)
+    _, email = apply(client)
+    url = f"/staff/applications/{listed(client, accounts, email)['id']}/approve"
+    approved = client.post(url, headers=as_(accounts, "administrator"))
+    assert approved.status_code == 200, approved.text
+    body = approved.json()
+    accounts["created"].append(body["user_id"])
+    assert body["emailed"] is False
+    assert body["reason"] == "Too many emails were sent in the last hour."
+    assert "/auth/v1/verify" in body["invite_link"]
+
+
+def test_someone_already_on_the_team_cant_be_approved_again(client, accounts):
+    admin = as_(accounts, "administrator")
+    member = client.post("/staff/session", headers=as_(accounts, "reviewer")).json()["email"]
+    apply(client, email=member)
+    url = f"/staff/applications/{listed(client, accounts, member)['id']}/approve"
+    assert client.post(url, headers=admin).status_code == 409
 
 
 def test_declining_tells_the_applicant_why(client, accounts):

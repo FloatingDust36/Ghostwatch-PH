@@ -20,7 +20,7 @@ const entry = (
 it('says what a team change did, from what the member had before', () => {
   const ana = { email: 'ana@example.com', user_id: 'x' }
   expect(describe(entry('set_staff', { ...ana, role: 'reviewer', active: true, was: null }))).toBe(
-    'Invited ana@example.com as Reviewer',
+    'Added ana@example.com as Reviewer',
   )
   const was = { role: 'reviewer', active: true }
   expect(describe(entry('set_staff', { ...ana, role: 'reviewer', active: false, was }))).toBe(

@@ -15,6 +15,7 @@ import page from '../components/Page.module.css'
 import { PageBar } from '../components/PageBar'
 import { shortDate } from '../format/timeline'
 import { useTheme } from '../theme/useTheme'
+import tone from '../styles/tone.module.css'
 import form from './ReportScreen.module.css'
 import styles from './WatcherApply.module.css'
 
@@ -84,15 +85,21 @@ export function WatcherApply() {
               <h2 id="does">What a Watcher Does</h2>
               <ul className={styles.does}>
                 <li>
-                  <ButtonIcon name="reports" />
+                  <span className={tone.mark} data-tone="info" aria-hidden>
+                    <ButtonIcon name="reports" />
+                  </span>
                   <span>Reads citizen reports, and publishes the ones about public works.</span>
                 </li>
                 <li>
-                  <ButtonIcon name="shield" />
+                  <span className={tone.mark} data-tone="go" aria-hidden>
+                    <ButtonIcon name="shield" />
+                  </span>
                   <span>Removes names, faces, and plate numbers before anything is public.</span>
                 </li>
                 <li>
-                  <ButtonIcon name="track" />
+                  <span className={tone.mark} data-tone="admin" aria-hidden>
+                    <ButtonIcon name="track" />
+                  </span>
                   <span>Checks what the records and the AI flag, never accusing anyone.</span>
                 </li>
               </ul>
@@ -241,13 +248,15 @@ function Sent({ code }: { code: string }) {
 const WORDS = {
   received: {
     label: 'Waiting',
+    tone: 'wait',
     detail: 'An administrator hasn’t decided yet.',
   },
   approved: {
     label: 'Approved',
+    tone: 'go',
     detail: 'Check your email for the link to set your password, then sign in.',
   },
-  declined: { label: 'Not Approved', detail: null },
+  declined: { label: 'Not Approved', tone: 'stop', detail: null },
 } as const
 
 /** The status of an application, by its code: the saved one at once, or one typed in. */
@@ -289,7 +298,7 @@ function Status({ code, onCode }: { code: string; onCode: (code: string) => void
     <section className={styles.card} aria-labelledby="check">
       <h2 id="check">Already Applied?</h2>
       {shown?.found && (
-        <div className={styles.status} data-status={shown.found.status} role="status">
+        <div className={styles.status} data-tone={WORDS[shown.found.status].tone} role="status">
           <strong>{WORDS[shown.found.status].label}</strong>
           <span>{WORDS[shown.found.status].detail ?? shown.found.reason}</span>
           <small>
@@ -311,7 +320,12 @@ function Status({ code, onCode }: { code: string; onCode: (code: string) => void
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
           />
-          <button type="submit" className={page.secondary} disabled={!typed.trim()}>
+          <button
+            type="submit"
+            className={`${tone.button} ${tone.big}`}
+            data-tone="admin"
+            disabled={!typed.trim()}
+          >
             <ButtonIcon name="track" />
             Check
           </button>

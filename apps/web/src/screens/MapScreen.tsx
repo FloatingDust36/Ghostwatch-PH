@@ -43,7 +43,8 @@ import {
   searchFromFilters,
   type Filters,
 } from '../state/filters'
-import { findingCount, processingReports } from '../api/processing'
+import { publishedComments, type Comment } from '../api/comments'
+import { processingReports, type ProcessingReport } from '../api/processing'
 import { ghostStep } from '../api/ghost'
 import { trackReport } from '../api/reports'
 import { act, isAction, type MapActions } from '../ghost/actions'
@@ -64,7 +65,7 @@ import { projectPlace, useOpenProject } from './useOpenProject'
 import { publishedCount, reportCounts } from '../api/feed'
 import { usePublishedVersion } from '../api/live'
 import { ProjectTable, ViewSwitch, type View as ScreenView } from './ProjectTable'
-import { feedMemory } from './kinds'
+import { feedMemory } from './feedMemory'
 import { ReportsView } from './ReportsView'
 import { MapLoading } from './MapLoading'
 
@@ -315,13 +316,32 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   useEffect(() => {
     if (!openId) return
     let cancelled = false
-    Promise.all([publishedCount(openId), processingReports(openId)])
-      .then(([citizen, found]) => {
-        const count = found.reduce((n, report) => n + findingCount(report), citizen)
-        if (!cancelled) setReportCount({ id: openId, count })
+    publishedCount(openId)
+      .then((count) => !cancelled && setReportCount({ id: openId, count }))
+      .catch(() => {
+        // The count is extra: the card works without it.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [openId, published])
+  // What the AI found in the open project, with the comments on it (shown on its card).
+  const [aiFound, setAiFound] = useState<{
+    report: ProcessingReport
+    comments: Comment[]
+  } | null>(null)
+  useEffect(() => {
+    if (!openId) return
+    let cancelled = false
+    processingReports(openId)
+      .then(async ([report]) => {
+        if (!report) return
+        // Comments are extra: the findings show without them.
+        const comments = await publishedComments([`project:${report.contract_id}`]).catch(() => [])
+        if (!cancelled) setAiFound({ report, comments })
       })
       .catch(() => {
-        // The counts are extra: the card works without them.
+        // The card shows its record without them.
       })
     return () => {
       cancelled = true
@@ -523,6 +543,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
             bandLabel={openBand === null ? '' : data.manifest.lookups.bands[openBand]}
             place={projectPlace(data, lookup, open.index, open.project, open.site)}
             reports={reportCount && reportCount.id === openId ? reportCount.count : null}
+            aiFindings={aiFound && aiFound.report.contract_id === openId ? aiFound : null}
             onShowReports={() =>
               void navigate({
                 search: (prev) => ({ ...prev, reports: true }),

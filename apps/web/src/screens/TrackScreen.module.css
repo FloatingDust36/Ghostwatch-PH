@@ -209,24 +209,6 @@
   clip-path: inset(50%);
 }
 
-.status {
-  display: inline-block;
-  padding: 2px var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--raised);
-  font-weight: var(--weight-strong);
-}
-
-.status[data-status='published'] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.status[data-status='not_published'] {
-  background: color-mix(in srgb, var(--b2) 16%, var(--surface));
-  color: var(--b2);
-}
-
 .history {
   margin: var(--space-3) 0 0;
   padding-left: var(--space-5);

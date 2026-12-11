@@ -43,15 +43,9 @@
 
 .does li {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-3);
   line-height: 1.45;
-}
-
-.does svg {
-  flex: none;
-  margin-top: 0.1em;
-  color: var(--accent);
 }
 
 .card .approves {
@@ -60,26 +54,18 @@
   color: var(--muted);
 }
 
-/* The status: a band of color down its side, its word large. */
+/* The status: tinted its color, its word large. */
 .status {
   display: grid;
   gap: 4px;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  border-left: 5px solid var(--sun);
-  background: var(--raised);
-}
-
-.status[data-status='approved'] {
-  border-left-color: var(--accent);
-}
-
-.status[data-status='declined'] {
-  border-left-color: var(--b2);
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface));
 }
 
 .status strong {
   font-size: var(--text-lg);
+  color: var(--tone-ink);
 }
 
 .status small {

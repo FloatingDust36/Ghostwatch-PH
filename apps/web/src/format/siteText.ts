@@ -34,7 +34,7 @@ export const COLUMNS =
 export const PROCESSING_FINDINGS =
   'For some projects, GhostWatch processes the public record, DPWH’s photos, and the contract ' +
   'documents with an AI. A watcher checks each finding; only those that hold up are in the ' +
-  'project’s reports, under Processing Findings, apart from citizen reports.'
+  'project’s card, under AI Findings, apart from its red flags and from citizen reports.'
 
 export const BORDERS =
   'Borders and place names come from NAMRIA’s boundaries, published by OCHA, with the PSA’s ' +

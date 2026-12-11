@@ -2,7 +2,7 @@ import { motion, type Variants } from 'motion/react'
 import { useEffect, useId, useRef, type Ref } from 'react'
 import type { Project } from '../data'
 import { contractorName, pesoExact, pesoShort, statusText } from '../format/record'
-import { CardDetails, type SiteItem } from './CardDetails'
+import { CardDetails, type CardFindings, type SiteItem } from './CardDetails'
 import styles from './ProjectCard.module.css'
 
 export interface ScreenPoint {
@@ -107,6 +107,7 @@ export function ProjectCard({
   currentSite = null,
   onShowSite = () => {},
   reports = null,
+  aiFindings = null,
   onShowReports = () => {},
   from,
   onClose,
@@ -122,8 +123,10 @@ export function ProjectCard({
   sites?: SiteItem[]
   currentSite?: number | null
   onShowSite?: (row: number) => void
-  /** How many published citizen reports and processing findings it has (null until known). */
+  /** How many published citizen reports it has (null until known). */
   reports?: number | null
+  /** What the AI found in it and a watcher accepted (null: nothing, or not known yet). */
+  aiFindings?: CardFindings | null
   /** Show them (the Reports view, searched for this project). */
   onShowReports?: () => void
   /** The clicked column on screen, for the grow animation; null when opened from a link. */
@@ -179,6 +182,7 @@ export function ProjectCard({
             sites={sites}
             currentSite={currentSite}
             onShowSite={onShowSite}
+            aiFindings={aiFindings}
           />
           <div className={styles.actions}>
             <a

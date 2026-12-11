@@ -174,13 +174,12 @@ export function SignIn({ linkFailed = false }: { linkFailed?: boolean }) {
       <p className={form.hint}>
         {forgot
           ? 'Enter the email you sign in with, and we’ll send you a link to choose a new password.'
-          : 'For GhostWatch PH’s volunteer watchers. Accounts are made by an administrator.'}
+          : 'For GhostWatch PH’s volunteer watchers. An administrator approves each application.'}
       </p>
       {linkFailed && !forgot && (
         <div className={styles.notice} role="status">
-          <strong>This email link no longer works.</strong> It may have expired, been used already,
-          or been cancelled. Ask an administrator for a new invite, or use{' '}
-          <em>Forgot your password?</em> below for a new reset link.
+          <strong>This email link no longer works.</strong> It may have expired or been used
+          already. Use <em>Forgot your password?</em> below to get a new one.
         </div>
       )}
       <label className={form.label} htmlFor={`${ids}-email`}>

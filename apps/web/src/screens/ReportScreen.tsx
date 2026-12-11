@@ -35,6 +35,7 @@ import { SearchBox } from '../search/SearchBox'
 import { rememberReport } from '../state/myReports'
 import type { Theme } from '../theme/theme'
 import { useTheme } from '../theme/useTheme'
+import tone from '../styles/tone.module.css'
 import styles from './ReportScreen.module.css'
 import { PhotoPicker } from './PhotoPicker'
 import { useMapPlaces } from './useMapPlaces'
@@ -256,8 +257,13 @@ function ReportForm({ theme }: { theme: Theme }) {
   const chosenSite = chosen ? firstPinnedSite(data, chosen.index) : null
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
-      <section className={styles.where} aria-labelledby={`${ids}-where`}>
-        <h2 id={`${ids}-where`}>Where is it?</h2>
+      <section className={styles.where} data-tone="info" aria-labelledby={`${ids}-where`}>
+        <h2 id={`${ids}-where`}>
+          <span className={tone.mark} aria-hidden>
+            <ButtonIcon name="pin" />
+          </span>
+          Where is it?
+        </h2>
         <div className={styles.find}>
           <div className={styles.search}>
             <SearchBox
@@ -272,7 +278,8 @@ function ReportForm({ theme }: { theme: Theme }) {
           </div>
           <button
             type="button"
-            className={page.secondary}
+            className={`${tone.button} ${tone.big}`}
+            data-tone="info"
             disabled={locating}
             onClick={async () => {
               setLocating(true)
@@ -366,8 +373,13 @@ function ReportForm({ theme }: { theme: Theme }) {
         </div>
       </section>
 
-      <section className={styles.what} aria-labelledby={`${ids}-what`}>
-        <h2 id={`${ids}-what`}>What did you see?</h2>
+      <section className={styles.what} data-tone="wait" aria-labelledby={`${ids}-what`}>
+        <h2 id={`${ids}-what`}>
+          <span className={tone.mark} aria-hidden>
+            <ButtonIcon name="reports" />
+          </span>
+          What did you see?
+        </h2>
         <label className={styles.label} htmlFor={`${ids}-body`}>
           Describe it in your own words
         </label>

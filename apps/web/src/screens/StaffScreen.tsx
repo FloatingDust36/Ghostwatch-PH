@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { STATUS_LABELS } from '../api/reports'
+import { STATUS_LABELS, STATUS_TONES } from '../api/reports'
 import {
   REJECT_REASONS,
   StaffError,
@@ -17,6 +17,7 @@ import { photoUrl } from '../api/feed'
 import { onReportChange, type ReportChange } from '../api/live'
 import { arrivedFor, arrivedToSetPassword, linkFailed, supabase } from '../api/supabase'
 import { Backdrop } from '../components/Backdrop'
+import { ButtonIcon } from '../components/ButtonIcon'
 import page from '../components/Page.module.css'
 import { ReportListControls } from '../components/ReportListControls'
 import { AccountMenu } from '../components/AccountMenu'
@@ -29,6 +30,7 @@ import { ProjectsArea, ProjectsTab } from './AdminProjects'
 import { ProjectRun, type Section } from './ProjectReview'
 import { AuditTab } from './AuditTab'
 import { TeamTab } from './TeamTab'
+import tone from '../styles/tone.module.css'
 import form from './ReportScreen.module.css'
 import styles from './StaffScreen.module.css'
 import { AuthLayout, ChoosePassword, NoAccess, SignIn } from './WatcherAuth'
@@ -324,6 +326,13 @@ const FILTER_LABELS: Record<ReportFilter, string> = {
   all: 'All',
 }
 const FILTERS: ReportFilter[] = ['waiting', 'published', 'not_published', 'all']
+const FILTER_TONES: Record<ReportFilter, string> = {
+  waiting: 'wait',
+  published: 'go',
+  not_published: 'stop',
+  closed: 'quiet',
+  all: 'info',
+}
 
 /** Statuses still waiting for a reviewer's decision. */
 const isWaiting = (status: string) => status === 'received' || status === 'under_review'
@@ -369,7 +378,13 @@ function Queue({
   const filters = (
     <div className={styles.filters} role="group" aria-label="Show">
       {FILTERS.map((f) => (
-        <button key={f} type="button" aria-pressed={filter === f} onClick={() => onFilter(f)}>
+        <button
+          key={f}
+          type="button"
+          data-tone={FILTER_TONES[f]}
+          aria-pressed={filter === f}
+          onClick={() => onFilter(f)}
+        >
           {FILTER_LABELS[f]}
         </button>
       ))}
@@ -431,7 +446,7 @@ function Queue({
                 <span className={styles.itemMain}>
                   <span className={styles.itemTop}>
                     <span className={styles.number}>#{item.id}</span>
-                    <span className={styles.status} data-status={item.status}>
+                    <span className={tone.badge} data-tone={STATUS_TONES[item.status]}>
                       {STATUS_LABELS[item.status]}
                     </span>
                     <time dateTime={item.sent_at}>{shortDate(item.sent_at.slice(0, 10))}</time>
@@ -563,7 +578,7 @@ function Moderate({
         {back}
         <p className={styles.itemTop}>
           <span className={styles.number}>Report #{report.id}</span>
-          <span className={styles.status} data-status={report.status}>
+          <span className={tone.badge} data-tone={STATUS_TONES[report.status]}>
             {STATUS_LABELS[report.status]}
           </span>
           <time dateTime={report.sent_at}>Sent {shortDate(report.sent_at.slice(0, 10))}</time>
@@ -581,8 +596,13 @@ function Moderate({
         </p>
       )}
       <div className={styles.columns}>
-        <div className={styles.card}>
-          <h2>As Sent</h2>
+        <div className={styles.card} data-tone="wait">
+          <h2 className={styles.marked}>
+            <span className={tone.mark} aria-hidden>
+              <ButtonIcon name="lock" />
+            </span>
+            As Sent
+          </h2>
           <p className={form.hint}>Private: only watchers see the original.</p>
           <p className={styles.original}>{report.body}</p>
           <p className={form.hint}>
@@ -624,8 +644,13 @@ function Moderate({
         {decided ? (
           <Decision report={report} />
         ) : (
-          <div className={styles.card}>
-            <h2>To Publish</h2>
+          <div className={styles.card} data-tone="go">
+            <h2 className={styles.marked}>
+              <span className={tone.mark} aria-hidden>
+                <ButtonIcon name="send" />
+              </span>
+              To Publish
+            </h2>
             <p className={form.hint}>
               Remove names of private persons, house and plate numbers, and anything that could
               identify the reporter. Keep what can be checked.
@@ -692,7 +717,8 @@ function Moderate({
             />
             <button
               type="button"
-              className={page.primary}
+              className={`${tone.solid} ${tone.big}`}
+              data-tone="go"
               disabled={busy || elsewhere !== null || body.trim().length < 20}
               onClick={() =>
                 void decide(() =>
@@ -705,6 +731,7 @@ function Moderate({
                 )
               }
             >
+              <ButtonIcon name="yes" />
               Publish
             </button>
             <div className={styles.reject}>
@@ -742,7 +769,8 @@ function Moderate({
               )}
               <button
                 type="button"
-                className={page.secondary}
+                className={`${tone.button} ${tone.big}`}
+                data-tone="stop"
                 disabled={
                   busy ||
                   elsewhere !== null ||
@@ -756,6 +784,7 @@ function Moderate({
                   )
                 }
               >
+                <ButtonIcon name="no" />
                 Don’t Publish
               </button>
             </div>

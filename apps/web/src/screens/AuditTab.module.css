@@ -18,6 +18,47 @@
   gap: var(--space-3);
 }
 
+/* The kinds: one switch, the chosen one filled. */
+.kinds {
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+}
+
+.kind {
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  cursor: pointer;
+}
+
+.kind:hover {
+  color: var(--text);
+}
+
+.kind[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* What kind of thing happened, before its sentence. */
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--tone);
+}
+
 .fields {
   display: flex;
   flex-wrap: wrap;

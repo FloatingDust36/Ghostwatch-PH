@@ -44,6 +44,35 @@ const ICONS = {
   /** Protecting: what is kept private. */
   shield: <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6L12 3Z" />,
   send: <path d="M21 3 10 14M21 3l-6.5 18-4.5-7-7-4.5L21 3Z" />,
+  yes: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  no: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
+  /** The members. */
+  people: (
+    <>
+      <circle cx="9" cy="8.5" r="3.5" />
+      <path d="M2.8 19.5c.6-3.4 3-5.2 6.2-5.2s5.6 1.8 6.2 5.2M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14.6c1.9.7 3 2.4 3.3 4.9" />
+    </>
+  ),
+  /** What has come in and waits. */
+  inbox: (
+    <>
+      <path d="M3.5 13 6 5h12l2.5 8v6h-17v-6Z" />
+      <path d="M3.5 13H9a3 3 0 0 0 6 0h5.5" />
+    </>
+  ),
+  /** What only watchers see. */
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="9.5" rx="2.5" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
   pin: (
     <>
       <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />

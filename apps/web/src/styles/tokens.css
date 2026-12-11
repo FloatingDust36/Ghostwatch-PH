@@ -57,6 +57,29 @@
   --step-retry: #cf2e18;
   --step-retry-on: #ffffff;
   --step-retry-ink: #a3200e;
+  /* Tones (design.md: Color by Meaning): go for yes, stop for no or taking away, wait for what
+     still needs someone, admin for administrators, info for the rest. -on is the ink on the solid
+     color, -edge the ledge under it, -ink the ink on its tint. */
+  --go: #147a43;
+  --go-on: #ffffff;
+  --go-edge: #0d5730;
+  --go-ink: #0f5c32;
+  --stop: #c4321b;
+  --stop-on: #ffffff;
+  --stop-edge: #8f2210;
+  --stop-ink: #a3200e;
+  --wait: #f29d0c;
+  --wait-on: #1a1300;
+  --wait-edge: #b36f00;
+  --wait-ink: #754700;
+  --admin: #7a3fd0;
+  --admin-on: #ffffff;
+  --admin-edge: #55279a;
+  --admin-ink: #5b2aa8;
+  --info: #1d4ea3;
+  --info-on: #ffffff;
+  --info-edge: #133a7d;
+  --info-ink: #1d4ea3;
 
   /* Type */
   --font: 'Nunito Variable', system-ui, sans-serif;
@@ -153,4 +176,67 @@
   --step-retry: #ff5a45;
   --step-retry-on: #2a0a05;
   --step-retry-ink: #ff8a73;
+  --go: #3fcf86;
+  --go-on: #06210f;
+  --go-edge: #23925a;
+  --go-ink: #7fe3ae;
+  --stop: #ff5a45;
+  --stop-on: #2a0a05;
+  --stop-edge: #b83a2a;
+  --stop-ink: #ffa291;
+  --wait: #ffc93c;
+  --wait-on: #1a1300;
+  --wait-edge: #b8870f;
+  --wait-ink: #ffd466;
+  --admin: #b99bff;
+  --admin-on: #1b0f36;
+  --admin-edge: #7c62c0;
+  --admin-ink: #d6c4ff;
+  --info: #6f9eff;
+  --info-on: #0b1424;
+  --info-edge: #4170cc;
+  --info-ink: #a9c6ff;
+}
+
+/* Whatever carries data-tone takes that tone: its styles use --tone, never a color by name. */
+[data-tone='go'] {
+  --tone: var(--go);
+  --tone-on: var(--go-on);
+  --tone-edge: var(--go-edge);
+  --tone-ink: var(--go-ink);
+}
+
+[data-tone='stop'] {
+  --tone: var(--stop);
+  --tone-on: var(--stop-on);
+  --tone-edge: var(--stop-edge);
+  --tone-ink: var(--stop-ink);
+}
+
+[data-tone='wait'] {
+  --tone: var(--wait);
+  --tone-on: var(--wait-on);
+  --tone-edge: var(--wait-edge);
+  --tone-ink: var(--wait-ink);
+}
+
+[data-tone='admin'] {
+  --tone: var(--admin);
+  --tone-on: var(--admin-on);
+  --tone-edge: var(--admin-edge);
+  --tone-ink: var(--admin-ink);
+}
+
+[data-tone='info'] {
+  --tone: var(--info);
+  --tone-on: var(--info-on);
+  --tone-edge: var(--info-edge);
+  --tone-ink: var(--info-ink);
+}
+
+[data-tone='quiet'] {
+  --tone: var(--muted);
+  --tone-on: var(--surface);
+  --tone-edge: var(--edge);
+  --tone-ink: var(--muted);
 }

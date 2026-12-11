@@ -12,9 +12,9 @@ export const ALL_MEMBERS: TeamFilter = { status: 'all', role: 'all', query: '' }
 const matchesQuery = (m: Member, query: string) =>
   m.email.toLowerCase().includes(query.trim().toLowerCase())
 
-/** The members a filter keeps: newest invites first, then active, then removed, by email. */
+/** The members a filter keeps: active first, then removed, each by email. */
 export function filterMembers(members: readonly Member[], f: TeamFilter): Member[] {
-  const order: Record<MemberStatus, number> = { invited: 0, active: 1, removed: 2 }
+  const order: Record<MemberStatus, number> = { active: 0, removed: 1 }
   return members
     .filter(
       (m) =>
@@ -33,7 +33,6 @@ export function teamCounts(members: readonly Member[], f: TeamFilter) {
     status: {
       all: status('all'),
       active: status('active'),
-      invited: status('invited'),
       removed: status('removed'),
     },
     role: { all: role('all'), administrator: role('administrator'), reviewer: role('reviewer') },

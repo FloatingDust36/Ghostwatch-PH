@@ -62,7 +62,7 @@ describe.skipIf(!hasRealData)('CardDetails, on real projects', () => {
     expect(publishedRecord).toHaveBeenCalledWith('24MC0100')
   })
 
-  it('leaves what processing found to the project’s Reports (24MC0100)', async () => {
+  it('shows AI findings only as a watcher confirmed them, not from the record (24MC0100)', async () => {
     const { project } = await realProject('24MC0100')
     render(
       <CardDetails
@@ -78,7 +78,7 @@ describe.skipIf(!hasRealData)('CardDetails, on real projects', () => {
       />,
     )
     expect(
-      screen.queryByRole('button', { name: /AI Review|Site Photos|Document Check/ }),
+      screen.queryByRole('button', { name: /AI Findings|AI Review|Site Photos|Document Check/ }),
     ).toBeNull()
     expect(screen.queryByText(/Paid nothing|A signboard/)).toBeNull()
   })

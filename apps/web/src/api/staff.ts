@@ -62,9 +62,8 @@ export interface Candidate {
   score: number
 }
 
-/** invited: not yet signed in (the link may have expired); active: signed in at least once;
- * removed: an administrator took their access away (ADR 0037). */
-export type MemberStatus = 'invited' | 'active' | 'removed'
+/** removed: access taken away. */
+export type MemberStatus = 'active' | 'removed'
 
 export interface Member {
   user_id: string
@@ -73,12 +72,10 @@ export interface Member {
   active: boolean
   since: string
   status: MemberStatus
-  invited_at: string | null
   last_sign_in_at: string | null
-  link_expired: boolean
 }
 
-/** An invite: emailed, or (when the email couldn't go) the link to pass on, with why. */
+/** An approval's email, with the link to set a password: sent, or the link to pass on, with why. */
 export type Invited =
   | { user_id: string; emailed: true }
   | { user_id: string; emailed: false; reason: string; invite_link: string }
@@ -311,10 +308,6 @@ export function staffApi(token: string, fetcher = fetch) {
     declineApplication: (id: number, reason: DeclineReason, text?: string) =>
       call<{ status: string }>('POST', `/staff/applications/${id}/decline`, { reason, text }),
     members: () => call<Member[]>('GET', '/staff/members'),
-    invite: (email: string, role: Role) => call<Invited>('POST', '/staff/members', { email, role }),
-    resendInvite: (userId: string) => call<Invited>('POST', `/staff/members/${userId}/resend`),
-    cancelInvite: (userId: string) =>
-      call<{ cancelled: boolean }>('POST', `/staff/members/${userId}/cancel`),
     change: (userId: string, role: Role, active: boolean) =>
       call<{ role: Role; active: boolean }>('POST', `/staff/members/${userId}`, { role, active }),
     /** The audit log, newest first: `limit` entries older than `before`, filtered. */

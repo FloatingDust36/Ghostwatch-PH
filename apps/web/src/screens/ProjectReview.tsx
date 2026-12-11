@@ -473,7 +473,7 @@ export function ProjectRun({
                     <button
                       type="button"
                       className={styles.publish}
-                      title="Only the AI’s findings you accept go to the project’s Reports."
+                      title="Only the AI’s findings you accept go to the project’s card."
                       disabled={busy || !canPublish}
                       onClick={() => void act(() => api.publishProject(p.contract_id))}
                     >

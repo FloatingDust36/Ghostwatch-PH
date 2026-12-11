@@ -1,0 +1,94 @@
+/* Colored buttons, badges, and marks. Each takes its color from data-tone (tokens.css). */
+
+/* A button in a tone: tinted, so a row of them stays calm. */
+.button {
+  composes: press from './tile.module.css';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px var(--space-3);
+  border: var(--border) solid color-mix(in srgb, var(--tone) 55%, var(--surface));
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--tone) 40%, var(--surface));
+  color: var(--tone-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+/* The button's gap spaces its icon. */
+.button svg {
+  margin-right: 0;
+}
+
+.button:hover {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 22%, var(--surface));
+}
+
+.button:active {
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--tone) 40%, var(--surface));
+}
+
+/* The answer a row or a card is asking for: filled. */
+.solid {
+  composes: button;
+  border-color: var(--tone);
+  background: var(--tone);
+  box-shadow: 0 4px 0 var(--tone-edge);
+  color: var(--tone-on);
+}
+
+.solid:hover {
+  background: var(--tone);
+  filter: brightness(1.08);
+}
+
+.solid:active {
+  box-shadow: 0 1px 0 var(--tone-edge);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  filter: none;
+}
+
+/* Added to either, for a card's main buttons: the size of the page's other big ones. */
+.big {
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-md);
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--tone) 18%, var(--surface));
+  color: var(--tone-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+}
+
+/* A round spot of color holding an icon or a person's initial. */
+.mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 20%, var(--surface));
+  color: var(--tone-ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  line-height: 1;
+}
+
+/* The icon inside a mark has no words beside it. */
+.mark svg {
+  margin: 0;
+}

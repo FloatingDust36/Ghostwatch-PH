@@ -1,16 +1,11 @@
-/* A post in the reports feed: a citizen's report, or what processing found in a project. */
+/* A post in the reports feed: a citizen's report. */
 .post {
   composes: tile from '../styles/tile.module.css';
-  --by: var(--accent);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-xl);
-}
-
-.post[data-processing] {
-  --by: var(--step-process);
 }
 
 /* The visitor's own report, come from the track page. */
@@ -37,11 +32,6 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
-}
-
-.avatar[data-processing='true'] {
-  background: var(--step-process);
-  color: var(--step-process-on);
 }
 
 .avatar svg {
@@ -102,109 +92,6 @@
 
 .photos a:first-child:nth-last-child(odd) img {
   aspect-ratio: 16 / 9;
-}
-
-.findings {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-}
-
-.findings > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  padding-left: var(--space-3);
-  border-left: 4px solid var(--step-process);
-}
-
-.findings > li > strong {
-  font-weight: var(--weight-strong);
-  overflow-wrap: anywhere;
-}
-
-.findings p {
-  font-size: var(--text-sm);
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-/* Where a finding was found, with the button that opens its document. */
-.source {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin: var(--space-1) 0;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-label);
-  color: var(--muted);
-}
-
-.credit {
-  font-size: var(--text-xs);
-}
-
-.rests summary {
-  width: max-content;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
-  color: var(--accent);
-  cursor: pointer;
-}
-
-.rests q {
-  display: block;
-  margin-top: var(--space-2);
-  font-size: var(--text-xs);
-  font-style: italic;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.rests dl {
-  margin: var(--space-2) 0 0;
-  display: grid;
-  gap: var(--space-1);
-}
-
-.rests dl > div {
-  display: grid;
-  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
-  align-items: baseline;
-  gap: var(--space-3);
-  padding: 5px var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--raised);
-}
-
-.rests dt {
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: var(--text-xs);
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.rests dd {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-label);
-  overflow-wrap: anywhere;
-}
-
-.more {
-  justify-self: start;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
-  color: var(--accent);
-  cursor: pointer;
 }
 
 .project {

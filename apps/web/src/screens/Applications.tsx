@@ -8,15 +8,17 @@ import {
   type StaffApi,
 } from '../api/staff'
 import { Busy } from '../components/Busy'
+import { ButtonIcon } from '../components/ButtonIcon'
 import { Notice } from '../components/Notice'
-import page from '../components/Page.module.css'
 import { Skeleton } from '../components/Skeleton'
+import tone from '../styles/tone.module.css'
 import form from './ReportScreen.module.css'
 import styles from './TeamTab.module.css'
 
 /**
  * Applications to be a watcher (A23), at the top of the Team tab: the waiting ones, each approved
- * (an invite goes out) or declined with a reason (shown to them by their code), and the decided
+ * (they are emailed a link to set their password) or declined with a reason (shown to them by
+ * their code), and the decided
  * ones on request.
  */
 
@@ -26,7 +28,7 @@ const day = (iso: string) =>
 const messageOf = (error: unknown) =>
   error instanceof StaffError ? error.message : 'Something went wrong. Please try again.'
 
-/** The invite link to pass on by hand, when the email couldn't go. */
+/** The link to set a password, to pass on by hand when the email couldn't go. */
 type ByHand = { email: string; link: string }
 
 function Waiting({
@@ -61,7 +63,7 @@ function Waiting({
     run(async () => {
       const sent: Invited = await api.approveApplication(id)
       if (sent.emailed)
-        onDecided(`${name} was approved, and the invite was sent to ${email}.`, null)
+        onDecided(`${name} was approved. We emailed ${email} a link to set a password.`, null)
       else onDecided(`${name} was approved.`, { email, link: sent.invite_link })
     })
 
@@ -78,6 +80,9 @@ function Waiting({
   return (
     <li className={styles.member}>
       <div className={styles.row}>
+        <span className={`${tone.mark} ${styles.initial}`} data-tone="wait" aria-hidden>
+          {name.charAt(0).toUpperCase()}
+        </span>
         <div className={styles.info}>
           <div className={styles.who}>
             <strong>{name}</strong>
@@ -91,10 +96,22 @@ function Waiting({
         </div>
         {asking === null && (
           <div className={styles.actions}>
-            <button type="button" className={styles.action} onClick={() => setAsking('approve')}>
+            <button
+              type="button"
+              className={tone.solid}
+              data-tone="go"
+              onClick={() => setAsking('approve')}
+            >
+              <ButtonIcon name="yes" />
               Approve
             </button>
-            <button type="button" className={styles.action} onClick={() => setAsking('decline')}>
+            <button
+              type="button"
+              className={tone.button}
+              data-tone="stop"
+              onClick={() => setAsking('decline')}
+            >
+              <ButtonIcon name="no" />
               Decline
             </button>
           </div>
@@ -106,7 +123,8 @@ function Waiting({
             </span>
             <button
               type="button"
-              className={page.primary}
+              className={tone.solid}
+              data-tone="go"
               disabled={busy}
               onClick={() => void approve()}
             >
@@ -152,7 +170,8 @@ function Waiting({
           <div className={styles.actions}>
             <button
               type="button"
-              className={styles.danger}
+              className={tone.solid}
+              data-tone="stop"
               disabled={busy}
               onClick={() => void decline()}
             >
@@ -204,18 +223,26 @@ export function Applications({ api, onApproved }: { api: StaffApi; onApproved: (
   const done = all?.filter((a) => a.status !== 'received') ?? []
 
   return (
-    <section className={styles.card} aria-labelledby={`${ids}-title`}>
+    <section className={styles.card} data-tone="wait" aria-labelledby={`${ids}-title`}>
       <h2 id={`${ids}-title`}>
+        <span className={tone.mark} aria-hidden>
+          <ButtonIcon name="inbox" />
+        </span>
         Applications{waiting.length > 0 && <span className={styles.total}>{waiting.length}</span>}
       </h2>
       <Notice message={notice} onDone={() => setNotice(null)} />
       {byHand && (
         <div className={styles.fallback} role="status">
           <p>
-            <strong>The invite email couldn’t be sent.</strong> Send this one-time link to{' '}
+            <strong>The email couldn’t be sent.</strong> Send this one-time link to{' '}
             <strong>{byHand.email}</strong> another way (it works once, for 24 hours):
           </p>
-          <input className={form.input} readOnly value={byHand.link} aria-label="Invite link" />
+          <input
+            className={form.input}
+            readOnly
+            value={byHand.link}
+            aria-label="Link to set a password"
+          />
         </div>
       )}
       {problem && (
@@ -255,8 +282,8 @@ export function Applications({ api, onApproved }: { api: StaffApi; onApproved: (
                   <div className={styles.meta}>
                     <span>{a.email}</span>
                     <span
-                      className={styles.badge}
-                      data-status={a.status === 'approved' ? 'active' : 'removed'}
+                      className={tone.badge}
+                      data-tone={a.status === 'approved' ? 'go' : 'stop'}
                     >
                       {a.status === 'approved' ? 'Approved' : 'Declined'}
                     </span>

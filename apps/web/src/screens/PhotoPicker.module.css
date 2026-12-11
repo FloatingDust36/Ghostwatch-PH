@@ -86,8 +86,8 @@
   justify-content: center;
   gap: 2px;
   padding: var(--space-2);
-  border: 2px dashed var(--edge);
-  background: var(--surface);
+  border: 2px dashed color-mix(in srgb, var(--admin) 60%, var(--surface));
+  background: color-mix(in srgb, var(--admin) 10%, var(--surface));
   color: var(--text);
   text-align: center;
   cursor: pointer;
@@ -99,8 +99,8 @@
 .add:hover,
 .add[data-dragging='true'],
 .add:focus-within {
-  border-color: var(--accent);
-  background: var(--raised);
+  border-color: var(--admin);
+  background: color-mix(in srgb, var(--admin) 20%, var(--surface));
 }
 
 .addText {
@@ -140,7 +140,7 @@
   height: 28px;
   margin-bottom: 4px;
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--admin-ink);
   stroke-width: 1.8;
   stroke-linejoin: round;
 }

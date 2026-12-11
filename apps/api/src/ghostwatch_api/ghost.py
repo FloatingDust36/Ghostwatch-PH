@@ -103,7 +103,7 @@ TOOLS = [
     _tool("search_projects", "Projects whose descriptions contain these words, optionally in a "
           "place; at most 10.", words={"type": "string"}, place=_optional(PLACE)),
     _tool("get_project", "One project's record: what, where, contract, dates, status, its red "
-          "flags in plain words, what processing found in it, and its citizen report count.",
+          "flags in plain words, its AI findings a watcher confirmed, and its citizen report count.",
           contract_id={"type": "string"}),
     _tool("explain", "The site's own explanation of a topic (or of one red flag, by its code).",
           topic={"type": "string", "enum": ["bands", "red_flags", "processing_findings",

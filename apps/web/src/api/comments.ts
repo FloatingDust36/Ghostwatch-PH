@@ -1,12 +1,12 @@
 /**
- * Comments under reports and processing findings (ADR 0074): written without an account, public
+ * Comments under reports and AI findings (ADR 0074): written without an account, public
  * only once a watcher publishes them.
  *
  * SAMPLE DATA, in the dev server only, while the screens are tried by hand: the table and the
  * endpoints come in a later step (docs/plans/2026-12-04-reports-feed.md). Not to be deployed.
  */
 
-/** What a comment is under: one citizen's report, or one project's processing findings. */
+/** What a comment is under: one citizen's report, or one project's AI findings. */
 export type CommentTarget = `report:${number}` | `project:${string}`
 
 export interface Comment {

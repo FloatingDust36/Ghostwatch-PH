@@ -1,6 +1,6 @@
 .columns {
   display: grid;
-  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
@@ -27,52 +27,9 @@
 .total {
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--raised);
+  background: var(--tone);
   font-size: var(--text-sm);
-  color: var(--muted);
-}
-
-/* The role choice: two cards with what each role can do. */
-.roles {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.roles legend {
-  margin-bottom: var(--space-2);
-}
-
-.role {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  padding: var(--space-3);
-  border: var(--border) solid var(--edge);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.role[data-checked='true'] {
-  border-color: var(--accent);
-  background: var(--raised);
-}
-
-.role input {
-  margin-top: 4px;
-  accent-color: var(--accent);
-}
-
-.role > span {
-  display: grid;
-  gap: 2px;
-}
-
-.role > span > span {
-  font-size: var(--text-sm);
-  color: var(--muted);
+  color: var(--tone-on);
 }
 
 .fallback {
@@ -126,8 +83,8 @@
 }
 
 .segment[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--tone);
+  color: var(--tone-on);
 }
 
 .find {
@@ -150,15 +107,15 @@
   min-width: 20px;
   padding: 0 6px;
   border-radius: var(--radius-pill);
-  background: var(--raised);
-  color: var(--muted);
+  background: color-mix(in srgb, var(--tone) 22%, var(--surface));
+  color: var(--tone-ink);
   font-size: var(--text-xs);
   text-align: center;
 }
 
 .segment[aria-pressed='true'] .count {
-  background: color-mix(in srgb, var(--on-accent) 25%, transparent);
-  color: var(--on-accent);
+  background: color-mix(in srgb, var(--tone-on) 22%, transparent);
+  color: var(--tone-on);
 }
 
 .search input {
@@ -187,8 +144,13 @@
   gap: var(--space-3);
 }
 
+/* The person's initial, level with their name. */
+.initial {
+  align-self: flex-start;
+}
+
 .info {
-  flex: 1 1 280px;
+  flex: 1 1 220px;
   display: grid;
   gap: var(--space-2);
   min-width: 0;
@@ -229,33 +191,6 @@
   color: var(--muted);
 }
 
-.badge {
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-pill);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-strong);
-  border: 1px solid var(--edge);
-  color: var(--text);
-}
-
-.badge[data-status='active'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-
-.badge[data-status='invited'] {
-  background: var(--sun);
-  border-color: var(--sun);
-  color: var(--sun-ink);
-}
-
-.badge[data-status='invited'][data-expired='true'],
-.badge[data-status='removed'] {
-  background: var(--raised);
-  color: var(--muted);
-}
-
 .when {
   font-size: var(--text-xs);
 }
@@ -272,18 +207,6 @@
   font-weight: var(--weight-label);
 }
 
-/* A firm button for an action that deletes (not red: red marks only the highest band). */
-.danger {
-  composes: press from '../styles/tile.module.css';
-  padding: 6px var(--space-3);
-  font-size: var(--text-sm);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--text);
-  color: var(--surface);
-  font-weight: var(--weight-strong);
-}
-
 .hidden {
   position: absolute;
   width: 1px;
@@ -293,18 +216,25 @@
   white-space: nowrap;
 }
 
-@media (max-width: 860px) {
+/* One column: the applications first, since they wait for an answer. */
+@media (max-width: 960px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .applications {
+    order: -1;
+  }
 }
 
-/* Phones: the four statuses in a square. */
+/* Phones: the filters take the full width. */
 @media (max-width: 520px) {
   .segments {
     justify-self: stretch;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+  }
+
+  .segment {
+    padding-inline: var(--space-2);
   }
 
   .find {
@@ -316,7 +246,7 @@
   }
 }
 
-/* A member's actions: compact, so the list stays readable. */
+/* A plain step back, or showing more: no color, since it decides nothing. */
 .action {
   composes: tile press from '../styles/tile.module.css';
   padding: 6px var(--space-3);
@@ -334,9 +264,8 @@
   opacity: 0.5;
 }
 
-/* Applications (A23): across the top, above the invite form and the members. */
-.wide {
-  grid-column: 1 / -1;
+/* Applications (A23): at the right of the members. */
+.applications {
   min-width: 0;
 }
 

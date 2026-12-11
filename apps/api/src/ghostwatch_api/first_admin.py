@@ -1,5 +1,5 @@
 """Make someone an administrator and print their invite link: how the first administrator is set
-up (after that, administrators invite everyone else from /staff).
+up (after that, people apply to be watchers and an administrator approves them).
 
     uv run --package ghostwatch-api python -m ghostwatch_api.first_admin someone@example.com
     uv run --package ghostwatch-api python -m ghostwatch_api.first_admin someone@example.com --schema test

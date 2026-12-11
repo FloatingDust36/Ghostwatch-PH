@@ -64,6 +64,33 @@ describe.skipIf(!hasRealData)('ProjectCard, on real projects', () => {
     expect(onShowReports).toHaveBeenCalled()
   })
 
+  it('shows what the AI found under AI Findings, apart from the red flags (22FC0015)', async () => {
+    await setup('22FC0015', {
+      aiFindings: {
+        report: {
+          contract_id: '22FC0015',
+          published_at: '2026-12-04T02:00:00Z',
+          record: [
+            { key: 'ai:1', title: 'Paid nothing on a completed project', why: 'Zero.', fields: [] },
+          ],
+          photos: null,
+          documents: [],
+        },
+        comments: [],
+      },
+    })
+    const open = screen.getByRole('button', { name: /AI Findings/ })
+    expect(open).toHaveTextContent('1')
+    expect(screen.queryByText('Paid nothing on a completed project')).not.toBeInTheDocument()
+    fireEvent.click(open)
+    expect(screen.getByText('Paid nothing on a completed project')).toBeInTheDocument()
+  })
+
+  it('has no AI Findings section for a project that was not processed (22FC0015)', async () => {
+    await setup('22FC0015')
+    expect(screen.queryByRole('button', { name: /AI Findings/ })).not.toBeInTheDocument()
+  })
+
   it('says when a project has no reports yet (22FC0015)', async () => {
     await setup('22FC0015', { reports: 0 })
     expect(screen.getByRole('button', { name: 'No Reports Yet' })).toBeDisabled()

@@ -9,24 +9,22 @@ const member = (email: string, role: Member['role'], status: Member['status']): 
   active: status !== 'removed',
   since: '2026-11-12T00:00:00Z',
   status,
-  invited_at: '2026-11-12T00:00:00Z',
-  last_sign_in_at: status === 'invited' ? null : '2026-11-12T01:00:00Z',
-  link_expired: false,
+  last_sign_in_at: '2026-11-12T01:00:00Z',
 })
 
 const TEAM = [
   member('ana@example.com', 'administrator', 'active'),
-  member('ben@example.com', 'reviewer', 'invited'),
+  member('ben@example.com', 'reviewer', 'removed'),
   member('cora@example.com', 'reviewer', 'active'),
   member('dino@example.com', 'reviewer', 'removed'),
 ]
 
 describe('the Team tab filters', () => {
-  it('lists invites first, then active members, then removed ones', () => {
+  it('lists active members first, then removed ones, each by email', () => {
     expect(filterMembers(TEAM, ALL_MEMBERS).map((m) => m.email)).toEqual([
-      'ben@example.com',
       'ana@example.com',
       'cora@example.com',
+      'ben@example.com',
       'dino@example.com',
     ])
   })
@@ -39,14 +37,13 @@ describe('the Team tab filters', () => {
 
   it('counts what each choice would show, given the other filters', () => {
     expect(teamCounts(TEAM, ALL_MEMBERS)).toEqual({
-      status: { all: 4, active: 2, invited: 1, removed: 1 },
+      status: { all: 4, active: 2, removed: 2 },
       role: { all: 4, administrator: 1, reviewer: 3 },
     })
     expect(teamCounts(TEAM, { ...ALL_MEMBERS, role: 'reviewer' }).status).toEqual({
       all: 3,
       active: 1,
-      invited: 1,
-      removed: 1,
+      removed: 2,
     })
   })
 })

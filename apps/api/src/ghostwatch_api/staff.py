@@ -17,8 +17,6 @@ from ghostwatch_api.supabase import EmailNotSent, Supabase
 ORIGINALS = "report-originals"
 PUBLISHED = "report-photos"
 # Where an invited staff member lands to set their password (the web app's staff page).
-# Invite and reset links work for 24 hours (Supabase Auth's email link setting, ADR 0037).
-LINK_LIFE = dt.timedelta(hours=24)
 STAFF_PAGE = os.environ.get("GHOSTWATCH_STAFF_URL", "http://127.0.0.1:5173/watchers")
 
 # What the reporter is told when a report isn't published (spec 5).
@@ -81,11 +79,6 @@ class Reject(BaseModel):
 
 # The decided reports a reviewer can look back at, by status.
 PastStatus = Literal["published", "not_published", "closed", "all"]
-
-
-class Invite(BaseModel):
-    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
-    role: Role
 
 
 class Change(BaseModel):
@@ -182,91 +175,21 @@ def add_staff_routes(app: FastAPI, db: Supabase) -> None:
         return {"status": "not_published"}
 
     def team() -> list[dict]:
-        """The members with their status (ADR 0037): invited (not yet signed in, the link maybe
-        expired), active (signed in at least once), or access removed."""
+        """The members, each active or with access removed, and when they last signed in."""
         users = db.auth_users()
-        now = dt.datetime.now(dt.UTC)
-        listed = []
-        for member in db.rpc("list_staff", {}):
-            user = users.get(member["user_id"], {})
-            signed_in = user.get("last_sign_in_at")
-            invited = user.get("invited_at")
-            status = "removed" if not member["active"] else "active" if signed_in else "invited"
-            expired = bool(
-                status == "invited"
-                and invited
-                and now - dt.datetime.fromisoformat(invited) > LINK_LIFE
-            )
-            listed.append(
-                member
-                | {
-                    "status": status,
-                    "invited_at": invited,
-                    "last_sign_in_at": signed_in,
-                    "link_expired": expired,
-                }
-            )
-        return listed
+        return [
+            member
+            | {
+                "status": "active" if member["active"] else "removed",
+                "last_sign_in_at": users.get(member["user_id"], {}).get("last_sign_in_at"),
+            }
+            for member in db.rpc("list_staff", {})
+        ]
 
     @app.get("/staff/members")
     def members(request: Request) -> list:
         staff_member(db, request, need="administrator")
         return team()
-
-    @app.post("/staff/members", status_code=201)
-    def invite(invite: Invite, request: Request) -> dict:
-        """Invite someone by email (ADR 0037), as a reviewer or an administrator."""
-        me = staff_member(db, request, need="administrator")
-        email = invite.email.strip().lower()
-        if any(m["email"] == email for m in db.rpc("list_staff", {})):
-            raise HTTPException(409, "This email is already on the team.")
-        try:
-            sent = send_invite(db, email)
-        except ValueError as error:
-            raise HTTPException(409, str(error)) from error
-        db.rpc(
-            "set_staff",
-            {
-                "p_actor": me.user_id,
-                "p_user_id": sent["user_id"],
-                "p_email": email,
-                "p_role": invite.role,
-                "p_active": True,
-            },
-        )
-        return sent
-
-    def invited_member(user_id: str) -> dict:
-        found = next((m for m in team() if m["user_id"] == user_id), None)
-        if not found:
-            raise HTTPException(404, "No member with this id.")
-        if found["status"] != "invited":
-            raise HTTPException(409, "They have already joined: change their access instead.")
-        return found
-
-    @app.post("/staff/members/{user_id}/resend")
-    def resend(user_id: str, request: Request) -> dict:
-        me = staff_member(db, request, need="administrator")
-        member = invited_member(user_id)
-        try:
-            sent = send_invite(db, member["email"])
-        except ValueError as error:
-            raise HTTPException(409, str(error)) from error
-        db.rpc(
-            "note_invite_sent_again",
-            {"p_actor": me.user_id, "p_user_id": user_id, "p_email": member["email"]},
-        )
-        return sent
-
-    @app.post("/staff/members/{user_id}/cancel")
-    def cancel(user_id: str, request: Request) -> dict:
-        """Cancel an invite not yet accepted: its unused account is deleted, so the email can be
-        invited again later."""
-        me = staff_member(db, request, need="administrator")
-        invited_member(user_id)
-        db.rpc("cancel_invite", {"p_actor": me.user_id, "p_user_id": user_id})
-        db.delete_user(user_id)
-        return {"cancelled": True}
 
     @app.post("/staff/members/{user_id}")
     def change(user_id: str, change: Change, request: Request) -> dict:

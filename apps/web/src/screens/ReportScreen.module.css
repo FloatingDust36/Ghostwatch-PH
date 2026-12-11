@@ -39,6 +39,13 @@
 }
 
 .where h2,
+.what h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.where h2,
 .what h2,
 .sent h2 {
   margin: 0;

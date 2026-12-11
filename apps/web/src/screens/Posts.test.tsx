@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it } from 'vitest'
 import type { Comment } from '../api/comments'
 import { CitizenPost } from './CitizenPost'
-import { ProcessingPost } from './ProcessingPost'
+import { AiFindings } from './AiFindings'
 
 const comments: Comment[] = [1, 2, 3].map((n) => ({
   id: `${n}`,
@@ -84,10 +84,10 @@ describe('CitizenPost', () => {
   })
 })
 
-describe('ProcessingPost', () => {
+describe('AiFindings', () => {
   it('shows the first finding, and the rest on request', () => {
-    render(<ProcessingPost report={processing} place="Cotabato" comments={[]} />)
-    expect(screen.getByText('GhostWatch Processing')).toBeInTheDocument()
+    render(<AiFindings report={processing} comments={[]} />)
+    expect(screen.getByText(/Found by AI and confirmed by a watcher/)).toBeInTheDocument()
     expect(screen.getByText('The amount in words differs')).toBeInTheDocument()
     expect(screen.getByText('Notice of Award, Page 2')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open the Document' })).toHaveAttribute(

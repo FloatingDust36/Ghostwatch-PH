@@ -7,6 +7,7 @@ import io
 
 import httpx
 from ghostwatch_api.settings import settings
+from ghostwatch_api.staff import send_invite
 from PIL import Image
 
 REPORT = {
@@ -137,28 +138,29 @@ def test_decided_reports_can_be_listed_and_opened_again(client, accounts):
     assert opened["published"] is None
 
 
-def test_only_administrators_manage_staff_and_read_the_audit_log(client, accounts, no_email):
+def add_member(db, accounts, email: str) -> str:
+    """A reviewer who hasn't signed in yet, as approving their application leaves them."""
+    user_id = send_invite(db, email)["user_id"]
+    accounts["created"].append(user_id)
+    db.rpc(
+        "set_staff",
+        {
+            "p_actor": accounts["ids"]["administrator"],
+            "p_user_id": user_id,
+            "p_email": email,
+            "p_role": "reviewer",
+            "p_active": True,
+        },
+    )
+    return user_id
+
+
+def test_only_administrators_manage_staff_and_read_the_audit_log(client, accounts, db):
     reviewer, admin = as_(accounts, "reviewer"), as_(accounts, "administrator")
     assert client.get("/staff/members", headers=reviewer).status_code == 403
     assert client.get("/staff/audit", headers=reviewer).status_code == 403
 
-    invited = client.post(
-        "/staff/members",
-        json={"email": "gw-test-invited@example.com", "role": "reviewer"},
-        headers=admin,
-    )
-    assert invited.status_code == 201
-    accounts["created"].append(invited.json()["user_id"])
-    assert invited.json()["emailed"] is True
-    assert no_email == ["gw-test-invited@example.com"]  # the invite went by email
-    again = client.post(
-        "/staff/members",
-        json={"email": "gw-test-invited@example.com", "role": "reviewer"},
-        headers=admin,
-    )
-    assert again.status_code == 409
-
-    user_id = invited.json()["user_id"]
+    user_id = add_member(db, accounts, "gw-test-invited@example.com")
     changed = client.post(
         f"/staff/members/{user_id}", json={"role": "reviewer", "active": False}, headers=admin
     )
@@ -175,17 +177,11 @@ def test_only_administrators_manage_staff_and_read_the_audit_log(client, account
     assert ("publish_report", accounts["ids"]["reviewer"]) in actions
 
 
-def test_the_audit_log_reads_by_kind_who_and_dates(client, accounts, no_email):
+def test_the_audit_log_reads_by_kind_who_and_dates(client, accounts, db):
     admin = as_(accounts, "administrator")
     me = accounts["ids"]["administrator"]
     client.post("/staff/session", headers=admin)  # a sign-in
-    invited = client.post(
-        "/staff/members",
-        json={"email": "gw-test-audit@example.com", "role": "reviewer"},
-        headers=admin,
-    )
-    user_id = invited.json()["user_id"]
-    accounts["created"].append(user_id)
+    user_id = add_member(db, accounts, "gw-test-audit@example.com")
     client.post(
         f"/staff/members/{user_id}", json={"role": "reviewer", "active": False}, headers=admin
     )
@@ -208,7 +204,7 @@ def test_the_audit_log_reads_by_kind_who_and_dates(client, accounts, no_email):
         "decline_application",
     }
     assert {e["actor"] for e in team} == {me}
-    # A team change records what the member had before: nothing when invited, then access.
+    # A team change records what the member had before: nothing when added, then access.
     mine = [e["details"] for e in team if e["details"].get("user_id") == user_id]
     assert [d.get("was") for d in mine] == [{"role": "reviewer", "active": True}, None]
 
@@ -242,53 +238,16 @@ def member(client, admin, email: str) -> dict:
     )
 
 
-def test_members_are_listed_by_status_and_invites_can_be_resent_or_cancelled(client, accounts, db):
+def test_members_are_listed_as_active_or_removed(client, accounts, db):
     admin = as_(accounts, "administrator")
     me = member(client, admin, client.post("/staff/session", headers=admin).json()["email"])
     assert me["status"] == "active" and me["last_sign_in_at"]
 
     email = "gw-test-pending@example.com"
-    invited = client.post(
-        "/staff/members", json={"email": email, "role": "reviewer"}, headers=admin
-    )
-    user_id = invited.json()["user_id"]
-    accounts["created"].append(user_id)
-    pending = member(client, admin, email)
-    assert pending["status"] == "invited" and pending["invited_at"]
-    assert pending["link_expired"] is False
+    user_id = add_member(db, accounts, email)
+    new = member(client, admin, email)
+    assert (new["status"], new["last_sign_in_at"]) == ("active", None)
 
-    assert client.post(f"/staff/members/{user_id}/resend", headers=admin).json()["emailed"] is True
-    # Someone who has joined isn't re-invited or cancelled: their access is changed instead.
-    joined = accounts["ids"]["reviewer"]
-    assert client.post(f"/staff/members/{joined}/resend", headers=admin).status_code == 409
-    assert client.post(f"/staff/members/{joined}/cancel", headers=admin).status_code == 409
-
-    assert client.post(f"/staff/members/{user_id}/cancel", headers=admin).json() == {
-        "cancelled": True
-    }
-    assert email not in [m["email"] for m in client.get("/staff/members", headers=admin).json()]
-    assert (
-        user_id not in db.auth_users()
-    )  # the unused account is gone; the email can be invited again
-    log = client.get("/staff/audit", headers=admin).json()
-    assert {"resend_invite", "cancel_invite"} <= {entry["action"] for entry in log}
-
-
-def test_an_invite_that_cant_be_emailed_gives_the_link_instead(client, accounts, db, monkeypatch):
-    from ghostwatch_api.supabase import EmailNotSent
-
-    def refuse(email, redirect_to):
-        raise EmailNotSent("Too many emails were sent in the last hour.")
-
-    monkeypatch.setattr(db, "invite_by_email", refuse)
-    admin = as_(accounts, "administrator")
-    invited = client.post(
-        "/staff/members", json={"email": "gw-test-unsent@example.com", "role": "reviewer"},
-        headers=admin,
-    )  # fmt: skip
-    assert invited.status_code == 201
-    body = invited.json()
-    accounts["created"].append(body["user_id"])
-    assert body["emailed"] is False
-    assert body["reason"] == "Too many emails were sent in the last hour."
-    assert "/auth/v1/verify" in body["invite_link"]
+    gone = {"role": "reviewer", "active": False}
+    assert client.post(f"/staff/members/{user_id}", json=gone, headers=admin).status_code == 200
+    assert member(client, admin, email)["status"] == "removed"

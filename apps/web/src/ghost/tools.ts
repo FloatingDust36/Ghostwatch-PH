@@ -408,9 +408,9 @@ export function explain(data: PublicData, topic: Topic, redFlag?: string) {
       return {
         text:
           'A project’s card shows what it is, where, the contract, its status, and its red flags ' +
-          'in plain words first; its full record, timeline, bidders, and documents open on ' +
-          'request. View Reports shows its citizen reports and what processing found. "Not ' +
-          'recorded" means the record leaves it blank.',
+          'in plain words first, then AI Findings when a watcher has confirmed any; its full ' +
+          'record, timeline, bidders, and documents open on request. View Reports shows its ' +
+          'citizen reports. "Not recorded" means the record leaves it blank.',
       }
     case 'not_pinned':
       return {

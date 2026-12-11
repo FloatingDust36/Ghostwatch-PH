@@ -6,13 +6,13 @@ import {
   byDay,
   describe,
   timeOf,
+  toneOf,
   WHOLE_LOG,
   type AuditFilter,
   type AuditKind,
 } from '../state/audit'
 import form from './ReportScreen.module.css'
 import styles from './AuditTab.module.css'
-import team from './TeamTab.module.css'
 import { Busy } from '../components/Busy'
 
 /**
@@ -116,12 +116,12 @@ export function AuditTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
   return (
     <section className={styles.card} aria-label="Audit log">
       <div className={styles.filters}>
-        <div className={team.group} role="group" aria-label="Kind">
+        <div className={styles.kinds} role="group" aria-label="Kind">
           {(Object.keys(AUDIT_KINDS) as AuditKind[]).map((kind) => (
             <button
               key={kind}
               type="button"
-              className={team.chip}
+              className={styles.kind}
               aria-pressed={filter.kind === kind}
               onClick={() => set({ kind })}
             >
@@ -215,7 +215,10 @@ export function AuditTab({ api, meEmail }: { api: StaffApi; meEmail: string }) {
                         <time dateTime={e.at}>{timeOf(e.at)}</time>
                       </td>
                       <td className={styles.who}>{e.actor_email ?? 'Former watcher'}</td>
-                      <td>{describe(e)}</td>
+                      <td>
+                        <span className={styles.dot} data-tone={toneOf(e)} aria-hidden />
+                        {describe(e)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

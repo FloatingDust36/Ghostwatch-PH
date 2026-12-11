@@ -5,7 +5,7 @@ import { supabase } from './supabase'
 /**
  * What GhostWatch's processing found in a published project, as a watcher accepted it: the AI's
  * review of the record, of DPWH's photos, and of its documents (ADR 0072). Public (only accepted
- * findings are ever published), and shown in the project's Reports, apart from citizens' reports.
+ * findings are ever published), and shown on the project's card as AI Findings (ADR 0096).
  */
 export interface ProcessingReport {
   contract_id: string
@@ -84,7 +84,7 @@ export async function processingReports(project?: string): Promise<ProcessingRep
   if (project) kept = kept.eq('contract_id', project.toUpperCase())
   const [projects, found, copies] = await Promise.all([published, documents, kept])
   if (projects.error || found.error)
-    throw new Error('The reports couldn’t be loaded. Please try again.')
+    throw new Error('The AI findings couldn’t be loaded. Please try again.')
   // A copy that cannot be listed only means its page is not offered: the finding shows as before.
   return gather(
     projects.data as unknown as PublishedRow[],

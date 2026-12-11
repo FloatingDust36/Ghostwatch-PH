@@ -29,9 +29,7 @@ function api() {
       active: true,
       since: '',
       status: 'active',
-      invited_at: null,
       last_sign_in_at: null,
-      link_expired: false,
     },
   ])
   return { audit, members } as unknown as StaffApi & { audit: typeof audit }

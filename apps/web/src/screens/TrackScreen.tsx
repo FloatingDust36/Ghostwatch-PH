@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import {
   ReportError,
   STATUS_LABELS,
+  STATUS_TONES,
   trackReports,
   type ReportStatus,
   type TrackedReport,
@@ -15,6 +16,7 @@ import { PageBar } from '../components/PageBar'
 import { shortDate } from '../format/timeline'
 import { forgetReport, myReports, type MyReport } from '../state/myReports'
 import { useTheme } from '../theme/useTheme'
+import tone from '../styles/tone.module.css'
 import styles from './ReportScreen.module.css'
 import track from './TrackScreen.module.css'
 
@@ -224,7 +226,7 @@ function MyReports({
                   </td>
                   <td>
                     {report ? (
-                      <span className={track.status} data-status={report.status}>
+                      <span className={tone.badge} data-tone={STATUS_TONES[report.status]}>
                         {STATUS_LABELS[report.status]}
                       </span>
                     ) : (

@@ -12,31 +12,20 @@ export function PersonIcon() {
   )
 }
 
-export function GhostIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M5 21V11a7 7 0 0 1 14 0v10l-2.5-2-2.3 2-2.2-2-2.2 2-2.3-2Z" strokeLinejoin="round" />
-      <path d="M9.5 11v.5M14.5 11v.5" strokeLinecap="round" strokeWidth="2.5" />
-    </svg>
-  )
-}
-
 /** The head of a post: who it is by, where and when, and anything said at its right. */
 export function PostHead({
   by,
-  processing = false,
   line,
   children,
 }: {
   by: string
-  processing?: boolean
   line: string
   children?: ReactNode
 }) {
   return (
     <header className={styles.head}>
-      <span className={styles.avatar} data-processing={processing}>
-        {processing ? <GhostIcon /> : <PersonIcon />}
+      <span className={styles.avatar}>
+        <PersonIcon />
       </span>
       <div>
         <strong>{by}</strong>

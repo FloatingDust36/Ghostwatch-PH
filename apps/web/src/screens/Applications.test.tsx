@@ -39,14 +39,14 @@ it('shows who is waiting, and the decided ones only when asked', async () => {
   )
 })
 
-it('approves only after asking, and says the invite went', async () => {
+it('approves only after asking, and says the email went', async () => {
   const stub = api()
   const onApproved = vi.fn()
   render(<Applications api={stub} onApproved={onApproved} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
   expect(stub.approveApplication).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Yes, Approve' }))
-  expect(await screen.findByText(/the invite was sent to maria@example.com/)).toBeInTheDocument()
+  expect(await screen.findByText(/We emailed maria@example.com a link/)).toBeInTheDocument()
   expect(onApproved).toHaveBeenCalled()
 })
 

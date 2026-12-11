@@ -60,6 +60,16 @@
   box-shadow: var(--ledge-accent-pressed);
 }
 
+.primary.ai {
+  background: var(--step-process);
+  color: var(--step-process-on);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--step-process) 60%, black);
+}
+
+.primary.ai:active {
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--step-process) 60%, black);
+}
+
 .count {
   min-width: 24px;
   padding: 1px var(--space-2);

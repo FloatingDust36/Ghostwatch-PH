@@ -1,10 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { Fragment, useId, useState, type ReactNode } from 'react'
+import type { Comment } from '../api/comments'
+import { findingCount, type ProcessingReport } from '../api/processing'
 import { publishedRecord } from '../api/published'
 import { loadPublicData, type Project } from '../data'
 import { contractorName, NOT_RECORDED, pesoExact } from '../format/record'
 import { documentTitle, explainRedFlags } from '../format/redFlags'
 import { gapHeight, gapText, shortDate, timeline } from '../format/timeline'
+import { AiFindings } from './AiFindings'
 import styles from './CardDetails.module.css'
 import page from '../components/Page.module.css'
 import { Busy } from '../components/Busy'
@@ -34,11 +37,14 @@ function Disclosure({
   label,
   count,
   primary = false,
+  ai = false,
   children,
 }: {
   label: string
   count?: number
   primary?: boolean
+  /** A primary row in the AI's color, apart from the red flags the rules raise. */
+  ai?: boolean
   children: ReactNode
 }) {
   const id = useId()
@@ -47,7 +53,7 @@ function Disclosure({
     <section className={primary ? styles.primarySection : styles.section}>
       <button
         type="button"
-        className={primary ? styles.primary : styles.row}
+        className={primary ? `${styles.primary} ${ai ? styles.ai : ''}` : styles.row}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
@@ -365,16 +371,25 @@ function Sources({
   )
 }
 
-/** The card's full record, opened a section at a time. What processing found is not here but in
- *  the project's Reports (ADR 0072). */
+/** What the AI found in the project, with the comments on it. */
+export interface CardFindings {
+  report: ProcessingReport
+  comments: Comment[]
+}
+
+/** The card's full record, opened a section at a time: the rules' red flags first, then what the
+ *  AI found, kept apart from them (ADR 0096). */
 export function CardDetails({
   project,
   sites = [],
   currentSite = null,
   onShowSite = () => {},
   sourceRecord,
+  aiFindings = null,
 }: {
   project: Project
+  /** What the AI found, when the project has been processed. */
+  aiFindings?: CardFindings | null
   /** The project's sites; listed when there is more than one. */
   sites?: SiteItem[]
   currentSite?: number | null
@@ -391,6 +406,11 @@ export function CardDetails({
       ) : (
         <Disclosure label="Red Flags" count={redFlags} primary>
           <RedFlags project={project} />
+        </Disclosure>
+      )}
+      {aiFindings && (
+        <Disclosure label="AI Findings" count={findingCount(aiFindings.report)} primary ai>
+          <AiFindings {...aiFindings} />
         </Disclosure>
       )}
       {project.data_gaps && project.data_gaps.length > 0 && (

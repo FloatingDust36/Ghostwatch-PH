@@ -209,7 +209,7 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
       await quoting.getByRole('button').first().click()
       await expect(viewer.getByTestId('passage').first()).toBeVisible({ timeout: 90_000 })
     }
-    // Confirm one finding, if the AI had any: only confirmed findings reach the project's Reports.
+    // Confirm one finding, if the AI had any: only confirmed findings reach the project's card.
     const accept = documents.getByRole('button', { name: 'Confirm' }).first()
     const accepted = (await accept.count()) > 0
     const meter = page.getByRole('button', { name: /\d+ of \d+ checked/ })
@@ -252,8 +252,6 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
     await page.goto('/map?project=21MD0026')
     const card = page.getByRole('dialog').filter({ hasText: 'not findings of wrongdoing' })
     await expect(card).toContainText('21MD0026', { timeout: 30_000 })
-    // The card has no section of findings; they are in the project's Reports.
-    await expect(card.getByRole('button', { name: /Document Check|AI Review/ })).toHaveCount(0)
     // DPWH's answer went public with the project.
     await card.getByRole('button', { name: /^Sources/ }).click()
     await card.getByRole('button', { name: 'See the Record as Received' }).click()
@@ -261,13 +259,8 @@ test('an administrator imports a project, its page runs it with OCR, and it is p
       timeout: 30_000,
     })
     if (accepted) {
-      await card.getByRole('button', { name: 'View Reports' }).click()
-      const drawer = page.getByRole('dialog', { name: 'Reports' })
-      await expect(drawer).toContainText('21MD0026', { timeout: 30_000 })
-      await expect(drawer.getByRole('list', { name: 'Processing Findings' })).toContainText(
-        'GhostWatch Processing',
-        { timeout: 30_000 },
-      )
+      await card.getByRole('button', { name: /^AI Findings/ }).click({ timeout: 30_000 })
+      await expect(card.getByRole('list', { name: 'AI findings' })).toBeVisible()
     }
   } finally {
     await fetch(`${SUPABASE}/auth/v1/admin/users/${account.id}`, {
