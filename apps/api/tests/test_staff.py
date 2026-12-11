@@ -200,7 +200,13 @@ def test_the_audit_log_reads_by_kind_who_and_dates(client, accounts, no_email):
     assert {e["action"] for e in read(kind="sign_ins")} == {"sign_in"}
 
     team = read(kind="team", who=me)
-    assert {e["action"] for e in team} <= {"set_staff", "resend_invite", "cancel_invite"}
+    assert {e["action"] for e in team} <= {
+        "set_staff",
+        "resend_invite",
+        "cancel_invite",
+        "approve_application",
+        "decline_application",
+    }
     assert {e["actor"] for e in team} == {me}
     # A team change records what the member had before: nothing when invited, then access.
     mine = [e["details"] for e in team if e["details"].get("user_id") == user_id]

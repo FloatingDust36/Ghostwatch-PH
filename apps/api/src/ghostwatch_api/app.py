@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ghostwatch_api import codes, photos
+from ghostwatch_api.applications import add_application_routes
 from ghostwatch_api.copies import add_copy_routes
 from ghostwatch_api.fetching import add_fetch_routes
 from ghostwatch_api.ghost import add_ghost_routes
@@ -71,6 +72,7 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
         return JSONResponse({"detail": "The service is having trouble. Please try again."}, 502)
 
     add_staff_routes(app, db)
+    add_application_routes(app, db, pepper)
     add_working_routes(app, db)
     add_fetch_routes(app, db)
     add_run_routes(app, db)

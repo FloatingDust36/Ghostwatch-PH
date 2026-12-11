@@ -44,7 +44,13 @@ AUDIT_KINDS: dict[str, list[str]] = {
         "check_fact",  # no longer done; kept so older entries still show
         "publish_project",
     ],
-    "team": ["set_staff", "resend_invite", "cancel_invite"],
+    "team": [
+        "set_staff",
+        "resend_invite",
+        "cancel_invite",
+        "approve_application",
+        "decline_application",
+    ],
     "sign_ins": ["sign_in"],
 }
 
@@ -85,6 +91,15 @@ class Invite(BaseModel):
 class Change(BaseModel):
     role: Role
     active: bool
+
+
+def send_invite(db: Supabase, email: str) -> dict:
+    """Email an invite; when it can't be sent, the one-time link to pass on instead."""
+    try:
+        return {"user_id": db.invite_by_email(email, STAFF_PAGE), "emailed": True}
+    except EmailNotSent as error:
+        user_id, link = db.invite_link(email, STAFF_PAGE)
+        return {"user_id": user_id, "emailed": False, "reason": str(error), "invite_link": link}
 
 
 def add_staff_routes(app: FastAPI, db: Supabase) -> None:
@@ -193,14 +208,6 @@ def add_staff_routes(app: FastAPI, db: Supabase) -> None:
             )
         return listed
 
-    def send_invite(email: str) -> dict:
-        """Email an invite; when it can't be sent, the one-time link to pass on instead."""
-        try:
-            return {"user_id": db.invite_by_email(email, STAFF_PAGE), "emailed": True}
-        except EmailNotSent as error:
-            user_id, link = db.invite_link(email, STAFF_PAGE)
-            return {"user_id": user_id, "emailed": False, "reason": str(error), "invite_link": link}
-
     @app.get("/staff/members")
     def members(request: Request) -> list:
         staff_member(db, request, need="administrator")
@@ -214,7 +221,7 @@ def add_staff_routes(app: FastAPI, db: Supabase) -> None:
         if any(m["email"] == email for m in db.rpc("list_staff", {})):
             raise HTTPException(409, "This email is already on the team.")
         try:
-            sent = send_invite(email)
+            sent = send_invite(db, email)
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
         db.rpc(
@@ -242,7 +249,7 @@ def add_staff_routes(app: FastAPI, db: Supabase) -> None:
         me = staff_member(db, request, need="administrator")
         member = invited_member(user_id)
         try:
-            sent = send_invite(member["email"])
+            sent = send_invite(db, member["email"])
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
         db.rpc(
