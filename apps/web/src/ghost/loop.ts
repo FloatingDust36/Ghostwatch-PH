@@ -6,6 +6,7 @@
 import type { GhostCall, GhostMessage, GhostStep } from '../api/ghost'
 import { act, isAction, type MapActions } from './actions'
 import {
+  areaOf,
   areaSummary,
   explain,
   findPlace,
@@ -68,6 +69,14 @@ const str = (args: Args, key: string) =>
 const opt = (args: Args, key: string) =>
   typeof args[key] === 'string' ? (args[key] as string) : undefined
 
+/** Fly to the place a lookup was about, as picking it in the search does, so the map shows what
+ *  Ghost is describing even when the model forgot to ask for it. The whole country is left be. */
+async function focusAsked(ctx: ToolContext, map: MapActions, place: string | undefined) {
+  if (!place) return
+  const area = await areaOf(ctx.data, place)
+  if (area.kind !== 'country') map.focus(area)
+}
+
 /** Run one tool: a data tool with the map's data, or an action on the map. */
 export async function runTool(
   call: GhostCall,
@@ -78,16 +87,22 @@ export async function runTool(
   switch (call.name) {
     case 'find_place':
       return findPlace(ctx.data, str(a, 'name'))
-    case 'area_summary':
-      return areaSummary(ctx, opt(a, 'place'), a.filters as GhostFilters | undefined)
-    case 'list_projects':
-      return listProjects(
+    case 'area_summary': {
+      const result = await areaSummary(ctx, opt(a, 'place'), a.filters as GhostFilters | undefined)
+      await focusAsked(ctx, map, opt(a, 'place'))
+      return result
+    }
+    case 'list_projects': {
+      const result = await listProjects(
         ctx,
         opt(a, 'place'),
         a.filters as GhostFilters | undefined,
         a.sort === 'largest_contract' ? 'largest_contract' : 'most_red_flags',
         typeof a.limit === 'number' ? a.limit : 5,
       )
+      await focusAsked(ctx, map, opt(a, 'place'))
+      return result
+    }
     case 'search_projects':
       return searchProjects(ctx, str(a, 'words'), opt(a, 'place'))
     case 'get_project':
@@ -236,6 +251,25 @@ export async function runTurn(
 ): Promise<{ messages: GhostMessage[]; turn: Turn }> {
   const messages: GhostMessage[] = [...history, { role: 'user', content: question }]
   const steps: GhostStepTaken[] = []
+  // A lookup flies to its place by itself; the model's own focus_place on the same place right
+  // after it must not fly there a second time.
+  let lastFocus = ''
+  const mapOnce = (): MapActions => {
+    const map = deps.map()
+    return {
+      ...map,
+      focus: (area) => {
+        const key = JSON.stringify(area)
+        if (key === lastFocus) return
+        lastFocus = key
+        map.focus(area)
+      },
+      wholeCountry: () => {
+        lastFocus = ''
+        map.wholeCountry()
+      },
+    }
+  }
   for (let round = 0; round <= MAX_ROUNDS; round++) {
     const answer = await deps.step(messages, deps.view())
     if (answer.type === 'reply') {
@@ -248,7 +282,7 @@ export async function runTurn(
       let taken: GhostStepTaken
       const started = performance.now()
       try {
-        const result = await runTool(call, deps.ctx(), deps.map())
+        const result = await runTool(call, deps.ctx(), mapOnce())
         content = JSON.stringify(result).slice(0, MAX_RESULT)
         taken = {
           tool: call.name,

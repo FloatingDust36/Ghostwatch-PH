@@ -82,6 +82,29 @@ beforeAll(async () => {
 })
 
 describe.skipIf(!hasRealData)("Ghost's loop, on the real data", () => {
+  it('flies to a place it lists or counts, even when the model never asks to focus it', async () => {
+    const { map, done } = recordingMap()
+    const gateway = scripted(
+      tools(['list_projects', { place: CEBU }], ['area_summary', { place: CEBU }]),
+      { type: 'reply', text: 'Here they are.', model: 'test' },
+    )
+    const deps: LoopDeps = { step: gateway.step, view: () => ({}), ctx: () => ctx, map: () => map }
+    await runTurn([], 'What are the projects in Cebu?', deps)
+    expect(done).toEqual(['focus province Cebu']) // once, not once per lookup
+  })
+
+  it('leaves the map alone when the lookup is about the whole country', async () => {
+    const { map, done } = recordingMap()
+    const gateway = scripted(tools(['area_summary', { place: 'PH' }]), {
+      type: 'reply',
+      text: 'The country.',
+      model: 'test',
+    })
+    const deps: LoopDeps = { step: gateway.step, view: () => ({}), ctx: () => ctx, map: () => map }
+    await runTurn([], 'How many projects are there?', deps)
+    expect(done).toEqual([])
+  })
+
   it('looks a place up, counts it, focuses it, and replies', async () => {
     const { map, done } = recordingMap()
     const gateway = scripted(
