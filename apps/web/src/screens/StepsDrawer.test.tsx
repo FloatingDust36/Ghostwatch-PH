@@ -32,6 +32,28 @@ function drawer(states: string[]) {
 }
 
 describe('the steps drawer', () => {
+  it('shows the step being worked on inside its stage, before it finishes', async () => {
+    const api = {
+      project: vi.fn(() => Promise.resolve(project('running'))),
+    } as unknown as StaffApi
+    render(
+      <StepsDrawer
+        api={api}
+        contractId="21MD0026"
+        runner={{
+          doing: 'reading the contract agreement, page 2 (2 of 4)',
+          contractId: '21MD0026',
+          problem: null,
+        }}
+        onClose={() => {}}
+        onRunAgain={() => {}}
+      />,
+    )
+    const stage = (await screen.findByRole('heading', { name: /Documents/ })).closest('section')!
+    expect(stage).toHaveTextContent('Now')
+    expect(stage).toHaveTextContent('Reading the contract agreement, page 2 (2 of 4)…')
+  })
+
   it('closes by itself once the draft it watched being made is ready', async () => {
     const onClose = drawer(['running', 'draft'])
     await screen.findByText('Waiting its turn: another project is being processed.')

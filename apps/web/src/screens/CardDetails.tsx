@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Fragment, useId, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useState, type ReactNode } from 'react'
 import type { Comment } from '../api/comments'
 import { findingCount, type ProcessingReport } from '../api/processing'
-import { publishedRecord } from '../api/published'
+import { publishedAt, publishedRecord } from '../api/published'
 import { loadPublicData, type Project } from '../data'
 import { contractorName, NOT_RECORDED, pesoExact } from '../format/record'
 import { documentTitle, explainRedFlags } from '../format/redFlags'
@@ -274,8 +274,9 @@ type Received =
   | { state: 'ready'; record: Record<string, unknown> }
 
 /**
- * Sources: where the record came from, when it was retrieved, and the record exactly as it was
- * received (untouched: the source's own names and values), to read or download.
+ * Sources: where the record came from, when it was published (or, for the map's own files, when
+ * it was retrieved), and the record exactly as it was received (untouched: the source's own names
+ * and values), to read or download.
  */
 function Sources({
   project,
@@ -291,6 +292,16 @@ function Sources({
   // public with it (ADR 0077); the published files' copy would be an older record.
   const fromApi = project.source.startsWith('api.transparency.dpwh.gov.ph')
   const loader = sourceRecord ?? (fromApi ? publishedRecord : loadSourceRecord)
+  // A project an administrator published says when that was; the retrieval date stays in its data.
+  const [published, setPublished] = useState<string | null>(null)
+  useEffect(() => {
+    if (!fromApi) return
+    let current = true
+    void publishedAt(project.contract_id).then((at) => current && setPublished(at))
+    return () => {
+      current = false
+    }
+  }, [fromApi, project.contract_id])
 
   const load = async (): Promise<Record<string, unknown> | null> => {
     if (received.state === 'ready') return received.record
@@ -324,8 +335,8 @@ function Sources({
           <dd>{sourceName(project.source)}</dd>
         </div>
         <div>
-          <dt>Retrieved</dt>
-          <dd>{shortDate(project.retrieved_at.slice(0, 10))}</dd>
+          <dt>{published ? 'Published on' : 'Retrieved'}</dt>
+          <dd>{shortDate((published ?? project.retrieved_at).slice(0, 10))}</dd>
         </div>
       </dl>
       <div className={styles.provenanceActions}>

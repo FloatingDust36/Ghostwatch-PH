@@ -60,7 +60,7 @@ describe.skipIf(!hasRealData)('ProjectCard, on real projects', () => {
     expect(
       screen.getByRole('link', { name: 'Report what you see at this project' }),
     ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'View Reports' }))
+    fireEvent.click(screen.getByRole('button', { name: 'View Reports 5' }))
     expect(onShowReports).toHaveBeenCalled()
   })
 

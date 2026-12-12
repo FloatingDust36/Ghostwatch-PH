@@ -34,6 +34,23 @@ def test_the_project_the_reporter_named_is_the_match():
 
 
 @needs_data
+def test_a_named_project_comes_first_with_the_projects_near_the_pin_beside_it():
+    found = match(DATA, *NEW_ALIMODIAN, RAINWATER, "24MC0100")
+    assert len(found.candidates) == 5
+    assert len({c.contract_id for c in found.candidates}) == 5
+
+
+@needs_data
+def test_a_far_named_project_does_not_hide_the_nearby_ones():
+    found = match(DATA, 14.8433, 120.8114, "The drainage canal was never finished.", "24MC0100")
+    assert found.contract_id == "24MC0100"
+    assert found.candidates[0].contract_id == "24MC0100"
+    assert found.candidates[0].distance_km > 100
+    assert len(found.candidates) == 5
+    assert all(c.distance_km < 10 for c in found.candidates[1:])
+
+
+@needs_data
 def test_a_clear_leader_is_suggested_without_a_name():
     found = match(DATA, *NEW_ALIMODIAN, RAINWATER, None)
     assert found.contract_id == "24MC0100"

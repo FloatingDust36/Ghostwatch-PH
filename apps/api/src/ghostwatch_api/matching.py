@@ -1,11 +1,13 @@
 """Which project a report is about, by plain rules: no AI (ADR 0027).
 
-1. The project the reporter named (from its card) is the match.
-2. Otherwise the candidates are the projects with a site near the pin (3 km, or 10 km if nothing
-   is that close), each scored by how close its nearest site is and how many of the report's
-   words its description shares.
-3. The best one is suggested only when it is clearly ahead; otherwise the report abstains and a
-   reviewer picks (A8). Either way the reviewer sees the candidates and decides.
+1. The candidates are the projects with a site near the pin (3 km, or 10 km if nothing is that
+   close), each scored by how close its nearest site is and how many of the report's words its
+   description shares.
+2. The project the reporter named (from its card) is the match, and is always among the
+   candidates, first, however far it is from the pin.
+3. With no name, the best candidate is suggested only when it is clearly ahead; otherwise the
+   report abstains and a reviewer picks (A8). Either way the reviewer sees the candidates and
+   decides.
 """
 
 import math
@@ -191,28 +193,32 @@ def match(data: Projects, lat: float, lng: float, text: str, named: str | None) 
         found = found[np.isfinite(found)]
         return float(found.min()) if found.size else math.inf
 
-    if named and named in data.index:
-        project = data.index[named]
-        chosen = _candidate(data, project, nearest_site_km(project), report_words)
-        return Match(named, 1.0, "named by the reporter", [chosen])
+    named_project = data.index[named] if named and named in data.index else None
 
     with np.errstate(invalid="ignore"):
         for radius in (NEAR_KM, FAR_KM):
             near = np.flatnonzero(distances <= radius)
             if near.size:
                 break
-    if not near.size:
-        return Match(None, 0.0, "no project has a site within 10 km of the pin", [])
 
     # Each project once, at its nearest site.
     order = near[np.argsort(distances[near])]
     seen: dict[int, float] = {}
     for site in order:
         seen.setdefault(int(data.site_project[site]), float(distances[site]))
+    seen.pop(named_project, None)
     scored = sorted(
         (_candidate(data, p, d, report_words) for p, d in seen.items()),
         key=lambda c: (-c.score, c.distance_km, c.contract_id),
-    )[:KEEP]
+    )
+
+    if named_project is not None:
+        chosen = _candidate(data, named_project, nearest_site_km(named_project), report_words)
+        return Match(named, 1.0, "named by the reporter", [chosen, *scored[: KEEP - 1]])
+
+    if not scored:
+        return Match(None, 0.0, "no project has a site within 10 km of the pin", [])
+    scored = scored[:KEEP]
 
     best = scored[0]
     lead = best.score - (scored[1].score if len(scored) > 1 else 0.0)

@@ -22,7 +22,6 @@ CHAIN = (
     ("groq", "qwen/qwen3.8-27b"),
     ("openrouter", "baidu/ernie-5.5-flash-preview:free"),
     ("openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"),
-    ("openrouter", "particle-ai/particle-1:free"),
     ("openrouter", "recursive/flint-v1.0:free"),
     ("openrouter", "google/gemma-4-31b-it:free"),
     ("openrouter", "google/gemma-4-26b-a4b-it:free"),
@@ -31,6 +30,12 @@ CHAIN = (
 
 TIMEOUT = 90
 DAY = 24 * 3600
+# How long a model rests after failing, so one slow or broken model isn't tried again by every
+# document in turn. A limit (429) rests as long as the provider says (60 s if it doesn't).
+AFTER_TIMEOUT = 300
+AFTER_SERVER_ERROR = 300
+AFTER_NOT_FOUND = 3600
+AFTER_NOT_JSON = 120
 
 
 class AllBusy(RuntimeError):
@@ -148,10 +153,10 @@ class Chain:
     def _try_each(self, request: dict, parse) -> tuple:
         why: list[str] = []  # what became of each model this time, for the AllBusy message
 
-        def note(model: tuple[str, str], reason: str) -> None:
+        def note(model: tuple[str, str], reason: str, started: float | None = None) -> None:
             line = f"{model[0]}/{model[1]}: {reason}"
             why.append(line)
-            self.log.append(line)
+            self.log.append(line if started is None else f"{line} (after {_since(started)})")
 
         for model in self.models:
             provider, name = model
@@ -164,15 +169,18 @@ class Chain:
                 why.append(f"{provider}/{name}: no key")
                 continue
             body: dict = {"model": name, **request}
+            started = time.monotonic()
             try:
                 response = self.client.post(
                     ENDPOINTS[provider], json=body, headers={"Authorization": f"Bearer {key}"}
                 )
             except httpx.HTTPError as error:
-                note(model, type(error).__name__)
+                note(model, type(error).__name__, started)
+                if isinstance(error, httpx.TimeoutException):
+                    self._rest(model, None, AFTER_TIMEOUT)
                 continue
             if response.status_code == 429:
-                note(model, "limit")
+                note(model, "limit", started)
                 self._rest(model, response, 60)
                 continue
             if response.status_code in (401, 402, 403):
@@ -180,16 +188,27 @@ class Chain:
                 self.resting[model] = time.monotonic() + DAY
                 continue
             if response.status_code != 200:
-                note(model, str(response.status_code))
+                note(model, str(response.status_code), started)
+                if response.status_code == 404:
+                    self._rest(model, None, AFTER_NOT_FOUND)
+                elif response.status_code >= 500:
+                    self._rest(model, None, AFTER_SERVER_ERROR)
                 continue
             try:
                 answer = parse(response.json()["choices"][0]["message"])
             except (KeyError, IndexError, TypeError, ValueError) as error:
-                reason = "not JSON" if isinstance(error, json.JSONDecodeError) else str(error)
-                note(model, reason or "unreadable")
+                not_json = isinstance(error, json.JSONDecodeError)
+                note(model, "not JSON" if not_json else str(error) or "unreadable", started)
+                if not_json:
+                    self._rest(model, None, AFTER_NOT_JSON)
                 continue
+            self.log.append(f"{provider}/{name}: answered in {_since(started)}")
             return answer, f"{provider}/{name}"
         raise AllBusy("; ".join(why))
+
+
+def _since(started: float) -> str:
+    return f"{time.monotonic() - started:.1f} s"
 
 
 @dataclass(frozen=True)

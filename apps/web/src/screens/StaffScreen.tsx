@@ -669,7 +669,11 @@ function Moderate({
               <legend className={form.label}>Which project is it about?</legend>
               <p className={form.hint}>
                 {report.contract_id
-                  ? `The reporter named ${report.contract_id}.`
+                  ? `The reporter named ${report.contract_id}.${
+                      report.match_candidates.length > 1
+                        ? ' Projects near the pin are listed too, nearest first.'
+                        : ''
+                    }`
                   : report.match_candidates.length > 0
                     ? 'Projects near the pin, nearest first. Pick the one this report is about, or None of these.'
                     : 'No project has a site near the pin.'}

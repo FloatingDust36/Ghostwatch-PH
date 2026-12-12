@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { publishedRecord } from '../api/published'
+import { publishedAt, publishedRecord } from '../api/published'
 import { shortDate } from '../format/timeline'
 import { hasRealData, realData, realProject } from '../test/realData'
 import { CardDetails } from './CardDetails'
 
 vi.mock('../api/published', () => ({
   publishedRecord: vi.fn(async () => ({ contractId: 'published' })),
+  publishedAt: vi.fn(async () => '2026-12-12T00:44:41+00:00'),
 }))
 
 async function setup(contractId: string) {
@@ -60,6 +61,16 @@ describe.skipIf(!hasRealData)('CardDetails, on real projects', () => {
     open(/See the Record as Received/)
     expect(await screen.findByLabelText('The record as received')).toHaveTextContent('"published"')
     expect(publishedRecord).toHaveBeenCalledWith('24MC0100')
+  })
+
+  it('says when an administrator published a fetched project, not when DPWH was asked', async () => {
+    const { project } = await realProject('24MC0100')
+    render(<CardDetails project={{ ...project, source: 'api.transparency.dpwh.gov.ph' }} />)
+    open(/Sources/)
+    expect(await screen.findByText('Published on')).toBeInTheDocument()
+    expect(screen.getByText('Published on').nextSibling).toHaveTextContent('Dec 12, 2026')
+    expect(screen.queryByText('Retrieved')).not.toBeInTheDocument()
+    expect(publishedAt).toHaveBeenCalledWith('24MC0100')
   })
 
   it('shows AI findings only as a watcher confirmed them, not from the record (24MC0100)', async () => {

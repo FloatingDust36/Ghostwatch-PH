@@ -31,6 +31,22 @@ export async function publishedProjects(since: string | null = null): Promise<Pu
   }
 }
 
+/** When an administrator published the project (null: not published, or not readable now). */
+export async function publishedAt(contractId: string): Promise<string | null> {
+  try {
+    const { data, error } = await supabase()
+      .from('projects')
+      .select('published_at')
+      .eq('contract_id', contractId)
+      .not('published_entry', 'is', null)
+      .maybeSingle()
+    if (error) return null
+    return (data as { published_at: string | null } | null)?.published_at ?? null
+  } catch {
+    return null
+  }
+}
+
 /** DPWH's answer behind a published project, exactly as received (null: none is public). */
 export async function publishedRecord(contractId: string): Promise<Record<string, unknown> | null> {
   const { data, error } = await supabase()

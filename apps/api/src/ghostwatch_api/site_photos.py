@@ -26,7 +26,6 @@ HOST = re.compile(r"^https://s3\.transparency\.dpwh\.gov\.ph/[^\s\"'<>]+$")
 VISION_CHAIN = (
     ("openrouter", "google/gemma-4-31b-it:free"),
     ("openrouter", "google/gemma-4-26b-a4b-it:free"),
-    ("openrouter", "particle-ai/particle-1:free"),
     ("openrouter", "nvidia/nemotron-3.5-super-vl:free"),
     ("openrouter", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"),
 )

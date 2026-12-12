@@ -160,6 +160,17 @@
   cursor: default;
 }
 
+/* How many reports, as the count beside the card's other buttons' headings. */
+.count {
+  margin-left: var(--space-2);
+  min-width: 24px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--sun);
+  color: var(--sun-ink);
+  font-size: var(--text-sm);
+}
+
 .disclaimer {
   margin: var(--space-4) 0 0;
   font-size: var(--text-xs);

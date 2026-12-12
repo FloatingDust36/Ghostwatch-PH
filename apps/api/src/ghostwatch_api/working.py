@@ -12,6 +12,7 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from ghostwatch_core.documents.bundle import MAX_UPLOAD_BYTES, BadUpload, pdf_from_uploads
 from ghostwatch_core.dpwh import CONTRACT_ID, NotAProject, fingerprint, flatten
 from pydantic import BaseModel, Field
 
@@ -23,7 +24,6 @@ IMPORTS = "imports"
 DOCUMENTS = "uploaded-documents"
 MAX_IMPORT_BYTES = 1024 * 1024
 MAX_IMPORT_FILES = 50
-MAX_PDF_BYTES = 30 * 1024 * 1024
 ContractId = Annotated[str, Field(pattern=r"^[A-Za-z0-9-]{1,40}$")]
 DocType = Literal["contract_agreement", "notice_of_award", "notice_to_proceed", "advertisement"]
 
@@ -170,18 +170,21 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
         contract_id: str,
         doc_type: DocType,
         request: Request,
-        file: Annotated[UploadFile, File()],
+        file: Annotated[list[UploadFile], File()],
     ) -> dict:
-        """A PDF the admin opened in their own browser, for a link on a bot-protected host."""
+        """What the admin saved from their own browser for a link on a host GhostWatch doesn't
+        fetch from: a PDF, several PDFs, or a ZIP of PDFs, read as one document."""
         me = staff_member(db, request, need="administrator")
         contract_id = contract_id.upper()
         if not db.rpc("working_project", {"p_contract_id": contract_id}):
             raise HTTPException(404, "This project isn’t in the working set.")
-        data = file.file.read(MAX_PDF_BYTES + 1)
-        if len(data) > MAX_PDF_BYTES:
-            raise HTTPException(422, "The PDF is larger than 30 MB.")
-        if not data.startswith(b"%PDF"):
-            raise HTTPException(422, "That file isn’t a PDF.")
+        sent = [
+            (upload.filename or "A file", upload.file.read(MAX_UPLOAD_BYTES + 1)) for upload in file
+        ]
+        try:
+            data = pdf_from_uploads(sent)
+        except BadUpload as error:
+            raise HTTPException(422, str(error)) from error
         sha256 = hashlib.sha256(data).hexdigest()
         path = f"{db.schema}/{contract_id}/{doc_type}-{sha256[:12]}.pdf"
         db.upload(DOCUMENTS, path, data, "application/pdf", upsert=True)

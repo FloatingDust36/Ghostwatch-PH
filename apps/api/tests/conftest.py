@@ -75,6 +75,7 @@ class RecordedChain:
 
     def __init__(self, answer: dict, reader: str):
         self.answer, self.reader = answer, reader
+        self.log: list[str] = []  # what became of each model, as the real chain keeps it
 
     def ask(self, system: str, user: str):
         if system.startswith("You review one public infrastructure project's record"):

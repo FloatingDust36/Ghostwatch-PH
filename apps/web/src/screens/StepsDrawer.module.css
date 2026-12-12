@@ -239,6 +239,17 @@
   font-weight: 800;
 }
 
+/* The step being worked on: a ring that turns, where a finished step has its mark. */
+.liveMark {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 3px solid var(--edge);
+  border-top-color: var(--step-process);
+  animation: turn 0.8s linear infinite;
+}
+
 li[data-status='warning'] .mark {
   background: var(--step-review);
   color: var(--step-review-on);
@@ -374,6 +385,7 @@ li[data-status='skipped'] .mark {
   .panel,
   .backdrop,
   .ring,
+  .liveMark,
   .bar[data-live='true'] > span,
   .stage[data-mark='active'] .stageMark,
   .steps > li {

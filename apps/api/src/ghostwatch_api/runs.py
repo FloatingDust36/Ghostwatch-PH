@@ -20,6 +20,9 @@ import hashlib
 import io
 import json
 import tempfile
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -96,6 +99,22 @@ class ReadPages(BaseModel):
     lines: list[Annotated[list[Line], Field(max_length=2_000)]] = Field(
         default_factory=list, max_length=40
     )
+
+
+@contextmanager
+def _timed(chain: Chain) -> Iterator[dict]:
+    """How long an AI call took and what became of each model it tried, for the step's detail
+    (so a slow run can be explained afterwards). Filled in even when the call fails."""
+    if len(chain.log) > 500:
+        del chain.log[:-100]
+    mark = len(chain.log)
+    started = time.monotonic()
+    found: dict = {}
+    try:
+        yield found
+    finally:
+        found["seconds"] = round(time.monotonic() - started, 1)
+        found["models"] = chain.log[mark:]
 
 
 def _plural(n: int, word: str) -> str:
@@ -178,7 +197,8 @@ class Runner:
         try:
             gaps = [g["field"] for g in work["record"].get("data_gaps", [])]
             # The record as DPWH published it.
-            findings, model, dropped = review(self.chain, run["record"], flags, gaps)
+            with _timed(self.chain) as took:
+                findings, model, dropped = review(self.chain, run["record"], flags, gaps)
         except AllBusy as busy:
             work["review"] = {
                 "findings": [],
@@ -186,7 +206,7 @@ class Runner:
             }
             self.record(run, "AI review of the record", "skipped",
                         "Skipped: none of the free AI models gave an answer; run again later",
-                        {"tried": str(busy).split("; ")})  # fmt: skip
+                        {"tried": str(busy).split("; ")} | took)  # fmt: skip
             return
         work["review"] = {"findings": findings, "model": model, "dropped": dropped}
         if findings:
@@ -197,7 +217,7 @@ class Runner:
         if dropped:
             summary += f" ({_plural(dropped, 'finding')} dropped: not grounded in the record)"
         self.record(run, "AI review of the record", "warning" if findings else "done",
-                    summary[:500], {"findings": findings})  # fmt: skip
+                    summary[:500], {"findings": findings} | took)  # fmt: skip
 
     # --- step 1c: the review of DPWH's photos (ADR 0069) -----------------------------------
 
@@ -217,11 +237,14 @@ class Runner:
             self.record(run, name, "skipped", "DPWH has no photos of this project")
             return
         try:
-            findings, model, dropped = review_photos(self.vision, run["record"], chosen, pictures)
+            with _timed(self.vision) as took:
+                findings, model, dropped = review_photos(
+                    self.vision, run["record"], chosen, pictures
+                )
         except AllBusy as busy:
             self.record(run, name, "skipped",
                         "Skipped: none of the free vision models gave an answer; run again later",
-                        {"tried": str(busy).split("; ")})  # fmt: skip
+                        {"tried": str(busy).split("; ")} | took)  # fmt: skip
             return
         work["photo_review"] = {"photos": chosen, "findings": findings, "model": model}
         looked = _plural(len(chosen), "photo")
@@ -233,7 +256,7 @@ class Runner:
         if dropped:
             summary += f" ({_plural(dropped, 'finding')} dropped)"
         self.record(run, name, "warning" if findings else "done", summary[:500],
-                    {"findings": findings})  # fmt: skip
+                    {"findings": findings} | took)  # fmt: skip
 
     # --- step 1: the record ----------------------------------------------------------------
 
@@ -398,13 +421,19 @@ class Runner:
             return self._done(run, doc_type, None, "skipped", "No link in the record")
         if how == "blocked":
             host = url.split("/")[2] if "://" in url else url
+            if url.lower().split("?")[0].endswith(".zip"):
+                why = f"{host}'s link is a ZIP bundle, which GhostWatch doesn't fetch"
+                lead = "Not fetched: the link is a ZIP bundle, which GhostWatch doesn't fetch. "
+            else:
+                why = f"{host} blocks automated requests"
+                lead = f"Not fetched: {host} blocks automated requests, so GhostWatch never fetches it. "
             return self._done(
                 run,
                 doc_type,
-                base | {"status": "not_fetched", "reason": f"{host} blocks automated requests"},
+                base | {"status": "not_fetched", "reason": why},
                 "warning",
-                f"Not fetched: {host} blocks automated requests, so GhostWatch never fetches it. "
-                "Open the link in your browser, save the PDF, and upload it on the Documents tab.",
+                lead + "Open the link in your browser, save the file (a PDF, or the ZIP as it "
+                "is), and upload it on the Documents tab.",
             )
         if run["work"].get("refused") and how != "uploaded":
             return self._done(
@@ -471,24 +500,25 @@ class Runner:
         unread = [k + 1 for k in range(total) if k not in plan and k not in before]
         name = DOCUMENT_NAMES[doc_type].split(" (")[0]
         try:
-            findings, model, dropped, asked = review_document(
-                self.vision,
-                run["record"],
-                doc_type,
-                name,
-                texts,
-                pictures,
-                numbers=[k + 1 for k in plan],
-                unread=unread,
-                may_ask=left,
-                kept_before=len(earlier["findings"]) if earlier else 0,
-            )
+            with _timed(self.vision) as took:
+                findings, model, dropped, asked = review_document(
+                    self.vision,
+                    run["record"],
+                    doc_type,
+                    name,
+                    texts,
+                    pictures,
+                    numbers=[k + 1 for k in plan],
+                    unread=unread,
+                    may_ask=left,
+                    kept_before=len(earlier["findings"]) if earlier else 0,
+                )
         except AllBusy as busy:
             return self._done(
                 run, doc_type,
                 known | {"status": "abstained", "text_source": text_source, "red_flags": []},
                 "warning", "No free vision model could read it now (their limits); run again later",
-                {"tried": str(busy).split("; ")},
+                {"tried": str(busy).split("; ")} | took,
             )  # fmt: skip
         if lines is None:
             try:
@@ -539,7 +569,8 @@ class Runner:
             summary += ": " + "; ".join(f["title"] for f in findings)
         if dropped:
             summary += f" ({_plural(dropped, 'finding')} dropped)"
-        self._done(run, doc_type, finding, "warning" if findings else "done", summary[:500])
+        self._done(run, doc_type, finding, "warning" if findings else "done", summary[:500],
+                   finding | took)  # fmt: skip
 
     def draft_file(self, contract_id: str, doc_type: str) -> tuple[Path, dict]:
         """A reviewed document's PDF on this server, the very file the review read: fetched or

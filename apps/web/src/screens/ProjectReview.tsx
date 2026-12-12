@@ -756,7 +756,7 @@ function DocumentBlock({
   )
 }
 
-/** Documents on a site that blocks automated requests: the admin saves the PDF and uploads it. */
+/** Documents GhostWatch does not fetch (a blocked site, a ZIP): the admin saves them and uploads them. */
 function Uploads({
   api,
   admin,
@@ -782,9 +782,10 @@ function Uploads({
       <header className={styles.sectionHead}>
         <h3>Documents to Upload</h3>
         <p>
-          These links are on a site that blocks automated requests, so GhostWatch never fetches
-          them. Open each in your browser, save the PDF, and upload it; then have it read, which
-          processes the project again.
+          These links are on a site that blocks automated requests, or are ZIP bundles, so
+          GhostWatch does not fetch them. Open each in your browser, save the file, and upload it: a
+          PDF, several PDFs, or the ZIP as it is (the PDFs inside are read as one document). Then
+          have it read, which processes the project again.
         </p>
       </header>
       <ul className={styles.items}>
@@ -802,7 +803,7 @@ function Uploads({
       </ul>
       {admin && blocked.some((d) => project.uploaded_documents.includes(d.doc_type)) && (
         <button type="button" className={styles.read} disabled={reading} onClick={onRead}>
-          {reading ? 'Being Processed…' : 'Read the Uploaded PDFs'}
+          {reading ? 'Being Processed…' : 'Read the Uploaded Files'}
         </button>
       )}
     </section>
@@ -825,13 +826,13 @@ function UploadDocument({
   onDone: () => void
 }) {
   const id = useId()
-  const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const upload = async () => {
-    if (!file) return
+    if (files.length === 0) return
     setProblem(null)
     try {
-      await api.uploadDocument(contractId, d.doc_type as DocType, file)
+      await api.uploadDocument(contractId, d.doc_type as DocType, files)
       onDone()
     } catch (error) {
       setProblem(messageOf(error))
@@ -846,17 +847,18 @@ function UploadDocument({
       {uploaded && <p className={styles.meta}>Uploaded.</p>}
       {admin && (
         <div className={styles.upload}>
-          <label htmlFor={id}>The saved PDF</label>
+          <label htmlFor={id}>The saved PDFs or ZIP</label>
           <input
             id={id}
             type="file"
-            accept="application/pdf,.pdf"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            accept="application/pdf,.pdf,application/zip,.zip"
+            multiple
+            onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
           />
           <button
             type="button"
             className={page.secondary}
-            disabled={!file}
+            disabled={files.length === 0}
             onClick={() => void upload()}
           >
             Upload

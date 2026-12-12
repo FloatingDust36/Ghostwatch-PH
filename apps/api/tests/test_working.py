@@ -225,6 +225,33 @@ def test_a_document_can_be_uploaded_for_a_blocked_link(
     assert opened["uploaded_documents"] == ["notice_of_award"]
 
 
+def test_a_zip_of_pdfs_can_be_uploaded_for_a_blocked_link(
+    client, accounts, response_for, notice, fetch_in
+):
+    import io
+    import zipfile
+
+    admin = as_(accounts, "administrator")
+    fresh = new_id()
+    assert fetch_in(fresh, response_for(fresh)).status_code == 200
+    url = f"/staff/projects/{fresh}/documents/notice_of_award"
+
+    def zipped(**members: bytes) -> bytes:
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
+        return out.getvalue()
+
+    empty = {"file": ("bundle.zip", zipped(**{"plans.dwg": b"x"}), "application/zip")}
+    refused = client.post(url, headers=admin, files=empty)
+    assert refused.status_code == 422 and "No PDF" in refused.json()["detail"]
+    full = {"file": ("bundle.zip", zipped(**{"noa.pdf": notice["pdf"]}), "application/zip")}
+    assert client.post(url, headers=admin, files=full).status_code == 200
+    opened = client.get(f"/staff/projects/{fresh}", headers=admin).json()
+    assert opened["uploaded_documents"] == ["notice_of_award"]
+
+
 def test_a_document_with_an_accepted_finding_is_kept_and_its_page_is_public(
     client, accounts, run_project, db, monkeypatch
 ):

@@ -340,9 +340,9 @@ export function staffApi(token: string, fetcher = fetch) {
       call<{ queued: number }>('POST', '/staff/projects/run', { contract_ids: ids }),
     project: (id: string) =>
       call<WorkingProject>('GET', `/staff/projects/${encodeURIComponent(id)}`),
-    uploadDocument: (id: string, docType: DocType, file: File) => {
+    uploadDocument: (id: string, docType: DocType, files: File[]) => {
       const form = new FormData()
-      form.append('file', file)
+      for (const file of files) form.append('file', file)
       return call<{ doc_type: DocType; sha256: string }>(
         'POST',
         `/staff/projects/${encodeURIComponent(id)}/documents/${docType}`,

@@ -196,6 +196,8 @@ export function StepsDrawer({
                       ? 'odd'
                       : 'done'
                   : 'todo'
+            // What the page is doing now in this stage, shown as its next step while it runs.
+            const live = mark === 'active' && mine && !!runner.doing
             return (
               <section key={stage.key} className={styles.stage} data-mark={mark}>
                 <h3>
@@ -209,7 +211,7 @@ export function StepsDrawer({
                     </span>
                   )}
                 </h3>
-                {inStage.length > 0 && (
+                {(inStage.length > 0 || live) && (
                   <ol className={styles.steps}>
                     {inStage.map((s) => {
                       const listed = listOf(s.summary, s.detail)
@@ -240,6 +242,17 @@ export function StepsDrawer({
                         </li>
                       )
                     })}
+                    {live && (
+                      <li data-status="running">
+                        <div className={styles.step}>
+                          <span className={styles.liveMark} aria-hidden="true" />
+                          <span className={styles.stepText}>
+                            <strong>Now</strong>
+                            <span role="status">{`${runner.doing![0].toUpperCase()}${runner.doing!.slice(1)}…`}</span>
+                          </span>
+                        </div>
+                      </li>
+                    )}
                   </ol>
                 )}
               </section>

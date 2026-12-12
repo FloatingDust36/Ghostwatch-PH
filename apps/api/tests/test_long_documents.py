@@ -25,6 +25,7 @@ class Asking:
 
     def __init__(self):
         self.calls: list[dict] = []
+        self.log: list[str] = []
 
     def ask(self, system, user):  # the record's own review, nothing found
         return {"findings": []}, self.reader

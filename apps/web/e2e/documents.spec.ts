@@ -19,7 +19,10 @@ test('the card offers the project’s reports beside it', async ({ page }) => {
   await expect(
     card.getByRole('link', { name: 'Report what you see at this project' }),
   ).toBeVisible()
-  test.skip((await view.textContent()) !== 'View Reports', '24MC0100 has no reports here yet')
+  test.skip(
+    !(await view.textContent())?.startsWith('View Reports'),
+    '24MC0100 has no reports here yet',
+  )
 
   // The project's posts slide in beside the card; Back closes them, the card staying.
   await view.click()

@@ -198,7 +198,13 @@ export function ProjectCard({
               disabled={reports === 0}
               onClick={onShowReports}
             >
-              {reports === 0 ? 'No Reports Yet' : 'View Reports'}
+              {reports === 0 ? (
+                'No Reports Yet'
+              ) : (
+                <>
+                  View Reports {reports !== null && <span className={styles.count}>{reports}</span>}
+                </>
+              )}
             </button>
           </div>
         </>

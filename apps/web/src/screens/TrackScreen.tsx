@@ -24,7 +24,7 @@ import track from './TrackScreen.module.css'
 const OPEN: ReportStatus[] = ['received', 'under_review']
 
 /** How often the page checks again while it is open (ADR 0047's round, plan item 17). */
-const CHECK_EVERY_MS = 15_000
+const CHECK_EVERY_MS = 5_000
 
 const same = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase()
 
@@ -51,7 +51,7 @@ export function TrackScreen() {
   if (linked && !codes.some((c) => same(c, linked))) codes.push(linked)
   const key = codes.join(' ')
 
-  // Checked at once, then again every 15 seconds while the page is open and showing.
+  // Checked at once, then again every 5 seconds while the page is open and showing.
   useEffect(() => {
     const list = key ? key.split(' ') : []
     if (list.length === 0) return

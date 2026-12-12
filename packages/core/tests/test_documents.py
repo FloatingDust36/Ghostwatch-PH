@@ -259,9 +259,30 @@ def test_the_chain_moves_on_after_a_limit_or_bad_json(monkeypatch):
     assert chain.ask("s", "u") == ({"contractor": None}, "openrouter/third")
     assert sent[0]["temperature"] == 0
     assert "provider" not in sent[2]  # any free provider may serve it (ADR 0058)
-    # The limited model rests; the next document starts with the second.
+    # The limited model rests, and so does the one that answered with something that isn't JSON;
+    # the next document starts with the third.
     chain.ask("s", "u")
-    assert [b["model"] for b in sent[3:]] == ["second", "third"]
+    assert [b["model"] for b in sent[3:]] == ["third"]
+
+
+def test_a_model_that_times_out_or_is_gone_rests_so_the_next_document_skips_it():
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        model = json.loads(request.content)["model"]
+        sent.append(model)
+        if model == "first":
+            raise httpx.ReadTimeout("slow", request=request)
+        if model == "second":
+            return httpx.Response(404)
+        return _reply('{"ok": true}')
+
+    chain = _chain(handler)
+    assert chain.ask("s", "u") == ({"ok": True}, "openrouter/third")
+    chain.ask("s", "u")
+    assert sent == ["first", "second", "third", "third"]
+    assert any("answered in" in line for line in chain.log)
+    assert any(line.startswith("groq/first: ReadTimeout (after") for line in chain.log)
 
 
 def test_the_chain_abstains_when_every_model_fails(monkeypatch):
@@ -275,11 +296,18 @@ def test_the_abstaining_says_what_became_of_each_model():
         chain.ask("s", "u")
     assert str(first.value) == "groq/first: 503; groq/second: 503; openrouter/third: 503"
 
-    chain.resting[("groq", "first")] = time.monotonic() + 600
+    # A server error rests the model, so the next try says so instead of asking again.
     with pytest.raises(AllBusy) as again:
         chain.ask("s", "u")
     assert str(again.value).startswith("groq/first: resting")
-    assert "groq/second: 503" in str(again.value)
+    assert "groq/second: resting" in str(again.value)
+
+    chain.resting.clear()
+    chain.resting[("groq", "first")] = time.monotonic() + 600
+    with pytest.raises(AllBusy) as partly:
+        chain.ask("s", "u")
+    assert str(partly.value).startswith("groq/first: resting")
+    assert "groq/second: 503" in str(partly.value)
 
 
 def test_a_model_that_answers_nothing_is_skipped_not_a_crash():
