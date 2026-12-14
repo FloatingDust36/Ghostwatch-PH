@@ -13,6 +13,8 @@ citizen reports to the right project, and presents the result on a public 3D map
 
 Live site: **https://www.ghostwatchph.workers.dev**
 
+![The public map of GhostWatch PH: every DPWH project in the Philippines, binned into hexagons and colored by risk band](.github/images/map-country.png)
+
 > Software Development course final project, built by a solo developer. The 2025 flood-control
 > scandal is the catalyst case; the system is deliberately not limited to it.
 
@@ -99,6 +101,13 @@ Blue = deterministic rules · amber = LLM · green = statistics · pink = people
 Classical statistics and rules handle every number: risk scores, peer comparisons, the map's bands,
 hex-bins and counts. An LLM is never used for tabular anomaly detection, where classical methods are
 more accurate, cheaper and explainable — and it never reads a citizen report.
+
+![The same map at barangay level, each project drawn as a 3D hexagonal column](.github/images/map-barangay.png)
+
+Zoom in and each hex-bin resolves into the individual projects inside it. A column's **color is its
+risk band**, and its **height grows with the number of kinds of red flag** in its procurement record
+— so a tall red column is a project carrying several different problems at once, not simply an
+expensive one.
 
 ## Division of Work
 
