@@ -1,4 +1,4 @@
-"""The API's settings, from the repo root's .env (names explained in .env.example).
+"""The API's settings, from the repo root's .env.
 
 Real environment variables win over .env, so a host can set them without a file.
 """
@@ -46,7 +46,7 @@ def settings() -> Settings:
     values = read_env_file(ROOT / ".env") | {n: os.environ[n] for n in NAMES if n in os.environ}
     missing = [n for n in NAMES if not values.get(n)]
     if missing:
-        raise RuntimeError(f"Missing settings (see .env.example): {', '.join(missing)}")
+        raise RuntimeError(f"Missing settings in .env: {', '.join(missing)}")
     return Settings(
         supabase_url=values["SUPABASE_URL"].rstrip("/"),
         supabase_publishable_key=values["SUPABASE_PUBLISHABLE_KEY"],

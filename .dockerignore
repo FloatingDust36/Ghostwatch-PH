@@ -1,7 +1,6 @@
 # Only the API's code goes into its image (Dockerfile). Never secrets, never data.
 .env
 .env.*
-!.env.example
 data/
 docs/
 .git/

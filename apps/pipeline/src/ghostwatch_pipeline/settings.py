@@ -1,4 +1,4 @@
-"""Settings from the repo's .env (names explained in .env.example). Real environment variables win.
+"""Settings from the repo's .env. Real environment variables win.
 The pipeline uses them only to write to Supabase (fingerprints, PSA's names)."""
 
 import os
@@ -23,5 +23,5 @@ def env() -> dict[str, str]:
 def setting(name: str) -> str:
     value = env().get(name, "")
     if not value:
-        raise RuntimeError(f"Missing setting {name} (see .env.example)")
+        raise RuntimeError(f"Missing setting {name} in .env")
     return value
