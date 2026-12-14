@@ -9,7 +9,7 @@ dependencies = [
     "numpy>=2.5.4",
     "pillow>=13.0.0",
     "pypdf>=7.0.0",
-    "pypdfium2>=5.15.1",
+    "pypdfium2>=5.15.2",
     "shapely>=2.2.0",
 ]
 
