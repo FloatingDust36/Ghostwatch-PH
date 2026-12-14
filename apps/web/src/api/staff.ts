@@ -160,6 +160,21 @@ export interface FetchState {
   stopped: string | null
 }
 
+/** What broke in the API (ADR 0098). Nothing read from the request is kept. */
+export interface ApiError {
+  id: number
+  at: string
+  /** The route's pattern, "/staff/runs/{run_id}/record". */
+  route: string
+  method: string
+  /** The exception's class, e.g. "KeyError". */
+  kind: string
+  message: string | null
+  trace: string | null
+  run_id: number | null
+  build_id: number | null
+}
+
 export interface RunStep {
   position: number
   name: string
@@ -326,6 +341,9 @@ export function staffApi(token: string, fetcher = fetch) {
       if (q.to) params.set('to', q.to)
       return call<AuditEntry[]>('GET', `/staff/audit?${params}`)
     },
+    /** The newest errors; `before` is the last id of the page before. */
+    errors: (before?: number, limit = 50) =>
+      call<ApiError[]>('GET', `/staff/errors?limit=${limit}${before ? `&before=${before}` : ''}`),
     projects: () => call<WorkingSet>('GET', '/staff/projects'),
     /** A new fetch, and its key (shown once). */
     startFetch: () =>

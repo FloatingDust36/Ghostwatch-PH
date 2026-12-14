@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from ghostwatch_api import codes, photos
 from ghostwatch_api.applications import add_application_routes
 from ghostwatch_api.copies import add_copy_routes
+from ghostwatch_api.errors import add_error_routes
 from ghostwatch_api.fetching import add_fetch_routes
 from ghostwatch_api.ghost import add_ghost_routes
 from ghostwatch_api.map_build import add_map_routes
@@ -79,6 +80,7 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
     add_ghost_routes(app, db)
     add_map_routes(app, db)
     add_copy_routes(app, db)
+    add_error_routes(app, db)
 
     @app.get("/health")
     def health() -> dict:

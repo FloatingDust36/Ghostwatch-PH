@@ -29,6 +29,7 @@ import { useTheme } from '../theme/useTheme'
 import { ProjectsArea, ProjectsTab } from './AdminProjects'
 import { ProjectRun, type Section } from './ProjectReview'
 import { AuditTab } from './AuditTab'
+import { ErrorsTab } from './ErrorsTab'
 import { TeamTab } from './TeamTab'
 import tone from '../styles/tone.module.css'
 import form from './ReportScreen.module.css'
@@ -106,12 +107,13 @@ function useSession() {
   return state
 }
 
-type Tab = 'queue' | 'projects' | 'team' | 'audit'
+type Tab = 'queue' | 'projects' | 'team' | 'audit' | 'errors'
 const TAB_LABELS: Record<Tab, string> = {
   queue: 'Review Reports',
   projects: 'Import Project',
   team: 'Team',
   audit: 'Audit Log',
+  errors: 'Errors',
 }
 
 function StaffHome({
@@ -200,7 +202,10 @@ function StaffHome({
   if (!me) return <Skeleton label="Loading your account" shape="list" count={2} />
   const admin = me.role === 'administrator'
   // Reviewers review reports; administrators also run projects and manage the team.
-  const tabs: Tab[] = ['queue', ...(admin ? (['projects', 'team', 'audit'] as Tab[]) : [])]
+  const tabs: Tab[] = [
+    'queue',
+    ...(admin ? (['projects', 'team', 'audit', 'errors'] as Tab[]) : []),
+  ]
   const waiting = queue?.length ?? null
   const tab: Tab = search.tab && tabs.includes(search.tab) ? search.tab : 'queue'
   const goTab = (name: Tab) => {
@@ -309,6 +314,7 @@ function StaffHome({
         )}
         {tab === 'team' && <TeamTab api={api} meEmail={me.email} />}
         {tab === 'audit' && <AuditTab api={api} meEmail={me.email} />}
+        {tab === 'errors' && <ErrorsTab api={api} />}
       </div>
     </div>
   )

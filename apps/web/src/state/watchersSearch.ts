@@ -7,7 +7,7 @@ import { z } from 'zod'
  * stays out of the address.
  */
 export const watchersSearchSchema = z.object({
-  tab: z.enum(['projects', 'team', 'audit']).optional().catch(undefined),
+  tab: z.enum(['projects', 'team', 'audit', 'errors']).optional().catch(undefined),
   /** The report open in Review Reports. */
   report: z.number().int().positive().optional().catch(undefined),
   /** The project open in Import Project (the router reads digit-only values as numbers). */

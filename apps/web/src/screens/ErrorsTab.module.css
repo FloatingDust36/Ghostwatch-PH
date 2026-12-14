@@ -1,0 +1,151 @@
+/* The errors tab: what broke in the API, newest first, each able to show its trace. */
+.card {
+  composes: tile from '../styles/tile.module.css';
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lead {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-sm);
+}
+
+.table thead th {
+  padding: 0 var(--space-3) var(--space-2);
+  background: var(--surface);
+  border-bottom: var(--border) solid var(--edge);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.day th {
+  padding: var(--space-2) var(--space-3);
+  background: var(--raised);
+  border-bottom: 1px solid var(--edge);
+  font-weight: var(--weight-strong);
+  text-align: left;
+}
+
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--edge);
+  vertical-align: top;
+  line-height: var(--leading-body);
+}
+
+.time {
+  width: 84px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The exception's class, the first thing worth reading. */
+.kind {
+  display: block;
+  font-weight: var(--weight-strong);
+}
+
+.message {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.where {
+  width: 40%;
+}
+
+.where code {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.trace {
+  margin-top: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+  cursor: pointer;
+}
+
+.trace:hover {
+  text-decoration: underline;
+}
+
+.lines {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  max-height: 20rem;
+  overflow: auto;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.end {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-3);
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.older {
+  padding: var(--space-2) var(--space-4);
+  border: var(--border) solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--ledge);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+}
+
+.older:hover {
+  border-color: var(--accent);
+}
+
+.older:disabled {
+  opacity: 0.6;
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: var(--space-4);
+  }
+
+  .where {
+    width: auto;
+  }
+}
