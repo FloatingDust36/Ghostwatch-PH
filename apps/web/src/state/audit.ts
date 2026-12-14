@@ -172,17 +172,30 @@ export function toneOf(entry: AuditEntry): string {
   }
 }
 
-const dayKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+/**
+ * The audit log records Philippine watchers acting on Philippine infrastructure, so its days and
+ * times are Philippine ones wherever the log is read. The Philippines keeps UTC+8 all year, with no
+ * daylight saving, so a day here is always 24 hours long.
+ */
+const MANILA = 'Asia/Manila'
+const DAY = 24 * 60 * 60 * 1000
 
-/** "Today", "Yesterday", or "Wed, Nov 11, 2026" (this device's time). */
+/** A date as "2026-11-13" in Philippine time. */
+export const dayKey = (date: Date) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: MANILA,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+
+/** "Today", "Yesterday", or "Wed, Nov 11, 2026" (Philippine time). */
 export function dayLabel(iso: string, now = new Date()): string {
   const day = dayKey(new Date(iso))
   if (day === dayKey(now)) return 'Today'
-  const yesterday = new Date(now)
-  yesterday.setDate(now.getDate() - 1)
-  if (day === dayKey(yesterday)) return 'Yesterday'
+  if (day === dayKey(new Date(now.getTime() - DAY))) return 'Yesterday'
   return new Date(iso).toLocaleDateString('en-PH', {
+    timeZone: MANILA,
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -201,6 +214,10 @@ export function byDay(entries: readonly AuditEntry[], now = new Date()) {
   return days
 }
 
-/** "1:33 AM" */
+/** "1:33 AM" in Philippine time. */
 export const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
+  new Date(iso).toLocaleTimeString('en-PH', {
+    timeZone: MANILA,
+    hour: 'numeric',
+    minute: '2-digit',
+  })

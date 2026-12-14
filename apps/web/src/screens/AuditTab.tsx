@@ -4,6 +4,7 @@ import { StaffError, type AuditEntry, type Member, type StaffApi } from '../api/
 import {
   AUDIT_KINDS,
   byDay,
+  dayKey,
   describe,
   timeOf,
   toneOf,
@@ -25,10 +26,8 @@ import { Busy } from '../components/Busy'
 const ROW = 44 // about one entry's height, to fit the first page to the window
 const pageSizeFor = (height: number) => Math.min(200, Math.max(10, Math.ceil(height / ROW) + 3))
 
-const today = () => {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
+// The latest date the filters accept: today in Philippine time, like the log's own labels.
+const today = () => dayKey(new Date())
 
 const messageOf = (error: unknown) =>
   error instanceof StaffError ? error.message : 'Something went wrong. Please try again.'
