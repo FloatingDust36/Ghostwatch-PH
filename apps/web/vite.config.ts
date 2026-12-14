@@ -83,5 +83,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // The tests that read the real published snapshot (src/test/realData.ts) open about 100 MB in
+    // beforeAll, which can pass Vitest's 10 s default on a busy machine. Where the snapshot is
+    // absent — a clean checkout, CI — those hooks return at once and their suites skip.
+    hookTimeout: 30_000,
   },
 })
