@@ -5,7 +5,7 @@
 #   - apps/api/tests talk to the real Supabase project and need its secrets.
 #   - apps/web/e2e drives the installed Microsoft Edge against the published map data, which is
 #     gitignored and not in a clean checkout.
-# Both run on the development machine. See docs/proposals/2026-12-14-code-and-database-review.md.
+# Both run on the development machine.
 
 name: Checks
 
