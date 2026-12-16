@@ -1,6 +1,6 @@
 -- Every project in the working set is a record DPWH gave (a fetch, or an import of it): the way to
 -- add a project straight from the map's data, with no record, is gone, and with it the column that
--- told the two apart (ADR 0062).
+-- told the two apart.
 
 delete from working_projects where source = 'current';
 

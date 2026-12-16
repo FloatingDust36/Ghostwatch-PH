@@ -1,4 +1,4 @@
-"""What the ledger's checks need, for one project at a time on the server (A17, ADR 0031):
+"""What the ledger's checks need, for one project at a time on the server:
 
 - PSA's names and levels, and each city's geographic province: one JSON file in Supabase's
   private `reference` bucket (`python -m ghostwatch_pipeline.reference`), loaded once;
@@ -21,7 +21,7 @@ from ghostwatch_core.places.psgc import Psgc
 from ghostwatch_api.projects import data_source, read_data
 from ghostwatch_api.supabase import Supabase
 
-# Municipal waters reach 15 km from the shore (ADR 0021): every barangay a site may be judged by
+# Municipal waters reach 15 km from the shore: every barangay a site may be judged by
 # lies in a city or municipality whose box comes within this many degrees (about 17 km).
 REACH = 0.155
 # Outlines kept in memory between runs, the most recently used (one can be tens of megabytes; the

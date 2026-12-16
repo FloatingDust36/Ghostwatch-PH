@@ -9,7 +9,7 @@ import { useFeed } from './useFeed'
 
 /**
  * One project's posts, sliding in from the right when its card's View Reports is pressed, the card
- * staying at the left (ADR 0074). On a phone it covers the screen. ✕, Esc, or Back closes it.
+ * staying at the left. On a phone it covers the screen. ✕, Esc, or Back closes it.
  */
 export function ProjectReports({
   data,

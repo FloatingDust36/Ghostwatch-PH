@@ -1,9 +1,9 @@
-"""The map's places, from the official places (ADR 0016): NAMRIA's barangay shapes with PSA's
+"""The map's places, from the official places: NAMRIA's barangay shapes with PSA's
 codes and names, as built by ghostwatch_pipeline.places.
 
 Cities and municipalities, provinces, and regions are built from the barangays themselves, so every
 level nests exactly. Region names are converted to the ones DPWH uses. `map_places` turns them into
-the map's place files (docs/public-data.md).
+the map's place files.
 """
 
 import json

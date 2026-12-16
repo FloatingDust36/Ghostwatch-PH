@@ -13,7 +13,7 @@
   inset: 0;
 }
 
-/* Focus fade (design.md): the basemap dims while a card is open; deck.gl's columns, drawn on
+/* Focus fade: the basemap dims while a card is open; deck.gl's columns, drawn on
    their own canvas, stay at full strength. */
 .content :global(.maplibregl-canvas) {
   transition: opacity 400ms;
@@ -23,7 +23,7 @@
   opacity: 0.55;
 }
 
-/* Depth over the map (ADR 0045): its edges shaded in the sea's blue by day; at night, darker
+/* Depth over the map: its edges shaded in the sea's blue by day; at night, darker
    edges and the searchlight's faint glow from the top right. Never takes a click. */
 .atmosphere {
   position: absolute;
@@ -95,7 +95,7 @@
   background-size: 34px;
 }
 
-/* The bottom-right corner: Ghost's button (A18). On phones it sits above the place card. */
+/* The bottom-right corner: Ghost's button. On phones it sits above the place card. */
 .corner {
   position: absolute;
   right: var(--gutter);

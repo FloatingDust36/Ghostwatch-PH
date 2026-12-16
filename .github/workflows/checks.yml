@@ -1,4 +1,4 @@
-# Everything the project calls "done" before a step is finished (CLAUDE.md), run on every push to
+# Everything the project calls "done" before a step is finished, run on every push to
 # main and every pull request.
 #
 # Two suites deliberately stay out:

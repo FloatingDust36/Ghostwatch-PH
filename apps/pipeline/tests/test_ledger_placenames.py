@@ -1,7 +1,7 @@
-"""PSA's official names, and matching a component's region or province label to them (A1 step 4).
+"""PSA's official names, and matching a component's region or province label to them.
 
-Checked with PSA's real list and labels from the real snapshot. No real example, so untested (A1
-plan, step 11): a label naming nothing official (every real label names a place)."""
+Checked with PSA's real list and labels from the real snapshot. No real example, so untested: a
+label naming nothing official (every real label names a place)."""
 
 import duckdb
 import pytest

@@ -1,5 +1,5 @@
--- Reports, their history and photos, the moderated public copies, staff, and the audit trail.
--- Spec: docs/specs/A12-B8-reports.md. ADR 0026: a report is public only after moderation.
+-- Reports, their history and photos, the moderated public copies, staff, and the audit trail. A
+-- report is public only after moderation.
 --
 -- No schema is named here: the same SQL builds the real tables (public) and the API tests' own
 -- copy (test), by search_path. Only FastAPI writes to these tables; the public can read the
@@ -77,7 +77,7 @@ create table staff (
   created_at timestamptz not null default now()
 );
 
--- Every staff action: who, what, which report, when (B9).
+-- Every staff action: who, what, which report, when.
 create table audit_log (
   id bigint generated always as identity primary key,
   actor uuid references auth.users (id) on delete set null,

@@ -11,7 +11,7 @@ maplibre.setWorkerUrl(workerUrl)
 /** The configured MapLibre: every map passes this as react-map-gl's mapLib. */
 export { maplibre }
 
-/** Our quiet basemap styles (design.md "Basemap"). */
+/** Our quiet basemap styles. */
 export const STYLES: Record<Theme, string> = {
   light: '/map-styles/bright-quiet.json',
   dark: '/map-styles/bright-dark.json',

@@ -6,7 +6,7 @@ import styles from './PlaceCard.module.css'
 const number = new Intl.NumberFormat('en-PH')
 
 /**
- * The place card (A13 spec item 6, ADR 0040): the place the view is about, loud and civic. Its
+ * The place card: the place the view is about, loud and civic. Its
  * projects (proyekto), their pesos (sa kontrata), how many are worth a closer look, and two
  * things to do: report what you see here, or see these projects. Not a live region: it changes
  * with every move, and announcing each change would be noise.

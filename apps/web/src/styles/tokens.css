@@ -1,4 +1,4 @@
-/* Design tokens. Source of truth: docs/design.md. Components use these, never raw values. */
+/* Design tokens. Components use these, never raw values. */
 
 :root {
   color-scheme: light;
@@ -57,7 +57,7 @@
   --step-retry: #cf2e18;
   --step-retry-on: #ffffff;
   --step-retry-ink: #a3200e;
-  /* Tones (design.md: Color by Meaning): go for yes, stop for no or taking away, wait for what
+  /* Tones: go for yes, stop for no or taking away, wait for what
      still needs someone, admin for administrators, info for the rest. -on is the ink on the solid
      color, -edge the ledge under it, -ink the ink on its tint. */
   --go: #147a43;

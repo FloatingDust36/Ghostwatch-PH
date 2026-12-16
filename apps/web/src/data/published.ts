@@ -10,7 +10,7 @@ import type { Project, Projects, Sites } from './format'
 import type { PublicData } from './publicData'
 
 /**
- * A project an administrator published from the admin screen (A17, ADR 0029): its card record,
+ * A project an administrator published from the admin screen: its card record,
  * its row in the projects table, and its sites with places by PSA code. Built by
  * packages/core ghostwatch_core/ledger/record.py published_entry.
  */

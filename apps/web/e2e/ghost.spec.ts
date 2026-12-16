@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Ghost's panel on the real map (A18). The gateway's answers are scripted here (no AI request);
+// Ghost's panel on the real map. The gateway's answers are scripted here (no AI request);
 // the tools and the map's actions are the real ones. The evaluation runs the real models.
 const CEBU = '0702200000'
 

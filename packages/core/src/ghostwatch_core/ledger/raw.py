@@ -1,6 +1,6 @@
 """The raw snapshot: the CC0 parquet exactly as downloaded, with the PROVENANCE.json beside it.
 
-Raw files are never modified (A1 criterion 16): opening one checks its checksum against the one
+Raw files are never modified: opening one checks its checksum against the one
 recorded at download, and its columns against the layout the ledger is written for, so a changed
 or re-shaped file stops the build instead of being read wrongly.
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import duckdb
 
-# Who ingested each row (B9 provenance): this code, as opposed to a person or another tool.
+# Who ingested each row (provenance): this code, as opposed to a person or another tool.
 INGESTED_BY = "ghostwatch_pipeline.ledger"
 
 _COMPONENT = (
@@ -151,7 +151,8 @@ def _microseconds(timestamp: str) -> str:
 
 def connect(raw: RawSnapshot, snapshot_id: str) -> duckdb.DuckDBPyConnection:
     """A DuckDB connection with two views for building the ledger: `raw` (the snapshot's rows) and
-    `provenance` (one row: the B9 columns every ledger table carries). `retrieved_at` is a plain
+    `provenance` (one row: the provenance columns every ledger table carries). `retrieved_at` is a
+    plain
     timestamp in UTC."""
     con = duckdb.connect()
     con.execute(f"create view raw as select * from read_parquet('{raw.path.as_posix()}')")

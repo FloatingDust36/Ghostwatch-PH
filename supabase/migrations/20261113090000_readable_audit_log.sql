@@ -1,4 +1,4 @@
--- A readable, filterable audit log (A12-B8 spec item 7).
+-- A readable, filterable audit log.
 -- 1. A team change records what the member had before ("was": null for someone new), so the log
 --    can say "Invited", "Made administrator", "Removed access", or "Gave access back".
 -- 2. The log is read a page at a time, filtered by action, by who did it, and by dates

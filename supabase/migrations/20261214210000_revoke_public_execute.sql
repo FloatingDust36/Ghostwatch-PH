@@ -2,8 +2,8 @@
 -- report_list (20261121110000_past_reports.sql) and forget_photos (20261204100000_photo_review.sql).
 -- Both were callable with the publishable key.
 --
--- report_list reads the reports table, whose rows are unmoderated citizen reports (RA 10173,
--- ADR 0026). Row-level security already refuses them to anon, so nothing leaked; this restores the
+-- report_list reads the reports table, whose rows are unmoderated citizen reports (RA 10173).
+-- Row-level security already refuses them to anon, so nothing leaked; this restores the
 -- second lock, so that a later policy on reports can't open the function by accident.
 -- forget_photos returns trigger and can't meaningfully be called at all: revoked to keep the
 -- security report free of noise.

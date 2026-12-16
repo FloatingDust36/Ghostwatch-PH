@@ -1,4 +1,4 @@
-/* The place card: bottom left, above the map's credits (ADR 0040). */
+/* The place card: bottom left, above the map's credits. */
 .card {
   composes: tile from '../styles/tile.module.css';
   position: absolute;

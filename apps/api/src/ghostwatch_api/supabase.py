@@ -1,6 +1,6 @@
 """Supabase over HTTPS, with the secret key (the service_role): the database's functions through
 Supabase's API, and Storage. The developer's network drops direct database connections, so the
-API never opens one (docs/plans/2026-11-08-reports.md).
+API never opens one.
 """
 
 from typing import Any
@@ -151,7 +151,7 @@ class Supabase:
 
     def invite_by_email(self, email: str, redirect_to: str) -> str:
         """Create an invited account (or reuse one not yet signed in to) and have Supabase email
-        the invite, through the project's SMTP (Gmail, ADR 0036). Returns the user id; raises
+        the invite, through the project's SMTP (Gmail). Returns the user id; raises
         ValueError when the email already has an active account, EmailNotSent when the email
         couldn't go (Supabase's hourly limit, a refused address)."""
         response = self.client.post(

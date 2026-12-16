@@ -1,5 +1,5 @@
 -- Staff work: the moderation queue, opening a report, publishing or not, staff management, and
--- the audit log. Spec: docs/specs/A12-B8-reports.md (4, 5, 7, 9). As before: one function per
+-- the audit log. As before: one function per
 -- action, so the change and its audit entry are one transaction; only service_role may call them
 -- (the API checks who the staff member is and what their role allows); no schema named, so the
 -- same SQL builds the test schema.

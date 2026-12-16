@@ -1,5 +1,5 @@
 /**
- * Frame rate while dragging the map (A13 spec, quality criterion 13: ≥ 30 fps). Opt-in, because
+ * Frame rate while dragging the map (≥ 30 fps). Opt-in, because
  * timings depend on the machine: `PERF=1 pnpm test:e2e perf`.
  */
 import { expect, test } from '@playwright/test'

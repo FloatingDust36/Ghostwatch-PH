@@ -1,4 +1,4 @@
-"""The projects, as the public map publishes them (docs/public-data.md): where each site is, and each
+"""The projects, as the public map publishes them: where each site is, and each
 project's ID, description, category, and status. The API reads these files to suggest which
 project a report is about; it never changes them.
 
@@ -81,7 +81,7 @@ def projects() -> Projects:
         read_data(source, manifest["sites"]["file"]), manifest["sites"], counts["sites"]
     )
     ids = read_data(source, "ids.txt").decode("utf-8").splitlines()
-    # In parts listed by the manifest; one descriptions.txt in folders published before ADR 0032.
+    # In parts listed by the manifest; one descriptions.txt in folders published by older builds.
     parts = manifest.get("descriptions", ["descriptions.txt"])
     descriptions = b"".join(read_data(source, p) for p in parts).decode("utf-8").splitlines()
     return Projects(

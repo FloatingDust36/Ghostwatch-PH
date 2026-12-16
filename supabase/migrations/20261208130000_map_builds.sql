@@ -1,4 +1,4 @@
--- The map's files are built in pieces, from what administrators published (A19, ADR 0081). The
+-- The map's files are built in pieces, from what administrators published. The
 -- pieces go to a public Storage bucket: `map` for the live site, `map-test` for tests and
 -- trying things out. Each build is a row, and only one runs at a time.
 

@@ -1,5 +1,5 @@
 /**
- * Ghost's data and site tools (A18, ADR 0035): plain functions over the map's own loaded data,
+ * Ghost's data and site tools: plain functions over the map's own loaded data,
  * using the same search, filters, and area summary as the screen, so Ghost's numbers are the
  * screen's. Each returns a small, plain object for the model; every figure in it comes from here.
  */
@@ -432,7 +432,7 @@ export function explain(data: PublicData, topic: Topic, redFlag?: string) {
 
 // --- Tracking -------------------------------------------------------------------------------
 
-/** A report's status by its code, without its text (Ghost never reads reports, ADR 0027). */
+/** A report's status by its code, without its text (Ghost never reads reports). */
 export async function trackReportStatus(ctx: ToolContext, code: string) {
   const report = await ctx.trackReport(code)
   if (!report) return { found: false, note: 'No report has that code. Check it and try again.' }

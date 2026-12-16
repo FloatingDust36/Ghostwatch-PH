@@ -1,6 +1,6 @@
 -- A mark is Accepted or Dismissed, and only what was accepted of the AI's work goes public: its
 -- findings on the record, the satellite check, and now its findings in the documents too. The
--- facts read from the documents are no longer marked right or wrong (ADR 0067).
+-- facts read from the documents are no longer marked right or wrong.
 
 alter table flag_reviews drop constraint flag_reviews_status_check;
 update flag_reviews set status = 'accepted' where status = 'reviewed';

@@ -1,4 +1,4 @@
--- A published finding keeps the document it rests on (A19, ADR 0079, decision 9): when a finding
+-- A published finding keeps the document it rests on: when a finding
 -- is accepted and published, the PDF is copied into Storage, one copy for each document, replaced
 -- when a newer one is published. The public page shows the finding's page from the copy, and the
 -- finding keeps its link, page, quote and the file's SHA-256 whether or not a copy was made.

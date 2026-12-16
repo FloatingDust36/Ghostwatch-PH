@@ -151,7 +151,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const [filters, setFiltersState] = useState(() => filtersFromSearch(search, data.manifest))
   const [filtering, setFiltering] = useState(false) // the panel is open
   const [about, setAbout] = useState(false) // "About this map" is open
-  const [ghost, setGhost] = useState(false) // Ghost's panel is open (A18)
+  const [ghost, setGhost] = useState(false) // Ghost's panel is open
   const active = isFiltering(filters)
   const matched = useMemo(
     () => (active ? matches(data.projects, data.sites, filters) : null),
@@ -186,7 +186,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
   const mapColors = useMemo(() => readMapColors(theme), [theme])
   // A project's card being open pauses the pin's focus (the project is in focus then).
   const [cardOpen, setCardOpen] = useState(false)
-  // What Ghost says on the map, and the question a line pointed to (A21).
+  // What Ghost says on the map, and the question a line pointed to.
   const talk = useGhostTalk({ panelOpen: ghost, cardOpen, filtering: activeCount > 0 })
   const [ghostQuestion, setGhostQuestion] = useState<string>()
   const { focus, setFocus, focusPlace, place, area, borders, labels } = useMapPlaces({
@@ -330,8 +330,8 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
       onMap: !Number.isNaN(data.sites.lng[first + k]),
     }))
   }, [open, data, lookup])
-  // A project chosen by name opens its card. From the Reports tab it opens on the map instead
-  // (ADR 0074), as one step, so Back returns to the feed.
+  // A project chosen by name opens its card. From the Reports tab it opens on the map instead, as
+  // one step, so Back returns to the feed.
   const openProject = (index: number, site: number | null = null) => {
     setUnpinnedList(null)
     const leaving = screenView === 'reports'
@@ -339,7 +339,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
     show(index, null, 'fly', site, leaving)
   }
 
-  // Ghost's actions (A18): the same handlers as the controls, kept current for its loop.
+  // Ghost's actions: the same handlers as the controls, kept current for its loop.
   const mapActions: MapActions = {
     focus: (area) => {
       close()
@@ -463,7 +463,7 @@ function MapContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () 
         labels={labels}
         labelLevel={view ? levelAt(view.zoom) : 'country'}
       >
-        {/* Depth over the basemap, under the map's controls (ADR 0045). */}
+        {/* Depth over the basemap, under the map's controls. */}
         <div className={styles.atmosphere} aria-hidden />
         {summary && badgeCenter && summary.unpinned.length > 0 && (
           <UnpinnedBadge

@@ -1,5 +1,5 @@
 -- A mark is Reviewed (it holds up) or Dismissed. Escalated meant the same as Reviewed and sent
--- nothing to anyone (ADR 0065).
+-- nothing to anyone.
 
 update flag_reviews set status = 'reviewed' where status = 'escalated';
 alter table flag_reviews drop constraint flag_reviews_status_check;

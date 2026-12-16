@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-// Fetching from DPWH with one button (ADR 0054), end to end: on the Import Project tab the button
+// Fetching from DPWH with one button, end to end: on the Import Project tab the button
 // reads the list through the site's Worker (played here: nothing is asked of DPWH), fetches the new
 // projects' records, and sends them in; they appear on the tab, with what changed, one request
 // every 2 seconds. Needs the local API on the test schema and the saved DPWH response; skipped

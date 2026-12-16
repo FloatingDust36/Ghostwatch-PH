@@ -1,4 +1,4 @@
--- Pages that update by themselves (ADR 0049): Supabase Realtime, "Broadcast from the database".
+-- Pages that update by themselves: Supabase Realtime, "Broadcast from the database".
 -- A trigger sends a small message when a report changes; pages listening on its topic fetch again.
 -- Messages carry a report's number, status, and project, never its text or anything personal.
 --

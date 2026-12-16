@@ -68,7 +68,7 @@ const LEVELS: AreaKind[] = ['region', 'province', 'municipality', 'barangay']
 const PREFETCH_AFTER_MS = 3000
 
 /**
- * The lines between places, by level (design.md "Zoom levels"), as loaded so far. The level in
+ * The lines between places, by level, as loaded so far. The level in
  * view first; the rest a moment later, in the background, so moving between levels is instant.
  * The map draws only the zoom's level (layers.ts).
  */
@@ -131,7 +131,7 @@ export function barangayLines(town: MunicipalityOutline): Lines {
 }
 
 /**
- * The exact barangay lines around the map's center (ADR 0040), from the same full-detail files the
+ * The exact barangay lines around the map's center, from the same full-detail files the
  * focus outline is drawn from, so the two always coincide. One chunk per city or municipality,
  * kept once loaded. `complete` turns true once every one around the center has arrived; until then
  * the map keeps the simplified lines, so there is never a gap or a doubled line.

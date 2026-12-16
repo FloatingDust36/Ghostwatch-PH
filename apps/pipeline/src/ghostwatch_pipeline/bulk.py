@@ -1,5 +1,5 @@
 """Keep the map's build inputs in Supabase Storage, so a new developer needs the project's keys and
-no `data/` folder (A19, ADR 0079):
+no `data/` folder:
 
 - the ledger snapshot, as zstd parquet (about 30 MB),
 - the official places (NAMRIA's shapes with PSA's codes), gzipped,

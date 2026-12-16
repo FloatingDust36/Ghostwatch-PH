@@ -1,4 +1,4 @@
--- Each document is reviewed from its pages (ADR 0070): a finding has its own key, and only the
+-- Each document is reviewed from its pages: a finding has its own key, and only the
 -- accepted ones are published with the document.
 
 create or replace function accepted_findings(p_contract_id text, p_findings jsonb) returns jsonb

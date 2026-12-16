@@ -1,4 +1,4 @@
--- Which project a report is about (ADR 0027: plain rules, no AI). The API suggests one, or
+-- Which project a report is about (plain rules, no AI). The API suggests one, or
 -- abstains; the reviewer sees the candidates and links the project when publishing.
 
 alter table reports

@@ -1,4 +1,4 @@
--- Invites by email (ADR 0037): sending an invite again, and cancelling one (its unused account is
+-- Invites by email: sending an invite again, and cancelling one (its unused account is
 -- deleted by the API through Supabase Auth; here its staff row goes), each in the audit log.
 
 create function note_invite_sent_again(p_actor uuid, p_user_id uuid, p_email text) returns void

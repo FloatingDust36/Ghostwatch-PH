@@ -1,4 +1,4 @@
--- The fetch decides by each project's full record (ADR 0053): the tool reads a list page for its
+-- The fetch decides by each project's full record: the tool reads a list page for its
 -- contract IDs, fetches each project's record, and only a record that is new or changed joins the
 -- Import Project list, with what changed. Saved-file import is gone.
 

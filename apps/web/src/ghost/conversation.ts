@@ -1,5 +1,5 @@
 /**
- * The conversation with Ghost lives only in the visitor's tab (A18 spec, Privacy): kept in
+ * The conversation with Ghost lives only in the visitor's tab: kept in
  * sessionStorage so it survives a reload, gone when the tab closes, never sent anywhere but to the
  * gateway with each step.
  */

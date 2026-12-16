@@ -1,6 +1,6 @@
 /**
- * The reports API (apps/api): sending a report and tracking it by code. Spec:
- * docs/specs/A12-B8-reports.md. The address comes from VITE_API_URL in deployed builds.
+ * The reports API (apps/api): sending a report and tracking it by code. The address comes from
+ * VITE_API_URL in deployed builds.
  */
 export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
@@ -14,7 +14,7 @@ export const STATUS_LABELS: Record<ReportStatus, string> = {
   closed: 'Closed',
 }
 
-/** The color each status takes, wherever it shows (design.md: Color by Meaning). */
+/** The color each status takes, wherever it shows. */
 export const STATUS_TONES: Record<ReportStatus, string> = {
   received: 'wait',
   under_review: 'info',
@@ -63,7 +63,7 @@ async function detail(response: Response): Promise<string> {
 }
 
 /** What sending returns: the code (shown once) and the project the report seems to be about, or
- * null when a reviewer will match it (ADR 0027). */
+ * null when a reviewer will match it. */
 export interface Sent {
   code: string
   match: { contract_id: string; description: string } | null

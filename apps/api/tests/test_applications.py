@@ -1,4 +1,4 @@
-"""Applications to be a watcher (A23): apply, check by code, approve, decline."""
+"""Applications to be a watcher: apply, check by code, approve, decline."""
 
 import secrets
 

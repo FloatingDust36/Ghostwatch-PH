@@ -17,7 +17,7 @@ import styles from './AuditTab.module.css'
 import { Busy } from '../components/Busy'
 
 /**
- * The audit log tab (administrators; A12-B8 spec item 7): every action as a sentence, grouped by
+ * The audit log tab (administrators): every action as a sentence, grouped by
  * day, in a table that fills the window and scrolls on its own. Filtered by kind (sign-ins only
  * under their own), by who, and by dates; the first page is as many entries as fit, and "Show
  * older" adds as many again.

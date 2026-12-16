@@ -1,5 +1,5 @@
 /*
- * The site's Worker (ADR 0054): it answers only /dpwh/*, the way GhostWatch asks DPWH for its
+ * The site's Worker: it answers only /dpwh/*, the way GhostWatch asks DPWH for its
  * project list and records. Everything else is the static site.
  *
  *   GET /dpwh/list?page=N&limit=M   a page of DPWH's project list
@@ -7,8 +7,8 @@
  *   GET /dpwh/images/{contractId}?page=N   a page of one project's photo list
  *
  * Every request needs a fetch key (header X-GhostWatch-Fetch-Key) that GhostWatch's API issued to
- * a signed-in administrator, and is checked with the API. The Worker asks DPWH politely (ADR
- * 0055): an honest name, nothing disguised, one request at a time per call (the page doing the fetch
+ * a signed-in administrator, and is checked with the API. The Worker asks DPWH politely: an honest
+ * name, nothing disguised, one request at a time per call (the page doing the fetch
  * waits 2 seconds between calls), and it stops at the first answer that isn't DPWH's data (a
  * check, a refusal, an error), passing that on instead of trying again or another way.
  */

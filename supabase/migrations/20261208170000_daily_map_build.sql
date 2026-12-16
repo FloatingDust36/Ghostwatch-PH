@@ -1,6 +1,6 @@
--- The map's files are built once a day (A19, ADR 0084): at 3:00 in the morning in the Philippines
+-- The map's files are built once a day: at 3:00 in the morning in the Philippines
 -- (19:00 UTC) Supabase's scheduler calls the API, which builds only if a published project waits.
--- The secret it carries is in Vault (ADR 0038) and the same one is set on the API.
+-- The secret it carries is in Vault and the same one is set on the API.
 
 create or replace function start_map_build(p_actor uuid) returns jsonb
 language plpgsql

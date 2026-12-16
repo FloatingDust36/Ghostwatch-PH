@@ -1,4 +1,4 @@
-"""Which project a report is about, by plain rules: no AI (ADR 0027).
+"""Which project a report is about, by plain rules: no AI.
 
 1. The candidates are the projects with a site near the pin (3 km, or 10 km if nothing is that
    close), each scored by how close its nearest site is and how many of the report's words its
@@ -6,7 +6,7 @@
 2. The project the reporter named (from its card) is the match, and is always among the
    candidates, first, however far it is from the pin.
 3. With no name, the best candidate is suggested only when it is clearly ahead; otherwise the
-   report abstains and a reviewer picks (A8). Either way the reviewer sees the candidates and
+   report abstains and a reviewer picks. Either way the reviewer sees the candidates and
    decides.
 """
 

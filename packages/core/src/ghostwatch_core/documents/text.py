@@ -1,5 +1,5 @@
 """A document's text, when the PDF has text inside; otherwise its pages as pictures, for OCR in
-the admin's browser (ADR 0031). Almost every contract document is a scan: one picture per page."""
+the admin's browser. Almost every contract document is a scan: one picture per page."""
 
 import ctypes
 import io
@@ -12,7 +12,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 MIN_TEXT = 300  # characters: fewer means a scan
-READ_IN_FULL = 20  # a document of this many pages or fewer is read whole (ADR 0083)
+READ_IN_FULL = 20  # a document of this many pages or fewer is read whole
 EDGE_PAGES = 4  # a longer one is read at its start and its end, this many pages of each
 PAGE_BUDGET = 24  # the most pages of one document read, the pages the AI asks for included
 PAGE_SCALE = 1.5  # pixels per point: about 110 dots per inch, enough for the OCR (tested)

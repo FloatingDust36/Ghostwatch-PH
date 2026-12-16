@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 
 /**
  * The public feed: published reports only, read with the publishable key (row-level security lets
- * the public read nothing else). Spec: docs/specs/A12-B8-reports.md (6).
+ * the public read nothing else).
  */
 export interface PublishedReport {
   report_id: number

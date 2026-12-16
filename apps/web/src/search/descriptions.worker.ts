@@ -1,7 +1,7 @@
 /**
  * Searches project descriptions off the main thread, so typing never stutters. Loads the
  * descriptions once (one line per project, in project-index order): the parts the manifest lists,
- * or descriptions.txt in folders published before ADR 0032.
+ * or descriptions.txt in folders published by older builds.
  */
 import { normalize } from '../map/municipalities'
 import { searchDescriptions } from './search'

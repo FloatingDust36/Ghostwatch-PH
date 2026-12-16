@@ -1,4 +1,4 @@
-"""The bidders table: one row per project and bidder (A1 step 3)."""
+"""The bidders table: one row per project and bidder."""
 
 import duckdb
 

@@ -1,7 +1,7 @@
 import { httpSource, type DataSource } from './publicData'
 
 /**
- * The files a build rewrote since the map's files were made (A19, ADR 0081): the build puts them
+ * The files a build rewrote since the map's files were made: the build puts them
  * in Supabase Storage with an `overlay.json` that lists them and says when it started. A project
  * published before that time is already in them; one published after it is still read live.
  */

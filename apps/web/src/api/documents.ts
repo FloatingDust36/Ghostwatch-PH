@@ -1,7 +1,7 @@
 import type { Box } from '../ocr/positions'
 
 /**
- * What the AI found in a project's public contract documents (A14, ADR 0070): published from the
+ * What the AI found in a project's public contract documents: published from the
  * admin screen, readable by everyone (public documents, accepted findings only). Read for the
  * public in processing.ts.
  */
@@ -32,6 +32,6 @@ export interface DocumentFinding {
   checked_at: string
   /** How many pages the document has and which of them were read (a long one is read in part). */
   facts?: { pages?: number; read_pages?: number[]; not_read?: number[] }
-  /** A copy of the document is kept with the findings (ADR 0082): its pages can be shown. */
+  /** A copy of the document is kept with the findings: its pages can be shown. */
   copy?: boolean
 }

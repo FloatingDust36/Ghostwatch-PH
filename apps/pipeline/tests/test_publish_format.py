@@ -1,4 +1,4 @@
-"""The public data format (docs/public-data.md), checked on the published files of the latest
+"""The public data format, checked on the published files of the latest
 ledger snapshot (data/public/vN/). Run `python -m ghostwatch_pipeline.publish` first."""
 
 import dataclasses
@@ -72,7 +72,7 @@ def test_tables_are_aligned_blocks(manifest):
 def test_project_level_files_line_up(published, manifest):
     count = len(published.records)
     assert len(published.projects["award"]) == count
-    # Folders published before ADR 0032 have one descriptions.txt; later ones, parts.
+    # Folders from older builds have one descriptions.txt; later ones, parts.
     parts = manifest.get("descriptions", ["descriptions.txt"])
     text = "".join((OUT / p).read_text(encoding="utf-8") for p in parts)
     descriptions = text.split("\n")

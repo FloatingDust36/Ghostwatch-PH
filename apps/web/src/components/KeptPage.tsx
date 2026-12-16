@@ -5,7 +5,7 @@ import { Busy } from './Busy'
 import styles from './KeptPage.module.css'
 
 /**
- * The page of a document a published finding rests on, from the copy kept with it (ADR 0082),
+ * The page of a document a published finding rests on, from the copy kept with it,
  * with the passage marked as a marker pen would. Opened on request: the page is not fetched
  * until it is asked for.
  */

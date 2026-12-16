@@ -1,5 +1,5 @@
-"""Import, run, review, and publish from the admin screen (spec: docs/specs/A17-import-run-publish.md,
-criteria 1, 2, 6, 7), with DPWH's real response for 24MC0100 and a real run (conftest.py). Runs
+"""Import, run, review, and publish from the admin screen, with DPWH's real response for 24MC0100
+and a real run (conftest.py). Runs
 driven step by step are tested in test_runs.py.
 """
 
@@ -25,7 +25,7 @@ def test_only_administrators_see_import_run_review_and_publish(client, accounts,
     assert client.get("/staff/projects").status_code == 401
     assert client.get("/staff/projects", headers=as_(accounts, "outsider")).status_code == 403
     staff = as_(accounts, "reviewer")
-    assert client.get("/staff/projects", headers=staff).status_code == 403  # ADR 0048
+    assert client.get("/staff/projects", headers=staff).status_code == 403
     assert client.get("/staff/projects/24MC0100", headers=staff).status_code == 403
     review = {"flag_key": "x", "status": "accepted"}
     assert (

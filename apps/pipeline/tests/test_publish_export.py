@@ -1,5 +1,5 @@
-"""The published map files (data/public/vN/) against the ledger snapshot they came from
-(spec A13-real-data, criteria 1–4). Run `python -m ghostwatch_pipeline.publish` first."""
+"""The published map files (data/public/vN/) against the ledger snapshot they came from. Run `python
+-m ghostwatch_pipeline.publish` first."""
 
 import gzip
 import json
@@ -125,7 +125,7 @@ def test_every_projects_red_flags_are_the_ledgers(con, projects, ids):  # 3
     kinds = np.array([len(set(codes)) for _, codes in rows])
     np.testing.assert_array_equal(projects["band"], [fmt.band(k) for k in kinds])
     bands = np.bincount(projects["band"], minlength=2).tolist()
-    assert bands == [96_800, 151_621]  # no red flag, and any (ADR 0041)
+    assert bands == [96_800, 151_621]  # no red flag, and any
 
 
 def test_every_projects_status_is_the_ledgers(con, projects, ids):

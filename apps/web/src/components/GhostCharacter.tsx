@@ -11,7 +11,7 @@ const LENS = { x: 250, y: 230, r: 62 }
 
 /**
  * Ghost, the site's guide: the detective ghost of the logo, drawn from the logo's own artwork and
- * brought to life with small movements (A20). It floats and sways, blinks now and then, and lets a
+ * brought to life with small movements. It floats and sways, blinks now and then, and lets a
  * glint cross the lens. While `looking`, it rocks side to side, the lens glows and the glint sweeps
  * quickly. When `greeting`, it bows once, tipping its hat. While `talking`, it hops a little. With motion reduced (base.css) it stands
  * still.

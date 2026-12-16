@@ -1,8 +1,8 @@
-// The site on Cloudflare (ADR 0033, 0054): static assets, and a small Worker that answers only
+// The site on Cloudflare: static assets, and a small Worker that answers only
 // /dpwh/* (how GhostWatch asks DPWH for its projects). Build it with `pnpm site <API address>`
 // (into dist/), then upload it with `pnpm exec wrangler deploy`.
 {
-  "name": "www", // its address: https://www.ghostwatchph.workers.dev (ADR 0034)
+  "name": "www", // its address: https://www.ghostwatchph.workers.dev
   "main": "./worker/index.js",
   "compatibility_date": "2026-11-09",
   // Where the Worker checks a fetch key (the API's address, as `pnpm site` was given).

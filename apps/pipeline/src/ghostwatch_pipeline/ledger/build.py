@@ -1,4 +1,4 @@
-"""Building the ledger into a numbered snapshot (A1 step 8): every step in order, written as Parquet
+"""Building the ledger into a numbered snapshot: every step in order, written as Parquet
 with a manifest and a report.
 
 `data/snapshots/v1/`, `v2/`, …: a snapshot is never overwritten. Rebuilding from the same raw data
@@ -45,7 +45,7 @@ class Inputs:
 @dataclass(frozen=True)
 class Reference:
     """The official places the checks need, loaded once: enough for the whole ledger, or for
-    checking projects one at a time from the admin screen (A17, ADR 0028)."""
+    checking projects one at a time from the admin screen."""
 
     psgc: Psgc
     names: PlaceNames

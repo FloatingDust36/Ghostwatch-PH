@@ -1,5 +1,5 @@
 /**
- * Ghost's actions (A18, ADR 0035): what a visitor could do with the map's controls, carried out
+ * Ghost's actions: what a visitor could do with the map's controls, carried out
  * by the map screen's own handlers. Each returns a short result for the model, saying what was
  * done, so Ghost can tell the visitor.
  */

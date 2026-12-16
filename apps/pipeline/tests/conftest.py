@@ -1,4 +1,4 @@
-"""The real data every ledger test runs on (ADR 0025): the raw snapshot, the official places, and
+"""The real data every ledger test runs on: the raw snapshot, the official places, and
 the ledger built from them once per test run. No test writes its own records, places, or shapes;
 tests are skipped on a computer without the real data."""
 

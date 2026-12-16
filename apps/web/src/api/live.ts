@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
 /**
- * Pages that update by themselves (ADR 0049): the database announces a change on a Realtime
+ * Pages that update by themselves: the database announces a change on a Realtime
  * topic, and the page fetches again. Messages carry a report's number, status, or project, never
  * its text. The topics end with the schema the data is in (the test schema locally).
  */

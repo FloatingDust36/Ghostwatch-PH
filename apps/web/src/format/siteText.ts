@@ -1,5 +1,5 @@
 /**
- * The site's own explanations, shared by "About this map" and Ghost (A13, A18), so both always say
+ * The site's own explanations, shared by "About this map" and Ghost, so both always say
  * the same thing.
  */
 

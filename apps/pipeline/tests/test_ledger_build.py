@@ -1,4 +1,4 @@
-"""Building the ledger into numbered snapshots (A1 step 8), from the real snapshot and places."""
+"""Building the ledger into numbered snapshots, from the real snapshot and places."""
 
 import json
 import time

@@ -1,5 +1,5 @@
 -- Tracking a published report also gives its id, so "See it on the map" can show the reporter's
--- own report first among the project's (A12-B8 spec item 3). The published report is public
+-- own report first among the project's. The published report is public
 -- already; its id says nothing more about who sent it.
 
 create or replace function track_report(p_code_hash text) returns jsonb

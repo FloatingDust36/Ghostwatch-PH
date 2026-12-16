@@ -1,4 +1,4 @@
-"""The AI review of one of a project's documents (ADR 0070): the model sees the pages and their
+"""The AI review of one of a project's documents: the model sees the pages and their
 text, with the whole record and what its fields mean, and reads the document as a document: whether
 it is what its link says, whether it is complete and signed, whether its own figures and dates
 agree, and whether it makes sense for the project.

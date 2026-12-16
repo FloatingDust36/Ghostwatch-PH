@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-// A reviewer at work (A12-B8 spec item 5): a report sent with no project named, the projects near
+// A reviewer at work: a report sent with no project named, the projects near
 // its pin to choose from, not published with a reason of the reviewer's own, then found again
 // among the decided reports. Needs the local API on the test schema; skipped without .env.
 

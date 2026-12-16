@@ -1,7 +1,7 @@
-"""Our own provider chain (spec decisions 3 and 4; ADR 0027): free models only, tried in order.
+"""Our own provider chain: free models only, tried in order.
 On a limit, an error, a time-out, or an answer that isn't the JSON asked for, the next model is
-tried; when every one fails, the caller abstains. Any free model may answer, whoever serves it
-(ADR 0058): Groq, then OpenRouter's free models."""
+tried; when every one fails, the caller abstains. Any free model may answer, whoever serves it:
+Groq, then OpenRouter's free models."""
 
 import json
 import time
@@ -14,8 +14,7 @@ ENDPOINTS = {
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
 }
 
-# Groq's models, then every free text model on OpenRouter that answered when probed on 2026-12-01
-# (hard rule 8).
+# Groq's models, then every free text model on OpenRouter that answered when probed on 2026-12-01.
 CHAIN = (
     ("groq", "openai/gpt-oss-120b"),
     ("groq", "openai/gpt-oss-20b"),
@@ -82,8 +81,8 @@ class Chain:
         )
 
     def look(self, system: str, text: str, pictures: list[bytes]) -> tuple[dict, str]:
-        """A vision model's JSON answer about `pictures`, PNG or JPEG (the photo review, ADR
-        0069): (the answer, "provider/model")."""
+        """A vision model's JSON answer about `pictures`, PNG or JPEG (the photo review): (the
+        answer, "provider/model")."""
         import base64
 
         content: list[dict] = [{"type": "text", "text": text}]
@@ -106,7 +105,7 @@ class Chain:
     def chat(
         self, messages: list[dict], tools: list[dict], *, answer_now: bool = False
     ) -> "ChatReply":
-        """One step of a conversation with tools (Ghost, ADR 0035): the model either calls tools
+        """One step of a conversation with tools (Ghost): the model either calls tools
         or answers (`answer_now`: it must answer, no tools). `messages` and `tools` are in the
         providers' shared (OpenAI) format."""
 

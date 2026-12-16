@@ -3,7 +3,7 @@ import { documentName, RED_FLAG_LABELS } from '../format/redFlags'
 import { FACT_LABELS } from '../format/facts'
 
 /**
- * The audit log, readable (A12-B8 spec item 7): each entry as one sentence, grouped by day, and
+ * The audit log, readable: each entry as one sentence, grouped by day, and
  * the filters it is read with. The server filters; this only words what comes back.
  */
 
@@ -146,7 +146,7 @@ export function describe(entry: AuditEntry): string {
   }
 }
 
-/** The color of an entry's dot: what kind of thing happened (design.md: Color by Meaning). */
+/** The color of an entry's dot: what kind of thing happened. */
 export function toneOf(entry: AuditEntry): string {
   const d = entry.details as { active?: boolean; was?: { active: boolean } | null; status?: string }
   switch (entry.action) {

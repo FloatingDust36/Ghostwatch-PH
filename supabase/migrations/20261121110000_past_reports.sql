@@ -1,4 +1,4 @@
--- Reviewers can look back at decided reports (A12-B8 spec item 5, the demo-review round): a list
+-- Reviewers can look back at decided reports: a list
 -- by status, and a report opened with its history and, once published, its published version.
 
 -- Reports by status: 'published', 'not_published', 'closed', or 'all'. Newest first; each with

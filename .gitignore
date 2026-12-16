@@ -74,5 +74,5 @@ Thumbs.db
 # TanStack Router's temporary files while generating routes
 .tanstack/
 
-# Wrangler's local working files (uploading the site, ADR 0032)
+# Wrangler's local working files (uploading the site)
 .wrangler/

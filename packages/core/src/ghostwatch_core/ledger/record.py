@@ -1,4 +1,4 @@
-"""A project's full record as the map's card reads it (docs/public-data.md, details chunks),
+"""A project's full record as the map's card reads it (details chunks),
 built by the map's export (apps/pipeline) and by the admin screen's runs (apps/api)."""
 
 import datetime as dt
@@ -14,7 +14,7 @@ CATEGORY_GROUPS = [
 ]
 # The DPWH statuses (projects.bin status is the index); the ledger has no other value.
 STATUSES = ["For Procurement", "Not Yet Started", "On-Going", "Completed", "Terminated"]
-# Bands by the number of different kinds of red flag (ADR 0041): none, or any.
+# Bands by the number of different kinds of red flag: none, or any.
 BANDS = ["Nothing unusual", "Worth a closer look"]
 
 PROJECT_FIELDS = (
@@ -90,11 +90,11 @@ def water(site: dict) -> int:
         return WATER.index("land")
     if site["placed_by"] == "municipal_waters":
         return WATER.index("municipal_waters")
-    return WATER.index("far_offshore")  # coordinates beyond 15 km count at labels (ADR 0024)
+    return WATER.index("far_offshore")  # coordinates beyond 15 km count at labels
 
 
 def published_entry(record: dict) -> dict:
-    """A project as an administrator publishes it (ADR 0029, docs/public-data.md): its full
+    """A project as an administrator publishes it: its full
     record, its row in the map's projects table, and its sites with places by PSA code (the web
     app finds each code in its place lists)."""
     return {

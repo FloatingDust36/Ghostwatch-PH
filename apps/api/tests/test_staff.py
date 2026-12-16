@@ -1,5 +1,5 @@
-"""Staff: sign-in checks, the queue, moderation, staff management, and the audit trail
-(spec: docs/specs/A12-B8-reports.md, criteria 4–7). Real accounts, signed in through Supabase Auth.
+"""Staff: sign-in checks, the queue, moderation, staff management, and the audit trail.
+Real accounts, signed in through Supabase Auth.
 """
 
 import datetime as dt

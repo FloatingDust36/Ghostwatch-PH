@@ -1,4 +1,4 @@
--- Every project is one row of `projects` (A19, ADR 0079): the fingerprints, the published records
+-- Every project is one row of `projects`: the fingerprints, the published records
 -- and the published projects live there, so the tables that held them separately go.
 
 drop function if exists load_known_projects(jsonb, text);

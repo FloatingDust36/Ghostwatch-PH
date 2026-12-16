@@ -38,7 +38,7 @@ import staff from './StaffScreen.module.css'
 import { StepsDrawer } from './StepsDrawer'
 
 /**
- * One project's page, where its draft is reviewed (A17): its own tabs where the watchers page's
+ * One project's page, where its draft is reviewed: its own tabs where the watchers page's
  * tabs sit, then the draft's card at the left, exactly as the map's card shows a project, and
  * beside it one part at a time: the red flags; the AI's review of the record; DPWH's photos (the
  * ones the AI reviewed); and the documents (what the AI found in them, with the documents
@@ -152,7 +152,7 @@ function reviewItems(project: WorkingProject): ReviewItem[] {
         ],
       })),
     ),
-    // The AI's review of DPWH's photos: public only once accepted (ADR 0069).
+    // The AI's review of DPWH's photos: public only once accepted.
     ...(record.photo_review?.findings ?? []).map((f) => ({
       key: f.key,
       group: 'photos' as const,
@@ -201,7 +201,7 @@ export function ProjectRun({
   const refresh = () => setVersion((v) => v + 1)
 
   const active = loaded?.value.run?.state === 'queued' || loaded?.value.run?.state === 'running'
-  // While the run goes on, it is read every 1.5 seconds (spec 5).
+  // While the run goes on, it is read every 1.5 seconds.
   useEffect(() => {
     let live = true
     const load = () =>

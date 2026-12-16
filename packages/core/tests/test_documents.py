@@ -258,7 +258,7 @@ def test_the_chain_moves_on_after_a_limit_or_bad_json(monkeypatch):
     chain = _chain(handler)
     assert chain.ask("s", "u") == ({"contractor": None}, "openrouter/third")
     assert sent[0]["temperature"] == 0
-    assert "provider" not in sent[2]  # any free provider may serve it (ADR 0058)
+    assert "provider" not in sent[2]  # any free provider may serve it
     # The limited model rests, and so does the one that answered with something that isn't JSON;
     # the next document starts with the third.
     chain.ask("s", "u")

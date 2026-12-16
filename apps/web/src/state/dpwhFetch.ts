@@ -3,7 +3,7 @@ import { API_URL } from '../api/reports'
 import type { StaffApi } from '../api/staff'
 
 /**
- * Fetching from DPWH, behind one button on the Import Project tab (ADR 0054). The page runs the
+ * Fetching from DPWH, behind one button on the Import Project tab. The page runs the
  * loop; GhostWatch's own Worker (/dpwh/*) asks DPWH, politely: one request every 2 seconds in all,
  * an honest name, and a full stop at the first answer that isn't DPWH's data.
  *
@@ -366,7 +366,7 @@ export async function startFetch(api: StaffApi): Promise<void> {
               ? result.changes.join(' · ')
               : 'Matches the map',
         )
-        // A listed project's photo list too, for its run to review (ADR 0069): every page.
+        // A listed project's photo list too, for its run to review: every page.
         const listed = result.comparison === 'new' || result.comparison === 'changed'
         const record = whole.json as { data?: { imageSummary?: { totalImages?: number } } }
         if (listed && !result.kept) {

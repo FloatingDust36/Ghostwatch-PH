@@ -1,4 +1,4 @@
-"""Runs driven by an administrator's page, step by step (A17 step 4, ADR 0031): the record's checks
+"""Runs driven by an administrator's page, step by step: the record's checks
 on the server, a scan's pages handed to the page and its OCR text taken back, the draft card.
 
 On real data: DPWH's response for 24MC0100 as an administrator saved it, its notice of award (a
@@ -34,7 +34,7 @@ def test_an_imported_project_and_its_scan_are_read_and_the_run_drafts_the_card(
     steps = run_project("24MC0100")
     assert [(s["step"], s.get("doc_type")) for s in steps] == [
         ("record", None),
-        ("review", None),  # the AI reads the whole record (ADR 0051)
+        ("review", None),  # the AI reads the whole record
         ("photos", None),  # and reviews DPWH's photos of it
         ("document", "contract_agreement"),
         ("document", "notice_of_award"),

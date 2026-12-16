@@ -57,7 +57,7 @@ def settings() -> Settings:
 
 
 def ai_keys() -> dict[str, str]:
-    """The free AI providers' keys for reading documents (A14), by provider; a provider without
+    """The free AI providers' keys for reading documents, by provider; a provider without
     a key is skipped, and with none at all a document is marked as not read yet."""
     values = read_env_file(ROOT / ".env") | dict(os.environ)
     names = {"groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
@@ -65,7 +65,7 @@ def ai_keys() -> dict[str, str]:
 
 
 def page_budget() -> int:
-    """The most pages of one document the AI reads, those it asks for included (ADR 0083). Set
+    """The most pages of one document the AI reads, those it asks for included. Set
     PAGE_BUDGET to change it; at least 2 and at most 40."""
     values = read_env_file(ROOT / ".env") | dict(os.environ)
     try:

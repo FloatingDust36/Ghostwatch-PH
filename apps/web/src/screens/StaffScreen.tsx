@@ -37,8 +37,8 @@ import styles from './StaffScreen.module.css'
 import { AuthLayout, ChoosePassword, NoAccess, SignIn } from './WatcherAuth'
 
 /**
- * Watchers only (ADR 0036): sign in, then moderate reports (and, for administrators, manage the team and read
- * the audit log). Spec: docs/specs/A12-B8-reports.md (4, 5, 7, 9). The server checks every request;
+ * Watchers only: sign in, then moderate reports (and, for administrators, manage the team and read
+ * the audit log). The server checks every request;
  * nothing here grants access by itself.
  */
 export function StaffScreen() {
@@ -145,7 +145,7 @@ function StaffHome({
   const [queueVersion, setQueueVersion] = useState(0)
   // Which reports the list shows: waiting (to review), or decided ones looked back at.
   const [filter, setFilter] = useState<ReportFilter>('waiting')
-  // The last change the database announced (ADR 0049): the lists fetch again, and an open report
+  // The last change the database announced: the lists fetch again, and an open report
   // says when someone else has decided it.
   const [lastChange, setLastChange] = useState<ReportChange | null>(null)
   useEffect(() => {

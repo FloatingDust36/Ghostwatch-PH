@@ -1,4 +1,4 @@
-"""What the API keeps when something breaks (ADR 0098): enough to debug, and nothing a person
+"""What the API keeps when something breaks: enough to debug, and nothing a person
 typed. The row must never carry the request's body, form, query, headers, or sender."""
 
 import pytest

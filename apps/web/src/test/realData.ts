@@ -1,5 +1,5 @@
 /**
- * The real public data for tests (ADR 0025): the newest snapshot the pipeline published into
+ * The real public data for tests: the newest snapshot the pipeline published into
  * data/public/vN/ on this computer. Tests that use it are skipped where it is absent:
  * `describe.skipIf(!hasRealData)`.
  */

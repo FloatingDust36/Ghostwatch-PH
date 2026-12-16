@@ -1,4 +1,4 @@
-// Builds the whole site for Cloudflare (Workers static assets, ADR 0033) into dist/: the web app,
+// Builds the whole site for Cloudflare (Workers static assets) into dist/: the web app,
 // the newest published map data at /data/latest/, and the OCR models at /ocr/models/.
 //
 //   pnpm --dir apps/web site https://<the API's address on Render>
@@ -7,7 +7,7 @@
 //
 // The build reads the public Supabase schema and the given API, whatever the local .env says for
 // trying things out (VITE_SUPABASE_SCHEMA=test is for this computer only). Nothing here is
-// committed: dist/ and the data are gitignored (hard rule 5).
+// committed: dist/ and the data are gitignored.
 
 import { execSync } from 'node:child_process'
 import {
@@ -29,7 +29,7 @@ const DIST = join(WEB, 'dist')
 const PUBLISHED = join(WEB, '..', '..', 'data', 'public')
 const MAX_FILES = 20_000 // Cloudflare Workers static assets, free plan (checked 2026-11-09)
 const MAX_FILE = 25 * 2 ** 20 // 25 MiB a file
-const PART_LINES = 100_000 // as the publish step writes them (docs/public-data.md)
+const PART_LINES = 100_000 // as the publish step writes them
 
 const api = process.argv[2]
 if (!api || !/^https:\/\/[^/]+$/.test(api.replace(/\/$/, ''))) {
@@ -66,7 +66,7 @@ rmSync(join(DIST, 'data'), { recursive: true, force: true })
 mkdirSync(data, { recursive: true })
 cpSync(newest, data, { recursive: true })
 
-// A folder published before ADR 0032 has one descriptions.txt: split it as the publish step now
+// A folder from an older build has one descriptions.txt: split it as the publish step now
 // does, and list the parts in the manifest.
 const manifestPath = join(data, 'manifest.json')
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))

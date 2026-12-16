@@ -1,5 +1,4 @@
-"""The GhostWatch PH API. Specs: docs/specs/A12-B8-reports.md, docs/specs/A17-import-run-publish.md,
-docs/specs/A18-ghost-guide.md.
+"""The GhostWatch PH API.
 
 uv run --package ghostwatch-api uvicorn ghostwatch_api.app:create_app --factory --host 127.0.0.1 --port 8000
 """
@@ -43,7 +42,7 @@ class TrackCodes(BaseModel):
 
 
 def site_origins() -> list[str]:
-    """The deployed site's addresses (GHOSTWATCH_SITE_ORIGINS, comma-separated; ADR 0032)."""
+    """The deployed site's addresses (GHOSTWATCH_SITE_ORIGINS, comma-separated)."""
     configured = os.environ.get("GHOSTWATCH_SITE_ORIGINS", "")
     return [o.strip().rstrip("/") for o in configured.split(",") if o.strip()]
 
@@ -52,7 +51,7 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
     app = FastAPI(title="GhostWatch PH API", docs_url=None, redoc_url=None)
     app.add_middleware(
         CORSMiddleware,
-        # DPWH's API page, where an administrator runs the fetch tool (ADR 0050): it reaches only
+        # DPWH's API page, where an administrator runs the fetch tool: it reaches only
         # the /dpwh/fetch endpoints, with a fetch key.
         allow_origins=[
             "http://127.0.0.1:5173",
@@ -152,7 +151,7 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
         }
 
     def suggest_project(report_id, latitude, longitude, text, contract_id) -> dict | None:
-        """Which project the report seems to be about (ADR 0027), stored for the reviewer and told
+        """Which project the report seems to be about, stored for the reviewer and told
         to the reporter. A failure here never loses the report: a reviewer then picks."""
         try:
             found = match(

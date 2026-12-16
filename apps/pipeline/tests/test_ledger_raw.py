@@ -1,4 +1,4 @@
-"""The raw snapshot reader: provenance, never-modified check, expected layout (A1 step 1).
+"""The raw snapshot reader: provenance, never-modified check, expected layout.
 
 The checks that a changed file stops the build work on a copy of the real snapshot."""
 

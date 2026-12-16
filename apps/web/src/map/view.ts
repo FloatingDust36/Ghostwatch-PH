@@ -25,7 +25,7 @@ export const PLACE_TILT = { pitch: 55, bearing: -18 }
 /** The map's id, for reaching it with react-map-gl's useMap() from outside the map. */
 export const MAP_ID = 'projects'
 
-/** Flight to a chosen city or municipality (design.md motion: 2600 ms), none when motion is reduced. */
+/** Flight to a chosen city or municipality (2600 ms), none when motion is reduced. */
 export function flightDuration(): number {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 2600
 }
@@ -47,7 +47,7 @@ const mercatorY = (lat: number) =>
 
 /**
  * The MapLibre zoom at which the whole country fits a screen this size, seen from above at the
- * bearing flights land at (ADR 0017; as MapLibre's cameraForBounds would fit it). Flat and north
+ * bearing flights land at (as MapLibre's cameraForBounds would fit it). Flat and north
  * up, the country fits with a little room to spare.
  */
 export function countryZoom(width: number, height: number): number {
@@ -131,7 +131,7 @@ export function flyToArea(
   map.flyTo({
     center: at ?? camera.center,
     // Tilted, the place is foreshortened top to bottom, so it fits a little closer than flat.
-    // Then down to a whole step (design.md "Zoom scale"), so all of the place still fits.
+    // Then down to a whole step, so all of the place still fits.
     zoom: mapZoom(map, Math.floor(appZoom(map, Math.min(fit, mapZoom(map, maxZoom))) + 1e-6)),
     ...PLACE_TILT,
     duration,

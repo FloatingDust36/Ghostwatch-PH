@@ -1,4 +1,4 @@
-"""A long document is read at its start and end, and at the pages the AI asks for (A19, ADR 0083)."""
+"""A long document is read at its start and end, and at the pages the AI asks for."""
 
 import copy
 import io

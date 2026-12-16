@@ -1,4 +1,4 @@
-/* The raised "tile" surface and its pressed state (design.md: Shape and depth). */
+/* The raised "tile" surface and its pressed state. */
 
 .tile {
   background: var(--surface);

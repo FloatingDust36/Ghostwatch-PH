@@ -19,12 +19,12 @@ import { Busy } from '../components/Busy'
 
 const number = new Intl.NumberFormat('en-PH')
 
-// The one fixed outside claim on the page (ADR 0039), with its source.
+// The one fixed outside claim on the page, with its source.
 const CONTEXT_SOURCE =
   'https://gulfnews.com/world/asia/philippines/philippines-flood-control-scam-by-the-numbers-421-of-8000-are-ghost-projects-1.500300111'
 
 /**
- * The home page (ADR 0039, ADR 0044, design.md "Home page"): the deck's night watch, Filipino first.
+ * The home page: the deck's night watch, Filipino first.
  * The question, over a building seen through Ghost's magnifying glass; what the records say; what people see
  * (the newest published citizen reports); the evidence at night; how it works; what a red flag is
  * and isn't; the call to watch over it together, with the ways to take part; the footer. Every

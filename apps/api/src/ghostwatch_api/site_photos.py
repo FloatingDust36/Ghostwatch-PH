@@ -1,4 +1,4 @@
-"""The AI review of a project's photos (ADR 0069): DPWH's own geotagged photos, as the fetch read
+"""The AI review of a project's photos: DPWH's own geotagged photos, as the fetch read
 their list, reviewed by a free vision model with the whole record.
 
 The photos shown on the admin screen are exactly the ones reviewed: up to 6, the first and the
@@ -21,8 +21,8 @@ STAGES = ("mobilization", "progress", "completion")
 # DPWH's file server, where every photo's address points.
 HOST = re.compile(r"^https://s3\.transparency\.dpwh\.gov\.ph/[^\s\"'<>]+$")
 
-# Every free model that sees pictures (hard rule 8: OpenRouter's model list and a probe with a
-# picture, 2026-12-01). Any free model may answer (ADR 0058).
+# Every free model that sees pictures (OpenRouter's model list and a probe with a
+# picture, 2026-12-01). Any free model may answer.
 VISION_CHAIN = (
     ("openrouter", "google/gemma-4-31b-it:free"),
     ("openrouter", "google/gemma-4-26b-a4b-it:free"),

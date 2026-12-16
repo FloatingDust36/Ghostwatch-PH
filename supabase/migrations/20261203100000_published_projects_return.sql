@@ -1,4 +1,4 @@
--- A published project comes back when DPWH changes it again (ADR 0063): publishing keeps the
+-- A published project comes back when DPWH changes it again: publishing keeps the
 -- record it published as the project's comparison point, ahead of the map's own data (so loading
 -- new fingerprints can't undo it). A new draft starts unmarked: marks were made on the draft
 -- before it, and an AI finding or a satellite check at the same place may say something else.

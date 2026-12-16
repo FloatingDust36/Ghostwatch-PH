@@ -1,4 +1,4 @@
-/* A report's photos (design.md tokens): one row of square tiles that scrolls sideways as photos
+/* A report's photos (design tokens): one row of square tiles that scrolls sideways as photos
    are added, the add tile dashed like a drop area and the whole row's width while it is alone. */
 .picker {
   display: grid;

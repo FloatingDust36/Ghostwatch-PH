@@ -1,4 +1,4 @@
-"""Fold published projects into the map's files, once a day (A19, ADR 0081, ADR 0085).
+"""Fold published projects into the map's files, once a day.
 
 The map's files were built once, on one computer, and sit on the site. A build reads what
 administrators published since the last one from the `projects` table, rewrites only the pieces

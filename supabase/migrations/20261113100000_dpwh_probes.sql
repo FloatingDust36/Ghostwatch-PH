@@ -1,4 +1,4 @@
--- Measuring how often DPWH's API answers GhostWatch's server (A17 fetch plan, step 1; ADR 0038).
+-- Measuring how often DPWH's API answers GhostWatch's server.
 -- The API's internal probe records each try here; Supabase's scheduler calls the probe every 30
 -- minutes for a day. Staff and the public can't read it; only the API (service role) writes.
 

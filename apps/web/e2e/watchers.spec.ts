@@ -16,16 +16,12 @@ test('the watchers page asks for a watcher account', async ({ page }) => {
   await expect(page.getByRole('tablist')).toHaveCount(0)
 })
 
-test('the old /staff address forwards to /watchers, keeping what follows (ADR 0036)', async ({
-  page,
-}) => {
+test('the old /staff address forwards to /watchers, keeping what follows', async ({ page }) => {
   await page.goto('/staff?from=old#type=nothing')
   await expect(page).toHaveURL(/\/watchers\?from=old#type=nothing$/)
 })
 
-test('the home page leads to becoming a watcher, where watchers can sign in (ADR 0091)', async ({
-  page,
-}) => {
+test('the home page leads to becoming a watcher, where watchers can sign in', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('a[href="/watchers"]')).toHaveCount(0)
   await page.getByRole('link', { name: 'Become a Watcher' }).first().click()

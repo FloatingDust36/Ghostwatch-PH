@@ -1,6 +1,6 @@
 import type { Member, MemberStatus, Role } from '../api/staff'
 
-/** The Team tab's filters (ADR 0037): by status, by role, and words in the email. */
+/** The Team tab's filters: by status, by role, and words in the email. */
 export interface TeamFilter {
   status: MemberStatus | 'all'
   role: Role | 'all'

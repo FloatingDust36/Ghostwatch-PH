@@ -1,4 +1,4 @@
-"""The AI review's checks on what a model says (ADR 0051): paths into the record, and values."""
+"""The AI review's checks on what a model says: paths into the record, and values."""
 
 from ghostwatch_api.review import FIELD_MEANINGS, for_review, grounded, meanings, value_at
 from ghostwatch_core.dpwh import RAW_COLUMNS

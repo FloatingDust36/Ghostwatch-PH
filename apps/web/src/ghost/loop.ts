@@ -1,5 +1,5 @@
 /**
- * Ghost's loop (A18, ADR 0035), run by the visitor's page: send the conversation to the gateway,
+ * Ghost's loop, run by the visitor's page: send the conversation to the gateway,
  * carry out the tools it asks for with the map's own code, send their results back, and repeat
  * until Ghost replies (at most MAX_ROUNDS rounds; the gateway enforces it too).
  */
@@ -42,7 +42,7 @@ export interface GhostStepTaken {
   details?: string[]
   /** How long it took (ms). */
   ms?: number
-  /** The projects a listing or search found, for the panel to show as rows (A22). */
+  /** The projects a listing or search found, for the panel to show as rows. */
   projects?: ListedProject[]
   /** Above those rows, by code: how many are shown of how many ('Showing 5 of 9,057 …'). */
   projectsNote?: string

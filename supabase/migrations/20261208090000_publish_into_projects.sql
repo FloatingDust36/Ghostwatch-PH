@@ -1,5 +1,5 @@
--- Publishing writes the `projects` row instead of published_projects and published_records (A19,
--- ADR 0079). A project published from the admin screen keeps its card entry and DPWH's record in
+-- Publishing writes the `projects` row instead of published_projects and published_records. A
+-- project published from the admin screen keeps its card entry and DPWH's record in
 -- the row, and takes the next free position in the map's files if it has none. The map's point
 -- values (award, red_flags, band, ...) of such a project are filled in by the map's build, which
 -- reads the entry; until then the browser merges the entry over the map's files.

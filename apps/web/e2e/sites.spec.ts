@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Where a project is built comes from its sites; the office that handles it is on the card
-// (ADR 0015, 0020). Examples are real projects from the published snapshot.
+// Where a project is built comes from its sites; the office that handles it is on the card.
+// Examples are real projects from the published snapshot.
 // City level (levels.ts): the summary and the badge are about Malolos City.
 const MALOLOS = '/map?lat=14.8433&lng=120.8114&zoom=6&pitch=55&bearing=-18'
 

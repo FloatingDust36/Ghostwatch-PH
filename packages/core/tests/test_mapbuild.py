@@ -1,5 +1,5 @@
 """Folding published projects into the map's files rewrites only the pieces they touch, and the
-result is the files a full build of the same projects would give (A19, acceptance 5a)."""
+result is the files a full build of the same projects would give."""
 
 import gzip
 import json

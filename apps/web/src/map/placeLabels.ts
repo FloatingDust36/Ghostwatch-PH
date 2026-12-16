@@ -3,7 +3,7 @@ import type { Level } from './levels'
 import { municipalityName, provinceName } from './places'
 
 /**
- * The names of the places of the level the map is on (ADR 0040): regions at the country and
+ * The names of the places of the level the map is on: regions at the country and
  * region levels, then provinces, cities and municipalities, and barangays. From PSA's names, at
  * the centers our own borders give, so a name never disagrees with a border. Bigger places win
  * where names would overlap (priority).

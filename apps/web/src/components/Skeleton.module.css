@@ -1,4 +1,4 @@
-/* Loading placeholders (design.md tokens): tiles in the content's shape, their lines shimmering
+/* Loading placeholders (design tokens): tiles in the content's shape, their lines shimmering
    slowly from left to right. Still, with motion reduced. */
 .skeleton {
   display: grid;

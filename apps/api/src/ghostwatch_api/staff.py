@@ -1,5 +1,5 @@
 """Staff endpoints: the moderation queue, a report as sent, publish or not, staff management, and
-the audit log. Spec: docs/specs/A12-B8-reports.md (4, 5, 7, 9). Every action is audited by the
+the audit log. Every action is audited by the
 database function that performs it.
 """
 
@@ -19,7 +19,7 @@ PUBLISHED = "report-photos"
 # Where an invited staff member lands to set their password (the web app's staff page).
 STAFF_PAGE = os.environ.get("GHOSTWATCH_STAFF_URL", "http://127.0.0.1:5173/watchers")
 
-# What the reporter is told when a report isn't published (spec 5).
+# What the reporter is told when a report isn't published.
 REASONS = {
     "names_person": "It names or shows a private person.",
     "not_public_works": "It isn’t about a public works project.",
@@ -28,7 +28,7 @@ REASONS = {
 }
 
 
-# The audit log's filters (spec 7): each kind is the actions it shows.
+# The audit log's filters: each kind is the actions it shows.
 AuditKind = Literal["everything", "reports", "projects", "team", "sign_ins"]
 AUDIT_KINDS: dict[str, list[str]] = {
     "reports": ["open_report", "publish_report", "reject_report"],

@@ -1,4 +1,4 @@
--- Ghost's daily counts (A18, ADR 0035): no conversation is stored, only how many turns, tool calls,
+-- Ghost's daily counts: no conversation is stored, only how many turns, tool calls,
 -- corrected and refused replies, and busy answers there were each day, for the evaluation.
 create table ghost_counts (
   day date primary key default current_date,

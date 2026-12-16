@@ -1,5 +1,5 @@
-"""The build that folds published projects into the map's files, from the admin screen's button
-(A19, ADR 0081), against the test schema and its `map-test` bucket."""
+"""The build that folds published projects into the map's files, from the admin screen's button,
+against the test schema and its `map-test` bucket."""
 
 import datetime as dt
 import json

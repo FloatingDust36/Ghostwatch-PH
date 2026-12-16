@@ -1,4 +1,4 @@
-"""Ghost's gateway (spec: docs/specs/A18-ghost-guide.md; ADR 0035). The AI is a stand-in here (no
+"""Ghost's gateway. The AI is a stand-in here (no
 request uses the free quota); the evaluation runs the real models."""
 
 import json

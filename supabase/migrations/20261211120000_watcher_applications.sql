@@ -1,4 +1,4 @@
--- Applications to be a watcher (A23, ADR 0091). Anyone can apply; only the API reads or writes,
+-- Applications to be a watcher. Anyone can apply; only the API reads or writes,
 -- and an administrator decides. An application is personal data: nothing here is public.
 --
 -- No schema is named: the same SQL builds the test schema.

@@ -1,4 +1,4 @@
-"""Suggesting a report's project by plain rules (ADR 0027), on the real published projects."""
+"""Suggesting a report's project by plain rules, on the real published projects."""
 
 import pytest
 from ghostwatch_api.matching import match, words

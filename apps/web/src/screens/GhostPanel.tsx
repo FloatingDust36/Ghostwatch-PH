@@ -24,7 +24,7 @@ const WAKING_AFTER = 6000 // ms without an answer: the API may be waking up (Ren
 
 /**
  * The round button that opens Ghost (bottom right of the map), with the line Ghost is saying
- * above it (A21). Clicking a line opens Ghost's panel, and asks the question the line points to.
+ * above it. Clicking a line opens Ghost's panel, and asks the question the line points to.
  */
 export function GhostButton({
   open,
@@ -365,7 +365,7 @@ function Trail({ steps, open: startOpen }: { steps: GhostStepTaken[]; open: bool
 }
 
 /**
- * Ghost's chat panel (A18): the conversation, each answer's steps, suggested first questions, and
+ * Ghost's chat panel: the conversation, each answer's steps, suggested first questions, and
  * the privacy note. The page runs Ghost's loop; `deps` gives it the gateway and the map.
  */
 export function GhostPanel({

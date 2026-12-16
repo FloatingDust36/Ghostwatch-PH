@@ -4,8 +4,8 @@ import { supabase } from './supabase'
 
 /**
  * What GhostWatch's processing found in a published project, as a watcher accepted it: the AI's
- * review of the record, of DPWH's photos, and of its documents (ADR 0072). Public (only accepted
- * findings are ever published), and shown on the project's card as AI Findings (ADR 0096).
+ * review of the record, of DPWH's photos, and of its documents. Public (only accepted
+ * findings are ever published), and shown on the project's card as AI Findings.
  */
 export interface ProcessingReport {
   contract_id: string

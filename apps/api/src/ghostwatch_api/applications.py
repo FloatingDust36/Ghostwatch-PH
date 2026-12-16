@@ -1,4 +1,4 @@
-"""Applications to be a watcher (A23, ADR 0091): anyone applies and checks on it with a code; an
+"""Applications to be a watcher: anyone applies and checks on it with a code; an
 administrator approves (the usual invite, as a reviewer) or declines (with a reason, shown to
 the applicant when they check their code).
 An application is personal data: only administrators read it.
@@ -116,7 +116,7 @@ def add_application_routes(app: FastAPI, db: Supabase, pepper: bytes) -> None:
 
     @app.post("/staff/applications/{application_id}/approve")
     def approve(application_id: int, request: Request) -> dict:
-        """Invite the applicant by email as a reviewer (ADR 0037)."""
+        """Invite the applicant by email as a reviewer."""
         me = staff_member(db, request, need="administrator")
         email = waiting_application(application_id)["email"]
         if any(m["email"] == email for m in db.rpc("list_staff", {})):

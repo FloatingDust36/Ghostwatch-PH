@@ -1,4 +1,4 @@
--- Reports no longer carry a kind of problem (ADR 0042), step 1 of 2: the functions are rebuilt
+-- Reports no longer carry a kind of problem, step 1 of 2: the functions are rebuilt
 -- without it. The old submit_report (with p_kind) stays until the API that calls it is replaced;
 -- 20261114110000_drop_report_kind.sql then removes it and the columns.
 

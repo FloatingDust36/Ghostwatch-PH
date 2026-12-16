@@ -289,7 +289,7 @@ function Sources({
   const [received, setReceived] = useState<Received>({ state: 'idle' })
   const id = useId()
   // A project fetched from DPWH's API was published from the admin screen, and DPWH's answer is
-  // public with it (ADR 0077); the published files' copy would be an older record.
+  // public with it; the published files' copy would be an older record.
   const fromApi = project.source.startsWith('api.transparency.dpwh.gov.ph')
   const loader = sourceRecord ?? (fromApi ? publishedRecord : loadSourceRecord)
   // A project an administrator published says when that was; the retrieval date stays in its data.
@@ -389,7 +389,7 @@ export interface CardFindings {
 }
 
 /** The card's full record, opened a section at a time: the rules' red flags first, then what the
- *  AI found, kept apart from them (ADR 0096). */
+ *  AI found, kept apart from them. */
 export function CardDetails({
   project,
   sites = [],

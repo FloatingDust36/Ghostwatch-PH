@@ -1,4 +1,4 @@
-"""A project's position in the map's files is fixed when it is first given (spec A19, 7a)."""
+"""A project's position in the map's files is fixed when it is first given."""
 
 import json
 

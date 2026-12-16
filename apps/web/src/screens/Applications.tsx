@@ -16,7 +16,7 @@ import form from './ReportScreen.module.css'
 import styles from './TeamTab.module.css'
 
 /**
- * Applications to be a watcher (A23), at the top of the Team tab: the waiting ones, each approved
+ * Applications to be a watcher, at the top of the Team tab: the waiting ones, each approved
  * (they are emailed a link to set their password) or declined with a reason (shown to them by
  * their code), and the decided
  * ones on request.

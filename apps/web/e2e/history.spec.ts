@@ -22,7 +22,7 @@ const admin = {
 
 async function throwawayAdmin(): Promise<{ id: string; email: string; password: string }> {
   const email = `gw-e2e-admin-${randomBytes(4).toString('hex')}@example.com`
-  // Random, and meeting the password rules (ADR 0036): a capital, a small letter, a number, a symbol.
+  // Random, and meeting the password rules: a capital, a small letter, a number, a symbol.
   const password = `Gw#${randomBytes(18).toString('base64url')}9a`
   const user = await fetch(`${SUPABASE}/auth/v1/admin/users`, {
     method: 'POST',

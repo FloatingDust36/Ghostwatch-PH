@@ -1,6 +1,6 @@
 /**
  * DPWH writes a project's description in capitals, and cuts long ones off with "…". These make
- * one readable as a title, by rule (A22): never by a model.
+ * one readable as a title, by rule: never by a model.
  */
 
 const SMALL_WORDS = new Set([

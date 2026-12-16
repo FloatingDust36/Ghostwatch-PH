@@ -1,8 +1,7 @@
-"""Admin screen endpoints for importing, running, reviewing, and publishing projects (A17,
-docs/specs/A17-import-run-publish.md). Administrators run, upload documents, review,
+"""Admin screen endpoints for importing, running, reviewing, and publishing projects. Administrators
+run, upload documents, review,
 and publish projects (fetched by the browser tool: fetching.py). Every action is audited by the
-database function that performs it. Runs are driven by an administrator's open page (runs.py,
-ADR 0031).
+database function that performs it. Runs are driven by an administrator's open page (runs.py).
 """
 
 import datetime as dt
@@ -40,7 +39,7 @@ class Review(BaseModel):
 def _review_keys(draft: dict | None) -> list[str]:
     """What a person marks in a draft, keyed as the review screen keys it: the AI's findings in
     the documents, on the record, and in the photos. The red flags come from fixed rules
-    and are not marked (ADR 0068)."""
+    and are not marked."""
     draft = draft or {}
     record = (draft.get("entry") or {}).get("record") or {}
 
@@ -118,7 +117,7 @@ def import_answer(
 
 def answer_behind(db: Supabase, contract_id: str) -> str | None:
     """DPWH's answer the draft was built from, exactly as received: public with the project when
-    it is published (ADR 0077). None if no fetched answer is kept."""
+    it is published. None if no fetched answer is kept."""
     listed = db.select(
         "project_work", {"contract_id": f"eq.{contract_id}", "select": "import_id,draft"}
     )
@@ -151,7 +150,7 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
 
     @app.post("/staff/projects/run")
     def run(body: ContractIds, request: Request) -> dict:
-        """Queue the ticked projects; an administrator's open page runs them (spec 4)."""
+        """Queue the ticked projects; an administrator's open page runs them."""
         me = staff_member(db, request, need="administrator")
         queued = db.rpc("queue_runs", {"p_actor": me.user_id, "p_ids": _ids(body)})
         return {"queued": queued}
@@ -202,7 +201,7 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
 
     @app.post("/staff/projects/{contract_id}/reviews")
     def review(contract_id: str, body: Review, request: Request) -> dict:
-        """A red flag's status, set by any staff member (spec 6)."""
+        """A red flag's status, set by any staff member."""
         me = staff_member(db, request, need="administrator")
         db.rpc(
             "review_flag",
@@ -218,7 +217,7 @@ def add_working_routes(app: FastAPI, db: Supabase) -> None:
 
     @app.post("/staff/projects/{contract_id}/publish")
     def publish(contract_id: str, request: Request) -> dict:
-        """The draft goes public: the map, the table, the card, the document check (spec 7)."""
+        """The draft goes public: the map, the table, the card, the document check."""
         me = staff_member(db, request, need="administrator")
         contract_id = contract_id.upper()
         if not CONTRACT_ID.match(contract_id):

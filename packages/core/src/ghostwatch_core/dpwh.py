@@ -1,4 +1,4 @@
-"""A project as DPWH's Transparency API returns it, and as the ledger reads it (A17, ADR 0023).
+"""A project as DPWH's Transparency API returns it, and as the ledger reads it.
 
 `https://api.transparency.dpwh.gov.ph/projects/{contractId}` answers
 `{"status": 200, "code": "SUCCESS", "data": {...}}` with nested `location`, `procurement`,
@@ -6,8 +6,8 @@
 BetterGov export of the same API), so an imported record is flattened into exactly those columns.
 
 The fingerprint tells whether an imported record differs from the current data. Every value is
-compared exactly as recorded, with no rounding, and the document links are compared too (ADR
-0062). It leaves out only what changes without the project changing: the photo counts and the
+compared exactly as recorded, with no rounding, and the document links are compared too. It leaves
+out only what changes without the project changing: the photo counts and the
 livestream fields.
 """
 
@@ -186,7 +186,7 @@ FILLED = (
 
 def data_gaps(record: dict) -> list[dict]:
     """What DPWH's record (flattened) leaves empty, zero, or never marked, each by its field, in
-    plain words. `flag` names the red flag a gap raises (ADR 0069): a field DPWH normally fills on
+    plain words. `flag` names the red flag a gap raises: a field DPWH normally fills on
     a started project (`missing_data`), or no photos on a started project of 2020 or later
     (`no_photos`). The others, fields DPWH never fills or a project not yet started, raise none."""
     gaps: list[dict] = []
@@ -279,7 +279,7 @@ SUMMARY_LEFT_OUT = {
 
 def summary_fingerprint(summary: dict) -> str:
     """A project's list summary, written one way and hashed: a fetch fetches the project whole
-    only when this differs from the last one seen (ADR 0050)."""
+    only when this differs from the last one seen."""
     kept = {k: _normal(v, k) for k, v in sorted(summary.items()) if k not in SUMMARY_LEFT_OUT}
     text = json.dumps(kept, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()

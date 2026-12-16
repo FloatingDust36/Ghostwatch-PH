@@ -1,5 +1,5 @@
 """Load the current data's projects into Supabase's `projects` and `project_sites`, every one as
-published (A19, ADR 0079): the fixed position, the published values the map's point files hold, the
+published: the fixed position, the published values the map's point files hold, the
 description, and the fingerprint and retrieval date of the record the data came from. Reads the
 latest published map files (data/public/vN/) and the raw file they were built from.
 

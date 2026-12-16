@@ -2,7 +2,7 @@
 
 The browser sends the Supabase access token; the API checks its signature against the project's
 public keys (no secret needed), then looks the person up in the staff table. Roles are never taken
-from the token or the browser (A12).
+from the token or the browser.
 """
 
 from dataclasses import dataclass

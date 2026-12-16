@@ -1,12 +1,11 @@
-"""Running a project, one step per request, driven by an administrator's open page (A17 step 4,
-ADR 0031). The page takes the next run, then asks what to do next until the run is finished:
+"""Running a project, one step per request, driven by an administrator's open page. The page takes
+the next run, then asks what to do next until the run is finished:
 
-- *record*: the ledger's checks on the imported record (A1), or the record as the map has it;
-- *review*: the AI's review of the whole record, beyond the rules' checks (ADR 0051);
-- *photos*: DPWH's photos of the project, loaded by the page and reviewed by a vision model
-  (ADR 0069);
-- *document*: each linked document (A14), reviewed by a vision model from its pages and their
-  text (ADR 0070). A scan is answered with its page count; the page asks for each page as a
+- *record*: the ledger's checks on the imported record, or the record as the map has it;
+- *review*: the AI's review of the whole record, beyond the rules' checks;
+- *photos*: DPWH's photos of the project, loaded by the page and reviewed by a vision model;
+- *document*: each linked document, reviewed by a vision model from its pages and their
+  text. A scan is answered with its page count; the page asks for each page as a
   picture, reads it with OCR in the browser, and sends the text back;
 - *finish*: the draft card.
 
@@ -188,7 +187,7 @@ class Runner:
                 return {"step": "document", "doc_type": doc_type}
         return {"step": "finish"}
 
-    # --- step 1b: the AI's review of the record (ADR 0051) -----------------------------------
+    # --- step 1b: the AI's review of the record -----------------------------------
 
     def review_record(self, run: dict) -> None:
         work = run["work"]
@@ -219,7 +218,7 @@ class Runner:
         self.record(run, "AI review of the record", "warning" if findings else "done",
                     summary[:500], {"findings": findings} | took)  # fmt: skip
 
-    # --- step 1c: the review of DPWH's photos (ADR 0069) -----------------------------------
+    # --- step 1c: the review of DPWH's photos -----------------------------------
 
     def review_photos(self, run: dict, pictures: list[bytes]) -> None:
         work = run["work"]
@@ -318,7 +317,7 @@ class Runner:
         run["work"] = {
             "record_done": True,
             "record": card,
-            # which of DPWH's answers the draft is built from: public with it (ADR 0077)
+            # which of DPWH's answers the draft is built from: public with it
             "record_sha256": run["import_sha256"],
             "documents_done": [],
         }
@@ -332,7 +331,7 @@ class Runner:
 
     @staticmethod
     def _raw(run: dict, folder: Path) -> RawSnapshot:
-        """The imported record as a one-row raw table, with its provenance (B9)."""
+        """The imported record as a one-row raw table, with its provenance."""
         record = run["record"]
         reason = record.get("nysReason")
         row = record | {"nysReason": json.loads(reason) if isinstance(reason, str) else reason}
@@ -373,7 +372,7 @@ class Runner:
 
     def _source(self, run: dict, doc_type: str) -> tuple[str, str | None]:
         """("uploaded" | "link" | "blocked" | "none", the address it is read from). A blocked
-        link is said to be blocked: no other copy is read in its place (ADR 0068)."""
+        link is said to be blocked: no other copy is read in its place."""
         url = run["work"]["record"].get(f"{doc_type}_url")
         if doc_type in run["uploaded_documents"]:
             return "uploaded", url
@@ -481,8 +480,8 @@ class Runner:
         self, run: dict, doc_type: str, texts: list[str], text_source: str, known: dict,
         lines: list[list[dict]] | None = None, plan: list[int] | None = None,
     ) -> None:  # fmt: skip
-        """The AI's review of the document: the pages to read as pictures, with their text (ADR
-        0070, 0083). `plan` is those pages' places in the document (from 0), all of it by default;
+        """The AI's review of the document: the pages to read as pictures, with their text. `plan`
+        is those pages' places in the document (from 0), all of it by default;
         `lines` is where the OCR read each line (the PDF's own text is placed here). A long
         document is read at its start and end first; the AI may ask for pages from the rest,
         which are read in a second round within the page budget."""

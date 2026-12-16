@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
- * When Ghost speaks, and what it says (A21). Every line is fixed text written for the site; none
+ * When Ghost speaks, and what it says. Every line is fixed text written for the site; none
  * comes from an AI, and none says anything about a person or a project's worth.
  */
 export interface Line {

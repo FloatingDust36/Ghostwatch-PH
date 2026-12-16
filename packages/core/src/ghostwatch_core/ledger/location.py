@@ -1,11 +1,11 @@
-"""Where each project is (A1 step 7): every region and province its components are placed in, and
+"""Where each project is: every region and province its components are placed in, and
 how it was located. The handling office (`office_region`, `office`) is never used: it says who
-handles the project, not where it is built (ADR 0015).
+handles the project, not where it is built.
 
 `location_method`:
 - `coordinates`: at least one component placed from its `components[].coordinates.latitude` /
-  `.longitude` (on land, or in the water within 15 km at the nearest barangay, ADR 0021; far
-  offshore counts at its labels, ADR 0024);
+  `.longitude` (on land, or in the water within 15 km at the nearest barangay; far
+  offshore counts at its labels);
 - `labels`: none placed from coordinates, at least one from `components[].province` /
   `components[].region`;
 - `none`: no component placed anywhere (including projects with no components).

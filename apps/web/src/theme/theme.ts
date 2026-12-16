@@ -2,7 +2,7 @@ export type Theme = 'light' | 'dark'
 
 export const THEME_STORAGE_KEY = 'gw-theme'
 
-/** A remembered choice wins; otherwise the night look, GhostWatch's own (ADR 0044). Mirrored by the
+/** A remembered choice wins; otherwise the night look, GhostWatch's own. Mirrored by the
  * inline script in index.html. */
 export function resolveTheme(stored: string | null): Theme {
   return stored === 'light' ? 'light' : 'dark'

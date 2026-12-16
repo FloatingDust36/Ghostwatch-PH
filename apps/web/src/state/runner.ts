@@ -3,7 +3,7 @@ import { StaffError, type RunNext, type StaffApi } from '../api/staff'
 import { documentName } from '../format/redFlags'
 
 /**
- * An administrator's open Projects page runs the queued projects (A17, ADR 0031): it takes the
+ * An administrator's open Projects page runs the queued projects: it takes the
  * next run, follows the API's steps until it is done, and reads scanned pages with OCR in the
  * browser. Nothing runs anywhere else: with no administrator's page open, runs wait.
  */

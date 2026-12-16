@@ -1,4 +1,4 @@
--- What broke in the API, kept here and sent to no one else (ADR 0098). The row carries nothing
+-- What broke in the API, kept here and sent to no one else. The row carries nothing
 -- read from the request: no body, no form fields, no query string, no headers, no network
 -- address. A stack trace holds the code's own lines, not the values that passed through them.
 --

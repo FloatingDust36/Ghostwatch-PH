@@ -1,4 +1,4 @@
-"""Reading the official places build (ADR 0016) into what the ledger's checks need: the barangay
+"""Reading the official places build into what the ledger's checks need: the barangay
 shapes, and each city's geographic province. The checks themselves are in packages/core."""
 
 from pathlib import Path

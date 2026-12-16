@@ -1,4 +1,4 @@
-"""A published finding keeps the document it rests on (A19, ADR 0079 decision 9, ADR 0082).
+"""A published finding keeps the document it rests on.
 
 When a project is published, each document with an accepted finding is copied into Storage: one
 copy for each document, replaced when a newer one is published, and dropped when no finding of it

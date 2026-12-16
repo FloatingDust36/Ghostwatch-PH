@@ -1,4 +1,4 @@
-"""The record's red flags (A1 step 6), checked on the real ledger."""
+"""The record's red flags, checked on the real ledger."""
 
 import pytest
 
@@ -127,7 +127,6 @@ def test_price_and_competition(ledger):
 
 def test_counts(ledger):
     _, report = ledger
-    # Spec criterion 16
     assert report["red_flags"] == {
         "no_components": 6_791,
         "no_coordinates": 32_519,

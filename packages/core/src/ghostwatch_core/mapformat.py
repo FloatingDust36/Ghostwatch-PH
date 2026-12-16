@@ -1,4 +1,4 @@
-"""The public data format: constants, writer, and reader. Spec: docs/public-data.md.
+"""The public data format: constants, writer, and reader.
 
 The web app reads these files (apps/web/src/data/). Change both sides together and bump
 FORMAT_VERSION.
@@ -30,12 +30,12 @@ CHUNK_SIZE = 500
 # Each project's record exactly as the source holds it (a card's Sources), CHUNK_SIZE a file
 # like details/, gzip-compressed: read only when someone opens it.
 SOURCE_RECORDS = "source-records"
-# Project descriptions per file, so each stays well under the site host's 25 MiB (ADR 0032).
+# Project descriptions per file, so each stays well under the site host's 25 MiB.
 DESCRIPTION_PART_LINES = 100_000
 
 # The ledger's red flag codes; bit k of projects.bin's red_flags is RED_FLAGS[k].
 RED_FLAGS = list(CODES)
-# Where a site's pin is (sites.bin water), from the ledger's components[].placed_by (ADR 0021, 0024).
+# Where a site's pin is (sites.bin water), from the ledger's components[].placed_by.
 WATER = ["land", "municipal_waters", "far_offshore"]
 NO_PIN = 255
 

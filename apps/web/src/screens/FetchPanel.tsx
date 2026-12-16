@@ -87,7 +87,7 @@ function Line({ line, now }: { line: Activity; now: number }) {
 }
 
 /**
- * Fetching from DPWH, one button (ADR 0054), with everything it does in view: the request being
+ * Fetching from DPWH, one button, with everything it does in view: the request being
  * asked and the wait before the next one (a bar that fills across each 2 seconds), a live feed of
  * every project checked and what came of it, and the counts: the page being worked, how many of
  * its projects are dealt with, and how many are new and changed. The numbers are the running

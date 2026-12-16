@@ -10,7 +10,7 @@ import styles from './TeamTab.module.css'
 import { Notice } from '../components/Notice'
 
 /**
- * The Team tab (administrators; ADR 0037, 0094): on the left the members, active or with access
+ * The Team tab (administrators): on the left the members, active or with access
  * removed, filtered by status and role and searched by email; on the right the applications to
  * join them.
  */

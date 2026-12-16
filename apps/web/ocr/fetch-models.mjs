@@ -1,4 +1,4 @@
-// Fetches the OCR models the admin screen reads scanned documents with (A17, ADR 0031) into
+// Fetches the OCR models the admin screen reads scanned documents with into
 // public/ocr/models/, where the website serves them. Run once, and before each build:
 //
 //   pnpm --dir apps/web ocr-models
@@ -6,7 +6,7 @@
 // PaddleOCR's v6 small text detection and recognition models, its character list, and its page
 // rotation model (Apache-2.0), as converted to ONNX by the eSearch-OCR project. Each download is
 // checked against the SHA-256 it had when it was tested (2026-11-09); a changed file stops here.
-// The files are not committed (hard rule 5): public/ocr/ is gitignored.
+// The files are not committed: public/ocr/ is gitignored.
 
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'

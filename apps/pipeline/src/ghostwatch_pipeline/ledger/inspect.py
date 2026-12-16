@@ -1,4 +1,4 @@
-"""Look at one project in the latest ledger snapshot, to check it by hand (A1 step 9):
+"""Look at one project in the latest ledger snapshot, to check it by hand:
 
     uv run --package ghostwatch-pipeline python -m ghostwatch_pipeline.ledger.inspect 24MC0100
 

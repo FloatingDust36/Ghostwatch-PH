@@ -1,5 +1,5 @@
 """The API's tests run against the real Supabase project, in its `test` schema and the buckets'
-`test/` folder, never the public tables (docs/plans/2026-11-08-reports.md). Each run starts from
+`test/` folder, never the public tables. Each run starts from
 an empty test schema and no test photos, and leaves its own behind for the browser tests.
 """
 
@@ -21,8 +21,8 @@ from ghostwatch_api.supabase import Supabase
 
 PUBLISHED = "report-photos"
 
-# DPWH's real response for 24MC0100, saved from DPWH's site in a browser (A17's import path; not
-# committed, hard rule 5). Tests that import a project use it.
+# DPWH's real response for 24MC0100, saved from DPWH's site in a browser (not committed). Tests that
+# import a project use it.
 DPWH_RESPONSE = (
     Path(__file__).parents[3] / "data" / "raw" / "dpwh-api" / "2026-11-09" / "24MC0100.json"
 )
@@ -307,7 +307,7 @@ def db() -> Supabase:
 @pytest.fixture
 def seed_published(db):
     """Make `contract_id` a published project of the map's data, with this fingerprint as the one
-    its record was published with: a fetched record is judged against it (A19)."""
+    its record was published with: a fetched record is judged against it."""
 
     def seed(contract_id: str, fingerprint: str) -> None:
         now = dt.datetime.now(dt.UTC).isoformat()
@@ -335,7 +335,7 @@ def seed_published(db):
 
 @pytest.fixture(autouse=True)
 def no_email(db, monkeypatch) -> list[str]:
-    """Tests never send email (ADR 0037): an invite creates the account as Supabase would,
+    """Tests never send email: an invite creates the account as Supabase would,
     without mailing it. Returns the addresses that would have been emailed."""
     sent: list[str] = []
 
@@ -386,7 +386,7 @@ def accounts(db):
     ids: dict[str, str] = {}
     for name in ("reviewer", "administrator", "outsider"):
         email = f"gw-test-{name}-{secrets.token_hex(4)}@example.com"
-        # Random, and meeting the password rules (ADR 0036): a capital, a small letter, a number,
+        # Random, and meeting the password rules: a capital, a small letter, a number,
         # and a symbol.
         password = f"Gw#{secrets.token_urlsafe(18)}9a"
         user = db.client.post(

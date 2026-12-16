@@ -1,6 +1,6 @@
 """Where contract documents may be fetched from: only PDF links on dcs.infrawatch.ph.
-www.dpwh.gov.ph and archive.dpwh.gov.ph sit behind bot protection and are never fetched (hard
-rule 1, A14 spec decision 1); some dcs links are ZIP bundles of bid documents and plans, skipped."""
+www.dpwh.gov.ph and archive.dpwh.gov.ph sit behind bot protection and are never fetched; some dcs
+links are ZIP bundles of bid documents and plans, skipped."""
 
 from dataclasses import dataclass
 

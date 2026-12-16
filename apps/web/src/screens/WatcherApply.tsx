@@ -53,7 +53,7 @@ function missing({ name, email, place, reason }: NewApplication): string | null 
 }
 
 /**
- * Becoming a watcher (A23, ADR 0091): what a watcher does, the application, and its status by
+ * Becoming a watcher: what a watcher does, the application, and its status by
  * code. Watchers who already have an account sign in from here.
  */
 export function WatcherApply() {

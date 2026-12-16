@@ -22,7 +22,7 @@ let pending: Promise<PublicData> | undefined
 
 /**
  * The app's one copy of the public data, opened on first use, with the projects administrators
- * published from the admin screen merged in (ADR 0029). A failure is kept (so the screen
+ * published from the admin screen merged in. A failure is kept (so the screen
  * can show it, instead of React retrying in a loop) until retryPublicData() clears it.
  */
 export function loadPublicData(): Promise<PublicData> {

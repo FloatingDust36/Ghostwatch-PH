@@ -1,4 +1,4 @@
--- The review state of a project in progress is `project_work` (A19, ADR 0079): the fetched record,
+-- The review state of a project in progress is `project_work`: the fetched record,
 -- its draft, what changed, its photos and its run state, one row per project. What was published
 -- (the fingerprint, DPWH's record) is read from `projects`, not kept twice.
 

@@ -1,4 +1,4 @@
--- Runs driven by an administrator's page, step by step through the API (A17, ADR 0031). Each run
+-- Runs driven by an administrator's page, step by step through the API. Each run
 -- keeps its progress (`work`), so any administrator's page can carry on a run left halfway; a
 -- run nobody has touched for 90 seconds is taken up again. Steps are numbered as they come.
 

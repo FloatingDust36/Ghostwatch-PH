@@ -23,7 +23,7 @@ import track from './TrackScreen.module.css'
 /** Statuses still waiting for a reviewer. */
 const OPEN: ReportStatus[] = ['received', 'under_review']
 
-/** How often the page checks again while it is open (ADR 0047's round, plan item 17). */
+/** How often the page checks again while it is open. */
 const CHECK_EVERY_MS = 5_000
 
 const same = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase()
@@ -34,7 +34,7 @@ type Known = Map<string, TrackedReport | null>
 /**
  * Follow reports by their tracking codes: "My Reports" lists the codes sent from this browser
  * with their status, kept up to date while the page is open; one opens below with its history
- * and, once published, a way to see it on the map. Spec: docs/specs/A12-B8-reports.md (3).
+ * and, once published, a way to see it on the map.
  */
 export function TrackScreen() {
   const { theme, toggle } = useTheme()

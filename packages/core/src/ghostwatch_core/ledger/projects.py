@@ -1,5 +1,5 @@
-"""The projects table: one row per contract (A1 step 2). Where each project is built joins it in
-step 7; the spec lists every column (docs/specs/A1-project-ledger.md).
+"""The projects table: one row per contract. Where each project is built is added by
+location.py.
 
 The raw snapshot writes money and most dates as text, in several formats; they are parsed here, and
 anything that looks like a value but doesn't parse is counted, never silently dropped.
@@ -85,17 +85,17 @@ def build_projects(con: duckdb.DuckDBPyConnection) -> dict:
             startDate as start_date,
             completionDate as completion_date,
             expiryDate as expiry_date,
-            -- Progress, as recorded (a handful are negative; kept, for A3 to judge)
+            -- Progress, as recorded (a handful are negative; kept as recorded)
             progress,
-            -- Contractor, raw: the text, and every ID in it with its revoked mark (A2 resolves
-            -- who they are)
+            -- Contractor, raw: the text, and every ID in it with its revoked mark (not resolved
+            -- to a company here)
             {blank("contractor")} as contractor_raw,
             list_transform(
                 regexp_extract_all(contractor, '{CONTRACTOR_ID}', 0),
                 m -> {{'id': regexp_extract(m, '{CONTRACTOR_ID}', 2),
                        'revoked': contains(m, '[REVOKED]')}}
             ) as contractor_ids,
-            -- Handling office: who handles the project, never where it is built (ADR 0015)
+            -- Handling office: who handles the project, never where it is built
             {blank("region")} as office_region,
             {blank("province")} as office,
             -- Documents

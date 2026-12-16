@@ -1,4 +1,4 @@
--- Fetching from DPWH in an administrator's own browser (ADR 0050): a tool on DPWH's API page
+-- Fetching from DPWH in an administrator's own browser: a tool on DPWH's API page
 -- reads the project list politely and sends it here with a fetch key. Each list page is compared
 -- with the summaries seen before; new and changed projects are then fetched whole and imported.
 

@@ -16,7 +16,7 @@ const LATEST = 2
 
 /**
  * The comments under a post, and the box to write one. A new comment doesn't join them: it waits
- * for a watcher to publish it (ADR 0074).
+ * for a watcher to publish it.
  */
 export function Comments({ target, comments }: { target: CommentTarget; comments: Comment[] }) {
   const id = useId()

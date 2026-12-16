@@ -59,7 +59,7 @@ describe.skipIf(!hasRealData)('summarize, on real areas', () => {
   it('counts each project once, with its whole contract value (Malolos City)', () => {
     const s = summarize(data.projects, data.sites, malolos, null)
     expect(s.projects).toBe(396)
-    expect(s.flagged).toBe(224) // with any red flag (ADR 0041)
+    expect(s.flagged).toBe(224) // with any red flag
     expect(s.contracts).toBeCloseTo(12_165_676_870.625, 0)
     expect(s.unpinned).toEqual([]) // a city or municipality only counts sites placed by their pins
   })

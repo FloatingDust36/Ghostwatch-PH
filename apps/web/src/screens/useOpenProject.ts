@@ -286,7 +286,7 @@ export interface OffMapPlace {
 }
 
 /**
- * For a project with no pin: the province its first component's labels name (ADR 0020), or else
+ * For a project with no pin: the province its first component's labels name, or else
  * the region, or null when its labels name neither (or it has no components).
  */
 export function offMapPlace(

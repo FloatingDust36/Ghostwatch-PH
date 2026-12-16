@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import styles from './AccountMenu.module.css'
 
 /**
- * The signed-in watcher's menu (ADR 0037): a round button with their initial opens their role,
+ * The signed-in watcher's menu: a round button with their initial opens their role,
  * the email they're signed in as, Change password, and Sign out. Keyboard: Enter or the arrow
  * keys open it, arrows move between items, Escape closes it.
  */

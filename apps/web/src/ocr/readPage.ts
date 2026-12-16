@@ -2,14 +2,14 @@ import { init, type initType } from 'esearch-ocr'
 import { onPage, type PageLine } from './positions'
 
 /**
- * Reading a scanned page in the admin's browser (A17, ADR 0031): PaddleOCR's models (v6 small,
+ * Reading a scanned page in the admin's browser: PaddleOCR's models (v6 small,
  * and its page-rotation model) run by ONNX Runtime inside the web page. Nothing is installed:
  * the models are files of the website (`public/ocr/`, fetched by `pnpm ocr-models`), loaded the
  * first time a scan is read and kept by the browser after that.
  *
  * On the graphics chip (WebGPU) where the browser supports it through JSPI (recent Chrome and
  * Edge), about 5–6 s a page; otherwise on the processor (WebAssembly), slower. Each engine file
- * stays under the site host's 25 MiB a file (ADR 0032); the other WebGPU build doesn't.
+ * stays under the site host's 25 MiB a file; the other WebGPU build doesn't.
  */
 const MODELS = '/ocr/models/'
 

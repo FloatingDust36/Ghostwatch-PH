@@ -7,7 +7,7 @@ import styles from './WatcherAuth.module.css'
 import { Busy } from '../components/Busy'
 
 /**
- * Signing in to the watchers' area, and choosing a password (A12-B8 spec item 4, ADR 0036): a
+ * Signing in to the watchers' area, and choosing a password: a
  * centered card; a password field that can be shown and warns about Caps Lock; "Forgot your
  * password?" by email; a live checklist of the password rules when choosing one.
  */

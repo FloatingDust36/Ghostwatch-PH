@@ -1,6 +1,8 @@
 import { createRootRoute, Outlet } from '@tanstack/react-router'
 import { StatusPanel } from '../components/StatusPanel'
 
+/** Every page sits inside this one: it renders the matched route, and catches what the route
+ *  doesn't — an unexpected error, and an address that matches nothing. */
 export const Route = createRootRoute({
   component: Outlet,
   errorComponent: () => (

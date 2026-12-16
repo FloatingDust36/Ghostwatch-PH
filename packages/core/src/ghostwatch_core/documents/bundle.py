@@ -1,7 +1,7 @@
 """One PDF from what an administrator uploads for a document: PDFs, ZIP files of PDFs, or both.
 
 The files are ones the administrator downloaded themselves, in their own browser, from a host that
-GhostWatch never fetches from (ADR 0003). A ZIP is opened in memory and only the PDFs in it are
+GhostWatch never fetches from. A ZIP is opened in memory and only the PDFs in it are
 kept; several PDFs are joined into one, in the order of their names (a bundle's parts are
 usually numbered), so the document is read as the whole it is."""
 

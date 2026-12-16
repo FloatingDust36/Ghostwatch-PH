@@ -1,8 +1,8 @@
 """Report photos: checked, turned upright, shrunk, and saved again without any metadata.
 
 Phones write where and when a photo was taken (EXIF GPS) into the file; that could identify the
-reporter, so every photo is re-encoded from its pixels alone before it is stored (spec: report
-intake, photos). Each is also shrunk to LONG_SIDE pixels at most and saved as a JPEG, about
+reporter, so every photo is re-encoded from its pixels alone before it is stored. Each is also
+shrunk to LONG_SIDE pixels at most and saved as a JPEG, about
 0.3-0.5 MB, so storage holds thousands of them; the form shrinks them the same way before sending.
 """
 

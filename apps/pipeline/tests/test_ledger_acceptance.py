@@ -1,4 +1,4 @@
-"""The A1 spec's acceptance criteria, checked against the latest ledger snapshot (A1 step 9).
+"""The ledger's acceptance criteria, checked against the latest ledger snapshot.
 
 Reads data/snapshots/vN/ as written by `python -m ghostwatch_pipeline.ledger`; skipped when there is
 no snapshot. Criteria checked elsewhere: 11 (descriptions never read: test_ledger_sites), 18
@@ -89,12 +89,12 @@ def test_location(con):
     assert placed_by == {  # 9, 10
         "coordinates": 249_410,
         "municipal_waters": 2_209,
-        "labels": 32_505 + 64,  # no coordinates, and far offshore (ADR 0024)
+        "labels": 32_505 + 64,  # no coordinates, and far offshore
         "nowhere": 14,
     }
     far = one(con, "select max(water_m) from components where contract_id = '22FC0015'")
     assert 275_000 < far < 285_000
-    # Far offshore counts at its own labels (ADR 0024): Camarines Norte, Region V
+    # Far offshore counts at its own labels: Camarines Norte, Region V
     assert con.execute(
         "select regions, provinces, location_method from projects where contract_id = '22FC0015'"
     ).fetchone() == (["0500000000"], ["0501600000"], "labels")

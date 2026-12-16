@@ -1,4 +1,4 @@
-"""The rows loaded into `projects` and `project_sites` from the latest published map files (A19):
+"""The rows loaded into `projects` and `project_sites` from the latest published map files:
 each project's position, published values and sites are the files' own. Run
 `python -m ghostwatch_pipeline.publish` first."""
 

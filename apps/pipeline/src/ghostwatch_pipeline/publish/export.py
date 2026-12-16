@@ -1,4 +1,4 @@
-"""Turn a ledger snapshot and the official places into the map's public files (docs/public-data.md).
+"""Turn a ledger snapshot and the official places into the map's public files.
 
 Every project, site, and red flag comes from the ledger as it is; nothing is guessed or filled in.
 Projects are in contract ID order; sites are the components, in their project's record order.

@@ -1,7 +1,7 @@
 import type { PublicData } from '../data'
 
 /**
- * What the home page's placards say (ADR 0039), counted from the same data the map uses, so they
+ * What the home page's placards say, counted from the same data the map uses, so they
  * follow every new snapshot and every published project.
  */
 export interface HomeFacts {
@@ -56,6 +56,6 @@ export function pesoBillions(amount: number, language: 'fil' | 'en'): string {
   return `₱${oneDecimal.format(amount / 1e9)} ${language === 'fil' ? 'bilyon' : 'billion'}`
 }
 
-/** The real record the home page lights (ADR 0039): a completed flood-control project whose
+/** The real record the home page lights: a completed flood-control project whose
  * record gives no location. */
 export const LIT_RECORD = '17O00008'

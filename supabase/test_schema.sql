@@ -1,4 +1,4 @@
--- The API's tests run in a `test` schema of the same Supabase project (docs/plans/2026-11-08-reports.md).
+-- The API's tests run in a `test` schema of the same Supabase project.
 -- Not a migration: run by hand (SQL editor) to build it, or to rebuild it after a migration changes.
 -- It must also be listed under Project Settings → Data API → Exposed schemas.
 --

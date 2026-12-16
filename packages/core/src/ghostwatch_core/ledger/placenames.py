@@ -1,7 +1,7 @@
 """PSA's official place names, and which places a component's region or province label names.
 
 `components[].province` and `components[].region` are matched to PSA's official list as whole
-labels; free text such as `components[].description` is never read for places (ADR 0020).
+labels; free text such as `components[].description` is never read for places.
 
 Names are compared as words: case, accents, punctuation, and PSA's encoding of "ñ" don't matter;
 "Sto." is "Santo", Roman numerals are numbers, and "City of Imus" = "Imus City" = "Imus". A label

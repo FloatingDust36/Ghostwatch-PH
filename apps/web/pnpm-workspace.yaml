@@ -1,7 +1,7 @@
 allowBuilds:
   # Pulled in by onnxruntime-web (the admin screen's OCR); its install script isn't needed.
   protobufjs: false
-  # Pulled in by wrangler (uploading the site, ADR 0032): their scripts set up their native
+  # Pulled in by wrangler (uploading the site): their scripts set up their native
   # programs, which wrangler needs.
   esbuild: true
   workerd: true

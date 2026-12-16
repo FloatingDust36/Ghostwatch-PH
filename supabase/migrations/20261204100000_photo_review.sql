@@ -1,4 +1,4 @@
--- DPWH's photos in place of the satellite check (ADR 0069): the fetch keeps a listed project's
+-- DPWH's photos in place of the satellite check: the fetch keeps a listed project's
 -- photo list, a run's photo step reviews them, and only accepted findings are published.
 
 alter table working_projects add column photos jsonb; -- DPWH's photo list, as the fetch read it

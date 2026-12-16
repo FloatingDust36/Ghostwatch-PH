@@ -1,5 +1,5 @@
 /**
- * The public data format, TypeScript side. Spec: docs/public-data.md.
+ * The public data format, TypeScript side.
  * Mirrors packages/core/src/ghostwatch_core/mapformat.py; change both together.
  */
 import { z } from 'zod'
@@ -56,7 +56,7 @@ export const manifestSchema = z.object({
     unmapped: z.number(),
   }),
   chunk_size: z.number().int().positive(),
-  /** The descriptions' files, in project order (absent before ADR 0032: one descriptions.txt). */
+  /** The descriptions' files, in project order (absent in older builds: one descriptions.txt). */
   descriptions: z.array(z.string()).optional(),
   sources: z.array(
     z.object({
@@ -102,7 +102,7 @@ export interface Projects {
   award: Float32Array
   /** Bit k set: red flag lookups.red_flags[k] raised (each kind once, however often). */
   redFlags: Uint32Array
-  /** Index into lookups.bands: 0 with no red flag, 1 with any (ADR 0041). */
+  /** Index into lookups.bands: 0 with no red flag, 1 with any. */
   band: Uint8Array
   categoryGroup: Uint8Array
   /** Index into lookups.statuses ("Completed", "On-Going", …). */
@@ -210,8 +210,8 @@ export interface Bidder {
   is_winner: boolean
 }
 
-/** A full project record. Field names follow the A1 ledger; null means "not recorded". */
-/** One thing the AI's review of a record found, with the fields it rests on (ADR 0051). */
+/** A full project record. Field names follow the ledger; null means "not recorded". */
+/** One thing the AI's review of a record found, with the fields it rests on. */
 export interface AiFinding {
   key: string
   title: string
@@ -219,7 +219,7 @@ export interface AiFinding {
   fields: { path: string; value: string }[]
 }
 
-/** One of DPWH's photos of a project, as the photo review saw it (ADR 0069). */
+/** One of DPWH's photos of a project, as the photo review saw it. */
 export interface SitePhoto {
   url: string
   /** The stage DPWH filed it under: mobilization, progress, completion. */
@@ -246,7 +246,7 @@ export interface PhotoReview {
 }
 
 /** Something DPWH's record leaves empty, zero, or never marked (a record fetched on the admin
- * screen; ADR 0068). */
+ * screen). */
 export interface DataGap {
   field: string
   note: string
@@ -295,10 +295,10 @@ export interface Project {
   report_count: number | null
   red_flags: RedFlag[]
   /** What the AI's review of the whole record found, as far as an administrator checked it
-   * (published projects only; ADR 0051). */
+   * (published projects only). */
   ai_review?: AiFinding[]
   /** DPWH's photos and what the AI found in them, as far as an administrator accepted it
-   * (published projects only; ADR 0069). */
+   * (published projects only). */
   photo_review?: PhotoReview | null
   /** Index into lookups.bands. */
   band: number

@@ -1,5 +1,5 @@
-"""Reading a project saved from DPWH's API (A17), checked on a real response: 24MC0100, saved from
-DPWH's site in a browser on 2026-11-09 (data/raw/dpwh-api/, not committed: hard rule 5)."""
+"""Reading a project saved from DPWH's API, checked on a real response: 24MC0100, saved from
+DPWH's site in a browser on 2026-11-09 (data/raw/dpwh-api/, not committed)."""
 
 import copy
 import datetime as dt

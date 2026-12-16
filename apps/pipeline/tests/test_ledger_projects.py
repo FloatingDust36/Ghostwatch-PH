@@ -1,6 +1,6 @@
-"""The projects table (A1 step 2): one row per contract, typed, with raw contractor IDs.
+"""The projects table: one row per contract, typed, with raw contractor IDs.
 
-Checked on the real ledger. No real example, so untested (A1 plan, step 11): a value that doesn't
+Checked on the real ledger. No real example, so untested: a value that doesn't
 parse (none in the snapshot), and duplicate contract IDs stopping the build."""
 
 import datetime as dt

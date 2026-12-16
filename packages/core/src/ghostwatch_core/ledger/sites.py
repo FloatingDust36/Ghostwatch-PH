@@ -1,7 +1,7 @@
-"""Where each component is (A1 step 5; ADR 0020, ADR 0021, ADR 0024). Each component is one site;
+"""Where each component is. Each component is one site;
 nothing is fused, and nothing is read from `components[].description`.
 
-- **Coordinates inside a barangay shape** (NAMRIA's full-detail shapes, ADR 0016): that barangay
+- **Coordinates inside a barangay shape** (NAMRIA's full-detail shapes): that barangay
   and its city or municipality; their province and region from PSA. A shape with no barangay code
   (land PSA lists as no barangay) gives the city or municipality only.
 - **Coordinates in the water within 15 km of a shape** (the shapes cover land only): the nearest
@@ -144,7 +144,7 @@ def place_components(
                 )
             )
             continue
-        # No coordinates, or far offshore (ADR 0024): the place its own labels name.
+        # No coordinates, or far offshore: the place its own labels name.
         named = names.label(province_label, PROVINCE_LABEL) or names.label(
             region_label, REGION_LABEL
         )

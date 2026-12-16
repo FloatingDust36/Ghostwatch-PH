@@ -1,5 +1,5 @@
 /**
- * The watchers' password rules (ADR 0036), as Supabase Auth enforces them: at least 8 characters,
+ * The watchers' password rules, as Supabase Auth enforces them: at least 8 characters,
  * with a small letter, a capital letter, a number, and a symbol. The form shows them as a live
  * checklist; Supabase refuses a password that misses one, whatever the page does.
  */

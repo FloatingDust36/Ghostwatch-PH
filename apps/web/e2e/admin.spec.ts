@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-// Import, run, review, and publish from the admin screen (A17, ADR 0031), end to end and for
+// Import, run, review, and publish from the admin screen, end to end and for
 // real: a throwaway administrator signs in, imports a record saved from DPWH's API, and runs a
 // project on the map: the page drives the run, the API fetches its documents (politely, from
 // dcs.infrawatch.ph), this browser reads the scanned pages with OCR, the free AI providers read
@@ -31,7 +31,7 @@ const RESPONSE = `${ROOT}data/raw/dpwh-api/2026-11-09/24MC0100.json`
 
 async function throwawayAdmin(): Promise<{ id: string; email: string; password: string }> {
   const email = `gw-e2e-admin-${randomBytes(4).toString('hex')}@example.com`
-  // Random, and meeting the password rules (ADR 0036): a capital, a small letter, a number, a symbol.
+  // Random, and meeting the password rules: a capital, a small letter, a number, a symbol.
   const password = `Gw#${randomBytes(18).toString('base64url')}9a`
   const user = await fetch(`${SUPABASE}/auth/v1/admin/users`, {
     method: 'POST',

@@ -47,7 +47,6 @@ const MAX_TEXT = 4000
 
 /**
  * Send a report, anonymously: what you saw, where, and optionally which project and photos.
- * Spec: docs/specs/A12-B8-reports.md (1, 2).
  */
 export function ReportScreen() {
   const { theme, toggle } = useTheme()
@@ -421,7 +420,7 @@ function ReportForm({ theme }: { theme: Theme }) {
 }
 
 /** The report went through: its code, shown once; the project it is about, as the reporter named
- * it or as the rules suggest (ADR 0027); and what happens next. */
+ * it or as the rules suggest; and what happens next. */
 function Sent({ code, match, named }: SentReport & { named: boolean }) {
   const [copied, setCopied] = useState(false)
   return (

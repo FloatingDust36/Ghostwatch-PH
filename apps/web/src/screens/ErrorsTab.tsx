@@ -7,7 +7,7 @@ import form from './ReportScreen.module.css'
 import styles from './ErrorsTab.module.css'
 
 /**
- * What broke in the API (ADR 0098). Kept here and sent to no one else, so this page is the only
+ * What broke in the API. Kept here and sent to no one else, so this page is the only
  * place anyone sees it. A row carries nothing read from the request: no report text, no pin, no
  * sender. The newest first, a page at a time.
  */

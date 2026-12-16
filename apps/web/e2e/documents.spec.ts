@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 // What the AI found is on a project's card, under AI Findings, and not among the Reports, which are
-// citizens' only (ADR 0096).
+// citizens' only.
 test('the Reports view lists citizen reports only', async ({ page }) => {
   await page.goto('/map?view=reports')
   const reports = page.getByRole('region', { name: 'Reports', exact: true })

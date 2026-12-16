@@ -1,4 +1,4 @@
-"""The build's inputs go to Storage in parts and come back byte for byte (A19, acceptance 5)."""
+"""The build's inputs go to Storage in parts and come back byte for byte."""
 
 import json
 import random

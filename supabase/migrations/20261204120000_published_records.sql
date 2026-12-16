@@ -1,5 +1,5 @@
 -- DPWH's answer behind a published project goes public with it, so its card can show the record
--- exactly as received (ADR 0077). Kept as text: the same names, values, and order.
+-- exactly as received. Kept as text: the same names, values, and order.
 
 create table published_records (
   contract_id text primary key references published_projects (contract_id) on delete cascade,

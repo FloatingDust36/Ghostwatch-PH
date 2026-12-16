@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('the app loads and the theme toggle is remembered', async ({ page }) => {
-  // Night by default (ADR 0044), whatever the device prefers.
+  // Night by default, whatever the device prefers.
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/map')
   await expect(page).toHaveTitle('GhostWatch PH')

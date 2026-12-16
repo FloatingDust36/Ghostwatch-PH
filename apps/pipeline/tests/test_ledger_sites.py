@@ -1,6 +1,6 @@
-"""Where each component is (A1 step 5; ADR 0020, ADR 0021), checked on the real ledger.
+"""Where each component is, checked on the real ledger.
 
-No real example, so untested (A1 plan, step 11): a label naming no official place (every real
+No real example, so untested: a label naming no official place (every real
 label names one, test_ledger_placenames), and a component with only a region label."""
 
 import numpy as np
@@ -76,7 +76,7 @@ def test_in_the_water_near_a_barangay_it_is_that_barangays(ledger):
 
 def test_far_offshore_it_is_where_its_labels_say(ledger):
     con, _ = ledger
-    # ADR 0024: its own labels (Camarines Norte), never the nearest barangay; keeps its distance.
+    # Its own labels (Camarines Norte), never the nearest barangay; keeps its distance.
     *where, water = placed(con, "22FC0015", 1)
     assert where == [None, None, "0501600000", "0500000000", "province", "labels"]
     assert 275_000 < water < 285_000

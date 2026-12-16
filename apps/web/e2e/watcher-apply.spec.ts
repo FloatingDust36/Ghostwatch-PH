@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Applying to be a watcher (A23), with the API stood in for (its own tests are in apps/api): no
+// Applying to be a watcher, with the API stood in for (its own tests are in apps/api): no
 // application is saved anywhere.
 const CODE = 'GW-7KQ4M-2XP9D'
 

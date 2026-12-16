@@ -1,4 +1,4 @@
--- Import, run, review, and publish (A17, docs/specs/A17-import-run-publish.md; ADR 0028, 0029).
+-- Import, run, review, and publish.
 -- As before: one function per action, so the change and its audit entry are one transaction;
 -- only service_role may call them (the API checks the staff member's role, the worker uses the
 -- secret key); no schema named, so the same SQL builds the test schema.
@@ -96,7 +96,7 @@ create table flag_reviews (
   primary key (contract_id, flag_key)
 );
 
--- Published projects: the card as the map shows it, places by PSA code (ADR 0029). Public.
+-- Published projects: the card as the map shows it, places by PSA code. Public.
 create table published_projects (
   contract_id text primary key,
   entry jsonb not null,

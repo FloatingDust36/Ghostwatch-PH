@@ -1,4 +1,5 @@
--- Private buckets for A17: files imported from DPWH's API, kept exactly as received, and PDFs an
+-- Private buckets for importing: files imported from DPWH's API, kept exactly as received, and PDFs
+-- an
 -- admin uploaded for document links on bot-protected hosts. Only the API and the worker (secret
 -- key) read and write them.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

@@ -1,6 +1,6 @@
--- Measuring the document reading and the red flags from staff reviews (A11 part,
--- docs/specs/A11-evaluation-from-reviews.md). Staff mark each fact the AI read as right or wrong;
--- with the red flags' reviews (A17), they give the Evaluation tab its numbers. Staff only.
+-- Measuring the document reading and the red flags from staff reviews. Staff mark each fact the AI
+-- read as right or wrong;
+-- with the red flags' reviews, they give the Evaluation tab its numbers. Staff only.
 
 create table fact_checks (
   contract_id text not null,

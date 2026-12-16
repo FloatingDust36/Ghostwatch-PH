@@ -1,4 +1,4 @@
-"""The AI review of a project's whole record (ADR 0051): a run's step after the rules' checks.
+"""The AI review of a project's whole record: a run's step after the rules' checks.
 
 A free model reads the project's Contract Details as DPWH published them (the whole fetched
 record, flattened: amounts, amount paid, dates, places, components, bidders, status) and names
@@ -51,7 +51,7 @@ use words like fraud, corrupt, anomaly, overpriced, ghost project, or their equi
 Answer with JSON only: {{"findings": [{{"title": "a short plain title", "why": "one or two plain \
 sentences", "fields": [{{"path": "...", "value": "..."}}]}}]}}"""
 
-# What each field of the record means, as docs/dataset.md has it: the model reads the raw field
+# What each field of the record means: the model reads the raw field
 # names, so it is told what they are. "Not confirmed" is where no public source says.
 FIELD_MEANINGS = {
     "contractId": "DPWH's contract ID",

@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-// Pages that update by themselves (ADR 0049): a watcher's list gains a report as it is sent, and
+// Pages that update by themselves: a watcher's list gains a report as it is sent, and
 // the public Reports view gains it as it is published, neither page reloaded. Needs the local API
 // on the test schema; skipped without .env.
 

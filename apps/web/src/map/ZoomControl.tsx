@@ -47,7 +47,7 @@ export function ZoomControl({ compact = false }: { compact?: boolean } = {}) {
     }
   }, [map])
 
-  const shown = String(Math.round(zoom) || 0) // whole steps (design.md "Zoom scale"); never "-0"
+  const shown = String(Math.round(zoom) || 0) // whole steps; never "-0"
   const atLimit = (limit: number) => shown === String(limit)
   const level = levelAt(Number(shown))
   const levelName = LADDER.find((l) => l.level === level)!.name

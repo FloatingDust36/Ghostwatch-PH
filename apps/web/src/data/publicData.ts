@@ -292,7 +292,7 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
       return (await part)[index % manifest.chunk_size] ?? null
     },
     ids,
-    // In parts listed by the manifest; one descriptions.txt in folders published before ADR 0032.
+    // In parts listed by the manifest; one descriptions.txt in folders published by older builds.
     descriptions: once(async () => {
       const parts = manifest.descriptions ?? ['descriptions.txt']
       return lines((await Promise.all(parts.map((name) => source.text(name)))).join(''))

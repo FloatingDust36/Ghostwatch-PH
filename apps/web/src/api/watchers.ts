@@ -1,5 +1,5 @@
 /**
- * Applying to be a watcher, and checking on an application by its code (A23).
+ * Applying to be a watcher, and checking on an application by its code.
  */
 import { API_URL } from './reports'
 

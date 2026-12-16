@@ -1,4 +1,4 @@
-# Render blueprint for the API (ADR 0032): Render builds the repo's Dockerfile and runs it on a
+# Render blueprint for the API: Render builds the repo's Dockerfile and runs it on a
 # free web service in Singapore. Values marked sync: false are entered once in Render's
 # dashboard (secrets never go in the repo); the others are the deployed site's addresses.
 services:
@@ -25,7 +25,7 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
-      # The site on Cloudflare (ADR 0033): where the map's data is read from, which site may call
+      # The site on Cloudflare: where the map's data is read from, which site may call
       # the API, and where invited staff land.
       - key: GHOSTWATCH_DATA
         value: https://www.ghostwatchph.workers.dev/data/latest

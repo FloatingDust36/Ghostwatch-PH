@@ -2,7 +2,7 @@
 
 The outline is the union of all 17 regions in the PSGC boundaries (BetterGov dataset 23, including
 BARMM), widened by a thin sea margin and simplified to keep the file small. Needs the boundaries
-downloaded to data/reference/ (see docs/plans/2026-10-16-A13-public-map.md, step 1.2). Run from
+downloaded to data/reference/. Run from
 apps/web: pnpm map-mask
 """
 

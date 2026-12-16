@@ -135,7 +135,7 @@ export function summarize(
     if (!here) continue
     summary.projects++
     summary.all.push(i)
-    if (projects.band[i] > 0) summary.flagged++ // any red flag (ADR 0041)
+    if (projects.band[i] > 0) summary.flagged++ // any red flag
     if (!Number.isNaN(projects.award[i])) summary.contracts += projects.award[i]
     if (!pinned) summary.unpinned.push(i)
   }

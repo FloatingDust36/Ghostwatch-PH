@@ -1,6 +1,6 @@
-"""Where each project is (A1 step 7), checked on the real ledger.
+"""Where each project is, checked on the real ledger.
 
-No real example, so untested (A1 plan, step 11): a project whose components have neither
+No real example, so untested: a project whose components have neither
 coordinates nor labels (every project with components is placed somewhere)."""
 
 import pytest
@@ -39,7 +39,7 @@ def test_counts(ledger):
     _, report = ledger
     counts = report["location"]
     # Every project with coordinates on land or within 15 km of it; 39 projects whose only
-    # coordinates are far offshore count at their labels (ADR 0024).
+    # coordinates are far offshore count at their labels.
     assert counts["location_method"] == {
         "coordinates": 214_708,
         "labels": 26_922,

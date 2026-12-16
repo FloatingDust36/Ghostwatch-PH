@@ -1,4 +1,4 @@
-"""Sending and tracking reports (spec: docs/specs/A12-B8-reports.md, criteria 1–3 and 8).
+"""Sending and tracking reports.
 
 Project IDs are real ones from the ledger; the report texts are what a citizen might write.
 """

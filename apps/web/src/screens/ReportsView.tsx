@@ -30,10 +30,10 @@ type Props = {
 }
 
 /**
- * The Reports view, beside Map and Table, as a social feed (ADR 0074) of published citizen
+ * The Reports view, beside Map and Table, as a social feed of published citizen
  * reports (anonymous), which take comments. What the AI found is not here but on each project's
- * card (ADR 0096). The map's filters apply through each post's project; pressing a project opens
- * it on the map. Spec: docs/specs/A12-B8-reports.md (6).
+ * card. The map's filters apply through each post's project; pressing a project opens
+ * it on the map.
  */
 export function ReportsView(props: Props) {
   const { feed, problem } = useFeed(props.data)
@@ -194,7 +194,7 @@ function Posts({ data, feed, keep, query, onQuery, onOpen, memory, mine }: Props
   )
 }
 
-/** The projects with the most comments under their posts, counted here (hard rule 6). */
+/** The projects with the most comments under their posts, counted here. */
 function mostDiscussed(feed: Feed, reports: Feed['reports']) {
   const projects = new Map<number, { index: number; comments: number; reports: number }>()
   const add = (contractId: string | null, target: CommentTarget) => {

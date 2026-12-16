@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkPassword } from './password'
 
-describe('the password rules (ADR 0036)', () => {
+describe('the password rules', () => {
   it('passes a password with every kind of character', () => {
     expect(checkPassword('Bantay#2026').ok).toBe(true)
   })

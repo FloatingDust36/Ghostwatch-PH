@@ -1,4 +1,4 @@
-"""The bidders and components tables (A1 step 3), checked on the real ledger."""
+"""The bidders and components tables, checked on the real ledger."""
 
 
 def rows(con, table, contract_id):

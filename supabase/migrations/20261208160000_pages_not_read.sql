@@ -1,4 +1,4 @@
--- A long document is read at its start and end and at the pages the AI asked for (A19, ADR 0083),
+-- A long document is read at its start and end and at the pages the AI asked for,
 -- so a published document finding says how many pages the document has, which were read, and
 -- which were not. They go in the finding's `facts`, which the public reads.
 do $$

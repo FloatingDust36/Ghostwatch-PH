@@ -1,4 +1,4 @@
-"""Ghost's gateway (spec: docs/specs/A18-ghost-guide.md; ADR 0035).
+"""Ghost's gateway.
 
 The visitor's page runs Ghost's loop and its tools; for each step it posts the conversation and
 the map's view here. The gateway adds Ghost's instructions and tool list, keeps each visitor
@@ -26,7 +26,7 @@ from ghostwatch_api.supabase import Supabase
 
 log = logging.getLogger(__name__)
 
-MAX_ROUNDS = 6  # tool rounds in one turn (spec: Limits and failures)
+MAX_ROUNDS = 6  # tool rounds in one turn
 TURNS_A_MINUTE = 5
 TURNS_A_DAY = 100
 # Earlier turns are sent as their questions and replies only (their tool calls and results are
@@ -39,7 +39,7 @@ FALLBACK = (
     "I looked that up, but couldn't write an answer I could check against the data. Please ask "
     "again, or one thing at a time."
 )
-# Ghost's own chain (hard rule 8: looked up 2026-11-21 from Groq's and OpenRouter's model lists):
+# Ghost's own chain (looked up 2026-11-21 from Groq's and OpenRouter's model lists):
 # free models that call tools, Groq first, then OpenRouter's free models. Each has its own
 # limits, so a longer chain lasts longer.
 GHOST_CHAIN = (

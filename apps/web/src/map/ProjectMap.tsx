@@ -41,7 +41,7 @@ declare global {
       overlay: MapboxOverlay
       readyAt?: number
       focused?: { kind: AreaKind; index: number } | null
-      /** Carry out one of Ghost's actions (A18), as its loop does. */
+      /** Carry out one of Ghost's actions, as its loop does. */
       ghost?: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>
     }
   }
@@ -83,7 +83,7 @@ const keepHome = (country: () => number) => (center: maplibre.LngLat, zoom: numb
 const zoomBucket = (zoom: number) =>
   `${zoom >= COLUMNS_FROM_ZOOM ? `columns-${columnRadiusMeters(zoom)}` : `hexes-${hexRadiusMeters(zoom)}`}-${levelAt(zoom)}`
 
-/** How long the hand-off between hex-bins and single columns takes (ADR 0040); shorter, and only
+/** How long the hand-off between hex-bins and single columns takes; shorter, and only
  * a crossfade, when the device asks for less motion. */
 const HANDOFF_MS = 600
 const HANDOFF_REDUCED_MS = 250
@@ -255,7 +255,7 @@ export function ProjectMap({
   const report = (map: maplibre.Map) => {
     const center = map.getCenter()
     const next = appZoom(map, map.getZoom())
-    // The zoom moves in whole steps (design.md "Zoom scale"): a scroll or pinch that stops in
+    // The zoom moves in whole steps: a scroll or pinch that stops in
     // between settles on the nearest one, around the center; that settling reports the view.
     const whole = clamp(Math.round(next), 0, MAX_ZOOM)
     if (Math.abs(next - whole) > ZOOM_STEP_SLACK) {

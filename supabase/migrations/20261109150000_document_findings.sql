@@ -1,4 +1,4 @@
--- What reading each contract document found (A14, docs/specs/A14-document-intelligence.md): the
+-- What reading each contract document found: the
 -- document's own facts, each with the passage it was read from, and the disagreements with the
 -- record. Public documents, public findings: everyone can read them; only the pipeline (the
 -- service role) writes. One row per project and document type, replaced when read again.

@@ -1,4 +1,4 @@
-"""One AI call per document (A14; ADR 0030): the document's own facts, each with the passage it was
+"""One AI call per document: the document's own facts, each with the passage it was
 read from, and the red flags only reading can find (each with its passage). The document is
 untrusted input, fenced off from the instructions. A fact or flag whose passage isn't found in the
 document is dropped (the AI abstains on it), so everything shown can be checked against its source.
@@ -26,7 +26,7 @@ FACTS = (
     "scope",
 )
 
-# The red flags the AI raises itself (ADR 0030).
+# The red flags the AI raises itself.
 AI_FLAGS = ("doc_scope_mismatch", "doc_inconsistent", "doc_wrong_type")
 
 DOCUMENT_NAMES = {

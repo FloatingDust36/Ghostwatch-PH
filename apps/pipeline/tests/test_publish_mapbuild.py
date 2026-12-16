@@ -1,4 +1,4 @@
-"""Folding a project into the latest published files, on real data (A19, acceptance 5a): a project
+"""Folding a project into the latest published files, on real data: a project
 folded in as the entry its own record makes changes none of the point files, so the places by PSA
 code come back as the same indexes. Run `python -m ghostwatch_pipeline.publish` first."""
 

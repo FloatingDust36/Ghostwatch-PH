@@ -1,4 +1,4 @@
-"""The record's red flags (A1 step 6; detection.md group A; ADR 0020, ADR 0021).
+"""The record's red flags.
 
 Every gap or disagreement in a project's record becomes a red flag with its evidence. Every check
 runs on its own: one failing never stops another. Each red flag says which component it is about
@@ -19,7 +19,7 @@ from ghostwatch_core.dpwh import FILLED, data_gaps
 from ghostwatch_core.ledger.placenames import PlaceNames
 from ghostwatch_core.ledger.sites import MUNICIPAL_WATERS_M, PROVINCE_LABEL, REGION_LABEL, load
 
-# Placements sure enough to judge a label by (ADR 0021: not beyond 15 km offshore).
+# Placements sure enough to judge a label by (not beyond 15 km offshore).
 CHECKED = ("coordinates", "municipal_waters")
 CODES = (
     "no_components",
@@ -137,7 +137,7 @@ GAP_COLUMNS = (
 
 
 def gap_flags(con: duckdb.DuckDBPyConnection) -> list[tuple]:
-    """The red flags for what DPWH leaves empty (ADR 0069), one a missing field."""
+    """The red flags for what DPWH leaves empty, one a missing field."""
     columns = ", ".join(f'"{c}"' for c in GAP_COLUMNS)
     cursor = con.execute(f"select {columns} from raw")
     rows: list[tuple] = []

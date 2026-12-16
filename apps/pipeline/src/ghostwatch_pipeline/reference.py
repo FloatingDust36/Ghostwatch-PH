@@ -1,4 +1,4 @@
-"""Put the ledger's place reference where the API can read it (A17, ADR 0031): PSA's names and
+"""Put the ledger's place reference where the API can read it: PSA's names and
 levels for every code in the release, and each city's or municipality's geographic province, as
 one JSON file in Supabase's private `reference` bucket. Run after the places build changes:
 

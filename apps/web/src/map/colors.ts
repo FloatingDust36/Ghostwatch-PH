@@ -1,9 +1,9 @@
 export type RGBA = [number, number, number, number]
 
 export interface MapColors {
-  /** A project's band (ADR 0041): nothing unusual, worth a closer look. */
+  /** A project's band: nothing unusual, worth a closer look. */
   bands: [RGBA, RGBA]
-  /** A grouped area compared with the country: usual, higher, much higher (ADR 0040). */
+  /** A grouped area compared with the country: usual, higher, much higher. */
   areas: [RGBA, RGBA, RGBA]
   highlight: RGBA
   /** The place in focus: its border, and the veil over everything outside it (a CSS color). */

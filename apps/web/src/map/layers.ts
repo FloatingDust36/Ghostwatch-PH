@@ -64,7 +64,7 @@ export function distinctProjects(rows: ArrayLike<number>, project: Uint32Array):
   return [...seen]
 }
 
-/** Meters a column rises per kind of red flag (ADR 0025; tuned on the real map). */
+/** Meters a column rises per kind of red flag (tuned on the real map). */
 export const METERS_PER_KIND = 300
 
 /** Column height in meters: a floor so every project shows, then one step per kind of red flag. */
@@ -232,7 +232,7 @@ export const LABEL_SIZE: Record<Level, number> = {
 }
 
 /**
- * The places' names (ADR 0040), above everything else, in the site's own font with a halo of the
+ * The places' names, above everything else, in the site's own font with a halo of the
  * map's surface, so they read over columns and hex-bins alike. The labels given are already the
  * ones that fit (placeLabels.ts declutter), each drawn at the same readable size.
  */
@@ -335,7 +335,7 @@ function borderLayers({ zoom, colors, focusOutline = null, borders = [] }: Layer
   return layers
 }
 
-/** The hand-off between hex-bins and single columns (ADR 0040): how far along it is (0 to 1), which
+/** The hand-off between hex-bins and single columns: how far along it is (0 to 1), which
  * way it goes, and whether motion is reduced (then a crossfade, no sinking or rising). */
 export interface Handoff {
   t: number

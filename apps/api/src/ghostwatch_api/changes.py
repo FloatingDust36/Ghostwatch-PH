@@ -1,4 +1,4 @@
-"""How a record DPWH gave differs from what the map shows (A17, ADRs 0062, 0063): the record
+"""How a record DPWH gave differs from what the map shows: the record
 published from the admin screen, or, for a project never published, the data the map was built
 from.
 

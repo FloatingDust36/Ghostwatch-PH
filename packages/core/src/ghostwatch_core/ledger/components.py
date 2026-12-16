@@ -1,5 +1,5 @@
-"""The components table: one row per component, everything as written (A1 step 3). Each component
-is one site; where it is gets added by sites.py (ADR 0020).
+"""The components table: one row per component, everything as written. Each component
+is one site; where it is gets added by sites.py.
 
 `components[].coordinates.latitude` / `.longitude` are kept exactly as written, wherever they
 point: coordinates far from land are flagged later, never erased. The record's top-level

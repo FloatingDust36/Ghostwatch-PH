@@ -23,14 +23,14 @@ import {
 import { StageFilter, type Stage } from './StageFilter'
 
 /**
- * The admin screen's projects (A17, docs/specs/A17-import-run-publish.md): the list of fetched
+ * The admin screen's projects: the list of fetched
  * projects, each with the button for its next step (process, review, publish).
- * An administrator's open page runs the queued projects (ADR 0031); the server checks every request.
+ * An administrator's open page runs the queued projects; the server checks every request.
  */
 
 /**
  * The Projects tab, for the list or one project. An administrator's page runs the queued
- * projects while it is open (ADR 0031): the banner says what it is doing.
+ * projects while it is open: the banner says what it is doing.
  */
 export function ProjectsArea({
   api,

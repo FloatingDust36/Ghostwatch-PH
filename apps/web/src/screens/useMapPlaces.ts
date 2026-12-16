@@ -43,7 +43,7 @@ function nearestPlaces(
 }
 
 /**
- * The map's places, shared by the map screen and the report form (one map, ADR 0040): the place
+ * The map's places, shared by the map screen and the report form (one map): the place
  * in focus (picked, or the one the pin lands on), its name for the pin, the area it is about, the
  * borders of the level in view (exact barangay lines up close), and the names of the level's
  * places.
@@ -104,7 +104,7 @@ export function useMapPlaces({
   }, [view, lookup, picked, data])
 
   const loadedBorders = useLevelBorders(data, view ? levelAt(view.zoom) : null)
-  // At the barangay level, the exact lines once every city around has loaded (ADR 0040).
+  // At the barangay level, the exact lines once every city around has loaded.
   const exact = useExactBarangayLines(
     data,
     view && levelAt(view.zoom) === 'barangay' ? [view.longitude, view.latitude] : null,
@@ -116,7 +116,7 @@ export function useMapPlaces({
     return bordersInView(loadedBorders, level, [view.longitude, view.latitude])
   }, [loadedBorders, view, exact])
 
-  // The names of the places of the level the map is on, all but the one the pin names (ADR 0040).
+  // The names of the places of the level the map is on, all but the one the pin names.
   const labels = useMemo(() => {
     if (!view || !map) return []
     const here = area && area.kind !== 'country' ? { kind: area.kind, index: area.index } : null

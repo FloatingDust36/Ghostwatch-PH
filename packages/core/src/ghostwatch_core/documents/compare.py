@@ -1,4 +1,4 @@
-"""Comparing a document's facts with the record (spec step 4): code, not AI (ADR 0002). Each
+"""Comparing a document's facts with the record: code, not AI. Each
 disagreement is a document red flag, in the same shape as the ledger's: the record's field, what
 the record says (`value`), what the document says (`found`), and the passage (`quote`). A fact the
 document doesn't state raises nothing; neither does a place the rules can't recognize."""
@@ -289,7 +289,7 @@ def _places_named(text: str, index: PlaceIndex) -> set[str]:
 
 def check_ai_flags(flags: list[dict], record: Record, index: PlaceIndex) -> list[dict]:
     """The AI's own flags, less the scope flags that only name the record's own places another
-    way ("Cotabato" for "North Cotabato"): the code knows those are the same (ADR 0030)."""
+    way ("Cotabato" for "North Cotabato"): the code knows those are the same."""
     known = set(record.provinces) | set(record.municipalities)
     for names in PROVINCE_ALIASES.values():
         if known & set(names):

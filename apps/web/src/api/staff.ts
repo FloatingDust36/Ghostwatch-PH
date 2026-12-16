@@ -36,7 +36,7 @@ export interface OpenedReport {
   longitude: number
   place_name: string | null
   contract_id: string | null
-  /** The suggested project (ADR 0027), or null when no candidate was clearly ahead. */
+  /** The suggested project, or null when no candidate was clearly ahead. */
   matched_contract_id: string | null
   match_confidence: number | null
   match_candidates: Candidate[]
@@ -102,7 +102,7 @@ export const REJECT_REASONS: Record<RejectReason, string> = {
   own: 'Another reason (write it)',
 }
 
-/** The admin screen's projects (A17, docs/specs/A17-import-run-publish.md). */
+/** The admin screen's projects. */
 export type WorkingState = 'ready' | 'queued' | 'running' | 'draft' | 'failed' | 'published'
 export type Comparison = 'new' | 'changed' | 'unchanged'
 export type DocType = DocumentFinding['doc_type']
@@ -137,7 +137,7 @@ export interface WorkingSet {
   worker_seen_at: string | null
 }
 
-/** A fetch from DPWH, run by the tool on DPWH's page (ADR 0050): how far it got. */
+/** A fetch from DPWH, run by the tool on DPWH's page: how far it got. */
 export interface FetchState {
   id: number
   started_at: string
@@ -160,7 +160,7 @@ export interface FetchState {
   stopped: string | null
 }
 
-/** What broke in the API (ADR 0098). Nothing read from the request is kept. */
+/** What broke in the API. Nothing read from the request is kept. */
 export interface ApiError {
   id: number
   at: string
@@ -237,7 +237,7 @@ export type RunNext =
   | { step: 'document'; doc_type: DocType }
   | { step: 'read_pages'; doc_type: DocType; pages: number[] }
 
-/** An application to be a watcher (A23). */
+/** An application to be a watcher. */
 export interface Application {
   id: number
   name: string
@@ -383,7 +383,7 @@ export function staffApi(token: string, fetcher = fetch) {
       ).blob(),
     publishProject: (id: string) =>
       call<{ status: string }>('POST', `/staff/projects/${encodeURIComponent(id)}/publish`),
-    // Runs, driven by this page (ADR 0031).
+    // Runs, driven by this page.
     takeRun: () =>
       call<{ run: { run_id: number; contract_id: string } | null }>('POST', '/staff/runs/take'),
     nextStep: (run: number) => call<RunNext>('GET', `/staff/runs/${run}/next`),

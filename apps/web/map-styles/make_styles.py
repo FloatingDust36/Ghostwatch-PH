@@ -54,7 +54,7 @@ REMOVE = {
     "ferry",
 }
 # OpenStreetMap's place names: both maps name the places of each level themselves, from PSA's names
-# in NAMRIA's borders (ADR 0040, apps/web/src/map/placeLabels.ts).
+# in NAMRIA's borders (apps/web/src/map/placeLabels.ts).
 OSM_PLACE_NAMES = {
     "label_village",
     "label_town",
@@ -79,7 +79,7 @@ def is_road(layer_id: str) -> bool:
     return layer_id.startswith(("highway", "bridge-", "tunnel-", "road_"))
 
 
-# Dark palette (docs/design.md)
+# Dark palette
 DARK_BG = "#121b2b"
 DARK_WATER = "#1c3a5e"
 DARK_HALO = "rgba(18,27,43,0.85)"
@@ -187,7 +187,7 @@ def darken(style):
     return style
 
 
-# The two looks (ADR 0040, ADR 0045): paint set last, by layer id. Light, "araw at dagat": a warm
+# The two looks: paint set last, by layer id. Light, "araw at dagat": a warm
 # land and a deep sea blue, so the islands of sand, gold and red stand out as on the flag. Dark, "night
 # watch": navy land and a near-black sea, so flagged columns glow.
 LOOKS = {

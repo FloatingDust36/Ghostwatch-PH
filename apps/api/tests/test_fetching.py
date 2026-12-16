@@ -1,4 +1,4 @@
-"""Fetching from DPWH, one button (ADRs 0053, 0054; A17 spec item 1). The page's loop is played
+"""Fetching from DPWH, one button. The page's loop is played
 here: it sends a list page's contract IDs, then each record DPWH answered through the site's
 Worker. The API itself never asks DPWH for anything."""
 

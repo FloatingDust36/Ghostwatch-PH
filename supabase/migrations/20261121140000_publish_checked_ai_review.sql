@@ -1,4 +1,4 @@
--- The AI's review of a project's record and its satellite check (ADR 0051) are published only as
+-- The AI's review of a project's record and its satellite check are published only as
 -- far as an administrator checked them: of the review's findings, only those marked as holding up
 -- (reviewed or escalated) go public, and the satellite check only when marked so; the rest stay in
 -- the draft.

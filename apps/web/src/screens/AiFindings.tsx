@@ -67,7 +67,7 @@ function itemsOf({ contract_id, record, photos, documents }: ProcessingReport): 
 }
 
 /**
- * What the AI found in one project and a watcher accepted, on the project's card (ADR 0096): each
+ * What the AI found in one project and a watcher accepted, on the project's card: each
  * finding with what it rests on, the first shown and the rest on request, and the comments on them.
  */
 export function AiFindings({

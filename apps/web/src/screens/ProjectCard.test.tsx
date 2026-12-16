@@ -46,7 +46,7 @@ describe.skipIf(!hasRealData)('ProjectCard, on real projects', () => {
     const card = screen.getByRole('dialog', { name: /CONSTRUCTION OF MALE BARRACKS/ })
     expect(card).toHaveTextContent('Worth a closer look')
     expect(card).toHaveTextContent('22FC0015 · Buildings and Facilities')
-    expect(card).toHaveTextContent('Camarines Norte') // counted from its labels (ADR 0024)
+    expect(card).toHaveTextContent('Camarines Norte') // counted from its labels
     expect(card).toHaveTextContent('JAEJR ELECTRICAL, CONSTRUCTION & SUPPLY')
     expect(card).not.toHaveTextContent('(39000)')
     expect(card).toHaveTextContent('₱14.3M')

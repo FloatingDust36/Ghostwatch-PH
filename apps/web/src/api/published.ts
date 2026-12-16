@@ -5,7 +5,7 @@ import { supabase } from './supabase'
 export const PAGE = 1000
 
 /**
- * Projects administrators published from the admin screen (A17, ADR 0029), read with the
+ * Projects administrators published from the admin screen, read with the
  * publishable key, a page at a time in their fixed order, and only those published after `since`
  * (when a build ran). A failure here never stops the map: it
  * shows its files alone.

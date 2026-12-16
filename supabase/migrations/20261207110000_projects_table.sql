@@ -1,5 +1,5 @@
--- Every project is one row, whether it came from the Hugging Face file or from a fetch (A19,
--- ADR 0079, ADR 0080). The public columns hold what was last published; a changed project's newest
+-- Every project is one row, whether it came from the Hugging Face file or from a fetch. The public
+-- columns hold what was last published; a changed project's newest
 -- record waits beside them in `waiting_record` until it is published again.
 
 create table projects (

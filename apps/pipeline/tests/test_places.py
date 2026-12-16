@@ -1,4 +1,4 @@
-"""Official places: reading PSA's PSGC and matching NAMRIA's shapes to it (ADR 0016).
+"""Official places: reading PSA's PSGC and matching NAMRIA's shapes to it.
 
 Checked on PSA's real files and NAMRIA's real barangay shapes, matched once per test run."""
 

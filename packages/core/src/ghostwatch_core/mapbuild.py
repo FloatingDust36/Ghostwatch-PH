@@ -1,7 +1,7 @@
-"""Fold published projects into the map's files, rewriting only the pieces they touch (A19,
-ADR 0081). The pieces are the manifest, `ids.txt`, the two point files, and for each changed
+"""Fold published projects into the map's files, rewriting only the pieces they touch. The pieces
+are the manifest, `ids.txt`, the two point files, and for each changed
 project its file of 500 in `details/` and `source-records/` and its part of `descriptions/`.
-The place files and the outlines are never rewritten: they hold no project counts (A19, 7b).
+The place files and the outlines are never rewritten: they hold no project counts.
 
 `apply` is a pure function of the current files, which it reads through `read`, and the changes;
 it returns the files that changed. It does what the web app's `withPublished` does when it merges

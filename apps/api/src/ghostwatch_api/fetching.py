@@ -1,4 +1,4 @@
-"""Fetching from DPWH, one button (ADRs 0053, 0054; A17 spec item 1).
+"""Fetching from DPWH, one button.
 
 The administrator's open page reads the project list through the site's Worker
 (`apps/web/worker/index.js`, which asks DPWH politely and stops at any check) and sends each page's
@@ -237,8 +237,7 @@ def add_fetch_routes(app: FastAPI, db: Supabase) -> None:
     def photos(
         body: Photos, x_ghostwatch_fetch_key: Annotated[str | None, Header()] = None
     ) -> dict:
-        """A listed project's photo list, as DPWH answered it: kept with the project for its run
-        (ADR 0069)."""
+        """A listed project's photo list, as DPWH answered it: kept with the project for its run."""
         fetch_of(x_ghostwatch_fetch_key)
         kept = read_list(body.images)
         stored = db.rpc("set_photos", {"p_contract_id": body.contract_id.upper(), "p_photos": kept})

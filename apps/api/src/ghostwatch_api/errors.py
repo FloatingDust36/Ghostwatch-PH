@@ -1,4 +1,4 @@
-"""What broke in the API, kept in the database and sent to no one else (ADR 0098).
+"""What broke in the API, kept in the database and sent to no one else.
 
 A row carries the route's pattern, the method, the exception's class, a truncated message and the
 stack trace. It carries nothing read from the request. That is by construction, not by filtering:
