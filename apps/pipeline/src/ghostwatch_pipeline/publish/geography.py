@@ -39,13 +39,14 @@ class Geography:
     shapes: list = field(repr=False)  # barangay polygons, same order as barangays
     # The land of the whole country, to tell land from sea (a spot between barangay borders).
     country: object | None = field(default=None, repr=False)
-    # Each town's outline at full detail, same order as towns (None where there is none).
+    # Each municipality's outline at full detail, same order as `towns` (None where there is none).
     town_shapes: list | None = field(default=None, repr=False)
     # Each barangay's shape at full detail, same order as barangays (None where there is none).
     barangay_detail: list | None = field(default=None, repr=False)
 
     def unit_of(self, level: str) -> np.ndarray:
-        """For each barangay, the index of the region, province, town, or barangay it is in."""
+        """For each barangay, the index of the region, province, municipality, or barangay it
+        is in."""
         town = np.array([b.parent for b in self.barangays], dtype=np.int64)
         if level == "barangay":
             return np.arange(len(self.barangays))
@@ -61,8 +62,8 @@ class Geography:
 
         Taken from the barangays' shared borders, which were simplified together, so a border two
         barangays share is the same segments in both. A segment found in exactly two barangays is
-        a border between them; it is a town border too if the two are in different towns, and so
-        on up. A segment in one barangay only is its edge with the sea (or with land no barangay
+        a border between them; it is a municipality border too if the two are in different
+        municipalities, and so on up. A segment in one barangay only is its edge with the sea (or with land no barangay
         covers): it belongs to every level, so each unit is a closed shape even where its edge is
         all coastline, as islands are. Every level's lines lie exactly on the finer ones'.
         """
@@ -233,7 +234,7 @@ def _barangay_detail(folder: Path, towns: list[Area], barangays: list[Area]) -> 
 
 
 def _town_shapes(folder: Path, towns: list[Area]) -> list | None:
-    """Full-detail town outlines (built with the places), in towns order."""
+    """Full-detail municipality outlines (built with the places), in `towns` order."""
     path = folder / "towns.geojson"
     if not path.exists():
         return None

@@ -2,8 +2,8 @@
 
 Writes, to data/reference/places/<release>/:
     barangays.geojson   every barangay: shape (shared borders simplified together), PSA code
-                        and name, and its town, province, and region
-    towns.geojson       every town's outline at full detail (drawn when a town is in focus)
+                        and name, and its municipality, province, and region
+    towns.geojson       every municipality's outline at full detail (drawn when it is in focus)
     barangays-detail.fgb  every barangay's shape at full detail (drawn when it is in focus),
                         FlatGeobuf: same barangays as barangays.geojson, ~10x faster to read
     country.geojson     the country's land, for telling land from sea
@@ -32,7 +32,7 @@ from ghostwatch_pipeline.places.psgc import read_changes, read_psgc
 # 4.2 MB compressed for the browser (50 m: 6.2 MB; unsimplified: 70-90 MB).
 TOLERANCE = 0.001
 COUNTRY_TOLERANCE = 0.002  # ~200 m: plenty for telling land from sea
-TOWN_GRID = 0.00001  # ~1 m: full-detail town outlines snapped to the published precision
+TOWN_GRID = 0.00001  # ~1 m: full-detail municipality outlines snapped to the published precision
 
 
 def log(message: str) -> None:
@@ -90,9 +90,10 @@ def build(out: Path = PLACES, tolerance: float = TOLERANCE) -> dict:
         entries.append(("", name, [i]))
     entries.extend(("", shapes[i].name, [i]) for i in result.unmatched)
 
-    # Towns, provinces, and regions come from PSA. A city outside any province (all of NCR, and
-    # highly urbanized and independent cities) is placed in its geographic province, as people
-    # say it ("Bacolod City, Negros Occidental"). Shapes with no code take their HDX town's.
+    # Municipalities, provinces, and regions come from PSA. A city outside any province (all of
+    # NCR, and highly urbanized and independent cities) is placed in its geographic province, as
+    # people say it ("Bacolod City, Negros Occidental"). Shapes with no code take their HDX
+    # municipality's.
     provinces_by_name = {
         norm(psgc.names[c]): c for c, level in psgc.levels.items() if level == "Prov"
     }
@@ -112,7 +113,7 @@ def build(out: Path = PLACES, tolerance: float = TOLERANCE) -> dict:
         region = psgc.region_of(code)
         province = psgc.province_of(code)
         if province is None:  # only a same-named province in the same region (not, e.g.,
-            # Cotabato for BARMM's new towns carved out of it)
+            # Cotabato for BARMM's new municipalities carved out of it)
             candidate = provinces_by_name.get(norm(geographic_province[i]))
             province = candidate if candidate and psgc.region_of(candidate) == region else None
         return {
@@ -145,9 +146,9 @@ def build(out: Path = PLACES, tolerance: float = TOLERANCE) -> dict:
         detail.append((name, code, where["town_psgc"], indexes))
     log(f"{len(features)} barangays written ({skipped} skipped: no place or no shape)")
 
-    # Each town's outline at full detail (its barangays and other land joined, unsimplified):
-    # the border drawn when a town is in focus, fetched only for that town.
-    log("joining each town's barangays at full detail")
+    # Each municipality's outline at full detail (its barangays and other land joined,
+    # unsimplified): the border drawn when a municipality is in focus, fetched only for it.
+    log("joining each municipality's barangays at full detail")
     town_members: dict[str, list[int]] = defaultdict(list)
     for code, _, indexes in entries:
         where = place(code, indexes[0])

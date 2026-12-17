@@ -20,7 +20,7 @@ class Psgc:
 
     def town_of(self, code: str) -> str:
         """A barangay's city or municipality. Manila's barangays sit under districts
-        (sub-municipalities); their town is the City of Manila."""
+        (sub-municipalities); their municipality is the City of Manila."""
         town = code[:7] + "000"
         if self.levels.get(town) == "SubMun":
             return code[:5] + "00000"
@@ -48,5 +48,5 @@ class Changes:
     carved: dict[str, str] = field(default_factory=dict)
     # Same barangay, new name (renaming or correction): code -> new name.
     renamed: dict[str, str] = field(default_factory=dict)
-    # Same barangay, new code (transfers between towns, provinces, or regions): old -> new.
+    # Same barangay, new code (transfers between municipalities, provinces, or regions): old -> new.
     recoded: dict[str, str] = field(default_factory=dict)

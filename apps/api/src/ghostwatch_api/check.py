@@ -9,14 +9,34 @@ import httpx
 
 from ghostwatch_api.settings import settings
 
-REPORT_TABLES = (
+# Tables only the API's secret key may read.
+PRIVATE_TABLES = (
     "reports",
     "report_photos",
     "report_events",
-    "published_reports",
     "staff",
     "audit_log",
+    "runs",
+    "run_steps",
+    "project_work",
+    "imports",
+    "uploaded_documents",
+    "watcher_applications",
+    "errors",
 )
+# Tables anyone may read: what was published.
+PUBLIC_TABLES = ("published_reports", "project_sites", "document_findings")
+# The Storage buckets the API and the pipeline use.
+BUCKETS = {
+    "bulk",
+    "document-copies",
+    "imports",
+    "map",
+    "reference",
+    "report-originals",
+    "report-photos",
+    "uploaded-documents",
+}
 
 
 def main() -> int:
@@ -28,32 +48,45 @@ def main() -> int:
         ok = ok and good
         print(f"{'ok     ' if good else 'PROBLEM'}  {label}: {detail}")
 
+    def status(table: str, headers: dict[str, str]) -> int:
+        return httpx.get(
+            f"{s.supabase_url}/rest/v1/{table}?limit=1", headers=headers, timeout=15
+        ).status_code
+
     # The API reaches the database over HTTPS with the secret key (the developer's network drops
     # direct database connections); every private table must answer it.
     secret = {"apikey": s.supabase_secret_key, "Authorization": f"Bearer {s.supabase_secret_key}"}
-    found = [
-        table
-        for table in REPORT_TABLES
-        if httpx.get(
-            f"{s.supabase_url}/rest/v1/{table}?limit=1", headers=secret, timeout=15
-        ).status_code
-        == 200
-    ]
-    line("database", len(found) == len(REPORT_TABLES), f"{len(found)} of 6 report tables reached")
+    unreached = [t for t in PRIVATE_TABLES if status(t, secret) != 200]
+    line(
+        "database",
+        not unreached,
+        f"{len(PRIVATE_TABLES) - len(unreached)} of {len(PRIVATE_TABLES)} private tables reached"
+        + (f"; not reached: {', '.join(unreached)}" if unreached else ""),
+    )
 
     r = httpx.get(f"{s.supabase_url}/storage/v1/bucket", headers=secret, timeout=15)
-    buckets = sorted(b["id"] for b in r.json()) if r.status_code == 200 else []
-    line("secret key", buckets == ["report-originals", "report-photos"], f"buckets {buckets}")
+    buckets = {b["id"] for b in r.json()} if r.status_code == 200 else set()
+    missing = sorted(BUCKETS - buckets)
+    line(
+        "secret key",
+        not missing,
+        f"{len(buckets)} buckets" + (f"; missing {missing}" if missing else ""),
+    )
 
     public = {"apikey": s.supabase_publishable_key}
-    hidden = httpx.get(f"{s.supabase_url}/rest/v1/reports?select=id", headers=public, timeout=15)
+    open_tables = [t for t in PRIVATE_TABLES if status(t, public) not in (401, 403)]
     line(
-        "reports hidden from the public", hidden.status_code in (401, 403), str(hidden.status_code)
+        "private tables hidden from the public",
+        not open_tables,
+        f"{len(PRIVATE_TABLES) - len(open_tables)} of {len(PRIVATE_TABLES)} refuse the public key"
+        + (f"; readable: {', '.join(open_tables)}" if open_tables else ""),
     )
-    feed = httpx.get(
-        f"{s.supabase_url}/rest/v1/published_reports?select=report_id", headers=public, timeout=15
+    unreadable = [t for t in PUBLIC_TABLES if status(t, public) != 200]
+    line(
+        "published tables readable",
+        not unreadable,
+        f"{len(PUBLIC_TABLES) - len(unreadable)} of {len(PUBLIC_TABLES)} answer the public key",
     )
-    line("public feed readable", feed.status_code == 200, str(feed.status_code))
 
     keys = httpx.get(s.supabase_jwks_url, timeout=15)
     count = len(keys.json().get("keys", [])) if keys.status_code == 200 else 0

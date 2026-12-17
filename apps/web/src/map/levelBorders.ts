@@ -126,8 +126,8 @@ export function municipalitiesNear(places: Places, [lng, lat]: [number, number])
 }
 
 /** Every barangay's exact border in a city's or municipality's full-detail file, as lines. */
-export function barangayLines(town: MunicipalityOutline): Lines {
-  return (town.barangays ?? []).flatMap((barangay) => barangay.polygons.flat())
+export function barangayLines(outline: MunicipalityOutline): Lines {
+  return (outline.barangays ?? []).flatMap((barangay) => barangay.polygons.flat())
 }
 
 /**

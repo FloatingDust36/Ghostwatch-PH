@@ -50,12 +50,12 @@ export function areaInView(
   const b = barangayAt(lookup, lng, lat)
   if (b === undefined) return COUNTRY
   const municipality = lookup.barangays[b].municipality
-  const town = places.municipalities[municipality]
-  const province = places.provinces[town.province]
+  const entry = places.municipalities[municipality]
+  const province = places.provinces[entry.province]
   const asMunicipality: Area = {
     kind: 'municipality',
     index: municipality,
-    name: municipalityName(town.name),
+    name: municipalityName(entry.name),
   }
   switch (level) {
     case 'barangay':
@@ -65,7 +65,7 @@ export function areaInView(
     case 'province':
       return isIndependentCity(places, municipality)
         ? asMunicipality
-        : { kind: 'province', index: town.province, name: provinceName(province.name) }
+        : { kind: 'province', index: entry.province, name: provinceName(province.name) }
     case 'region':
       return { kind: 'region', index: province.region, name: regionName(places, province.region) }
   }

@@ -350,11 +350,11 @@ export function whereText(
     if (province !== NO_PROVINCE) return provinceName(places.provinces[province].name)
     return region === NO_REGION ? 'Location not recorded' : places.regions[region].label
   }
-  const town = places.municipalities[municipality]
-  const within = places.provinces[town.province]
+  const entry = places.municipalities[municipality]
+  const within = places.provinces[entry.province]
   return [
     barangay && `Brgy. ${barangay}`,
-    municipalityName(town.name),
+    municipalityName(entry.name),
     within && provinceName(within.name),
   ]
     .filter(Boolean)

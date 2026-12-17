@@ -94,12 +94,12 @@ export function searchBarangays(
     .slice(0, limit)
     .map(({ index }) => {
       const b = barangays[index]
-      const town = places.municipalities[b.municipality]
-      const province = places.provinces[town.province]
+      const entry = places.municipalities[b.municipality]
+      const province = places.provinces[entry.province]
       return {
         index,
         name: `Brgy. ${b.name}`,
-        where: `${municipalityName(town.name)}, ${provinceName(province?.name ?? '')}`,
+        where: `${municipalityName(entry.name)}, ${provinceName(province?.name ?? '')}`,
       }
     })
 }

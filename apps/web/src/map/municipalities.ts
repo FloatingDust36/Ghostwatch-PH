@@ -32,11 +32,11 @@ export const SUGGESTED_MUNICIPALITIES = [
 ]
 
 function match(places: Places, index: number): MunicipalityMatch {
-  const town = places.municipalities[index]
+  const entry = places.municipalities[index]
   return {
     index,
-    name: municipalityName(town.name),
-    province: provinceName(places.provinces[town.province]?.name ?? ''),
+    name: municipalityName(entry.name),
+    province: provinceName(places.provinces[entry.province]?.name ?? ''),
   }
 }
 

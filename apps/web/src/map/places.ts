@@ -89,9 +89,9 @@ export function provinceName(name: string): string {
  * cities): the places list it in its geographic province, but PSA codes it on its own.
  */
 export function isIndependentCity(places: Places, municipality: number): boolean {
-  const town = places.municipalities[municipality]
-  const province = places.provinces[town.province]
-  return !province.psgc || town.psgc.slice(0, 5) !== province.psgc.slice(0, 5)
+  const entry = places.municipalities[municipality]
+  const province = places.provinces[entry.province]
+  return !province.psgc || entry.psgc.slice(0, 5) !== province.psgc.slice(0, 5)
 }
 
 /** A region's readable name ("Central Luzon (Region III)"), falling back to DPWH's. */
@@ -143,11 +143,11 @@ export function describePlace(
   const b = barangays[inside ?? nearestBarangay(barangays, lng, lat)]
   if (!b) return { primary: 'Philippines', onLand }
 
-  const town = places.municipalities[b.municipality]
-  const province = places.provinces[town.province]
+  const entry = places.municipalities[b.municipality]
+  const province = places.provinces[entry.province]
   const region = regionName(places, province.region)
   const independent = isIndependentCity(places, b.municipality)
-  const municipalityLine = `${municipalityName(town.name)}, ${provinceName(province.name)}`
+  const municipalityLine = `${municipalityName(entry.name)}, ${provinceName(province.name)}`
   const level = levelAt(zoom)
 
   if (!onLand) {
@@ -160,13 +160,13 @@ export function describePlace(
       return { primary: `Brgy. ${b.name}`, secondary: municipalityLine, onLand }
     case 'municipality':
       return {
-        primary: municipalityName(town.name),
+        primary: municipalityName(entry.name),
         secondary: provinceName(province.name),
         onLand,
       }
     case 'province':
       return independent
-        ? { primary: municipalityName(town.name), secondary: region, onLand }
+        ? { primary: municipalityName(entry.name), secondary: region, onLand }
         : { primary: provinceName(province.name), secondary: region, onLand }
     case 'region':
       return { primary: region, secondary: 'Philippines', onLand }

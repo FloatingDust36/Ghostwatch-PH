@@ -303,8 +303,11 @@ export async function openPublicData(source: DataSource): Promise<PublicData> {
       if (kind !== 'barangay') return areaFile<Outline>(kind, index)
       const barangay = (await barangays())[index]
       if (!barangay) return null
-      const town = await areaFile<MunicipalityOutline>('municipality', barangay.municipality)
-      const detail = town?.barangays?.find((b) => b.barangay === index)
+      const municipalityFile = await areaFile<MunicipalityOutline>(
+        'municipality',
+        barangay.municipality,
+      )
+      const detail = municipalityFile?.barangays?.find((b) => b.barangay === index)
       return detail ?? (await barangayOutlines())?.[index] ?? null
     },
     async borders(level) {

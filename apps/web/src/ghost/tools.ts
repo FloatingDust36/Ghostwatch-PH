@@ -196,10 +196,10 @@ function whereOf(data: PublicData, i: number): string {
   const { sites, places } = data
   const row = sites.start[i]
   if (row === sites.start[i + 1]) return 'No location in its record'
-  const town = places.municipalities[sites.municipality[row]]
-  if (town) {
-    const province = places.provinces[town.province]
-    return `${municipalityName(town.name)}, ${provinceName(province?.name ?? '')}`
+  const entry = places.municipalities[sites.municipality[row]]
+  if (entry) {
+    const province = places.provinces[entry.province]
+    return `${municipalityName(entry.name)}, ${provinceName(province?.name ?? '')}`
   }
   const province = places.provinces[sites.province[row]]
   return province ? provinceName(province.name) : regionName(places, sites.region[row])
@@ -328,9 +328,9 @@ function processingWords(report: ProcessingReport | undefined) {
 function whereOfSite(data: PublicData, project: number, k: number): string {
   const { sites, places } = data
   const row = data.sites.start[project] + k
-  const town = places.municipalities[sites.municipality[row]]
-  if (town)
-    return `${municipalityName(town.name)}, ${provinceName(places.provinces[town.province]?.name ?? '')}`
+  const entry = places.municipalities[sites.municipality[row]]
+  if (entry)
+    return `${municipalityName(entry.name)}, ${provinceName(places.provinces[entry.province]?.name ?? '')}`
   const province = places.provinces[sites.province[row]]
   return province ? provinceName(province.name) : 'Not placed'
 }

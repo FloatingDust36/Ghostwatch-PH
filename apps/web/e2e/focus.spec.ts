@@ -162,8 +162,8 @@ test('moving the center off the barangay’s border lets go, even within its box
   const spot = await page.evaluate(async (index) => {
     const barangays = await (await fetch('/data/latest/barangays.json')).json()
     const file = String(barangays[index].municipality).padStart(4, '0')
-    const town = await (await fetch(`/data/latest/municipality-outlines/${file}.json`)).json()
-    const entry = town.barangays.find((b: { barangay: number }) => b.barangay === index)
+    const outlines = await (await fetch(`/data/latest/municipality-outlines/${file}.json`)).json()
+    const entry = outlines.barangays.find((b: { barangay: number }) => b.barangay === index)
     const inside = (x: number, y: number) =>
       entry.polygons.some(([outer]: number[][][]) => {
         let odd = false

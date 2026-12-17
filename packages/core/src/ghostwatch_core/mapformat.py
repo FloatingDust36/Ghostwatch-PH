@@ -83,8 +83,8 @@ class Snapshot:
     places: dict
     barangays: list[dict]
     barangay_outlines: list[dict] | None = None  # same order as barangays; optional
-    # Full-detail town outlines, same order as places.json municipalities (None: no outline),
-    # each with its barangays at full detail.
+    # Full-detail municipality outlines, same order as places.json municipalities (None: no
+    # outline), each with its barangays at full detail.
     municipality_outlines: list[dict | None] | None = None
     # Region and province outlines (as simplified together), same order as places.json.
     region_outlines: list[dict | None] | None = None

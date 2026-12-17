@@ -189,13 +189,13 @@ async function mergeSites(
         sites.lng[row] = pinned ? site.lng! : Number.NaN
         sites.lat[row] = pinned ? site.lat! : Number.NaN
         sites.project[row] = i
-        const town = at(municipalities, site.municipality, NO_MUNICIPALITY)
+        const municipalityIndex = at(municipalities, site.municipality, NO_MUNICIPALITY)
         sites.barangay[row] = at(barangays, site.barangay, NO_BARANGAY)
-        sites.municipality[row] = town
-        if (town !== NO_MUNICIPALITY) {
+        sites.municipality[row] = municipalityIndex
+        if (municipalityIndex !== NO_MUNICIPALITY) {
           // As the map's files count it: under the province and region its places list it in
           // (a city in no province under the province it lies in), so area counts nest.
-          const province = data.places.municipalities[town].province
+          const province = data.places.municipalities[municipalityIndex].province
           sites.province[row] = province
           sites.region[row] = data.places.provinces[province]?.region ?? NO_REGION
         } else {

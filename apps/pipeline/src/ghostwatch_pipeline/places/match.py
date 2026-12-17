@@ -3,15 +3,17 @@ matched by one of these rules is reported, not forced.
 
 1. Same code, and the same name (or a name PSA records as a renaming or correction).
 2. PSA's correspondence code: the shape's old code translated to today's, same name. Also PSA's
-   recorded transfers (a barangay moved to another town, province, or region).
+   recorded transfers (a barangay moved to another municipality, province, or region).
 3. Merged barangays: shapes of the old barangays joined into the new one.
 4. A divided barangay: one shape stands for all its parts, named for them.
-5. Same name in a town of the same name, with exactly one such barangay.
+5. Same name in a municipality of the same name, with exactly one such barangay.
 6. Same code, similar spelling (e.g. "Cubcubboot" / "Cubcubbuot"); listed for review.
-7. Towns renamed or created wholesale (BARMM's Special Geographic Area): a group of shapes is
-   paired with the new town that shares most of their names, then matched by name.
+7. Municipalities renamed or created wholesale (BARMM's Special Geographic Area): a group of
+   shapes is paired with the new municipality that shares most of their names, then matched by
+   name.
 8. Last, the exact same name (brackets included) as exactly one PSA barangay still without a
-   shape: two same-named barangays in one town, or one that moved to a different new town.
+   shape: two same-named barangays in one municipality, or one that moved to a different new
+   municipality.
 """
 
 import difflib
@@ -22,12 +24,13 @@ from dataclasses import dataclass, field
 from ghostwatch_core.places.psgc import Changes, Psgc
 from ghostwatch_core.places.words import ABBREVIATIONS, ROMAN
 
-# Land under a town's care that is not a barangay ("Watershed Area under Jurisdiction of ...").
+# Land under a municipality's care that is not a barangay ("Watershed Area under Jurisdiction of
+# ...").
 NOT_A_BARANGAY = re.compile(
     r"under jurisdiction of|unclaimed area|claimed by|north cemetery", re.IGNORECASE
 )
 SIMILAR = 0.8
-PAIRING_OVERLAP = 0.5  # share of a shape group's names a new town must share to be its pair
+PAIRING_OVERLAP = 0.5  # share of a shape group's names a new municipality must share to be its pair
 
 
 def norm(name: str | None) -> str:
@@ -155,14 +158,14 @@ def match(shapes: list[Shape], psgc: Psgc, changes: Changes) -> Match:
             continue
         left.append(i)
 
-    # 5 and 6: same name in the same town; same code with a similar spelling.
+    # 5 and 6: same name in the same municipality; same code with a similar spelling.
     still: list[int] = []
     for i in left:
         shape = shapes[i]
         hits = [
             c for c in by_name_town.get((norm(shape.name), norm(shape.town)), []) if c not in used
         ]
-        if len(hits) == 1 and assign(i, hits[0], "same name, same town"):
+        if len(hits) == 1 and assign(i, hits[0], "same name, same municipality"):
             continue
         close = next(
             (
@@ -176,7 +179,7 @@ def match(shapes: list[Shape], psgc: Psgc, changes: Changes) -> Match:
             continue
         still.append(i)
 
-    # 7: pair a group of shapes with the new town sharing most of their names.
+    # 7: pair a group of shapes with the new municipality sharing most of their names.
     open_by_town: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     for code in barangays - used:
         open_by_town[psgc.town_of(code)][norm(psgc.names[code])].append(code)
@@ -199,7 +202,7 @@ def match(shapes: list[Shape], psgc: Psgc, changes: Changes) -> Match:
                 else []
             )
             if overlap >= PAIRING_OVERLAP * len(members) and len(codes) == 1:
-                assign(i, codes[0], "town renamed or created, same name")
+                assign(i, codes[0], "municipality renamed or created, same name")
             else:
                 last.append(i)
 

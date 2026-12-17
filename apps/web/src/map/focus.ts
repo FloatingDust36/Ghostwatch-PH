@@ -117,8 +117,8 @@ export function focusPlaceName(
   focus: Focus,
 ): PlaceName {
   const townLine = (m: number) => {
-    const town = places.municipalities[m]
-    return `${municipalityName(town.name)}, ${provinceName(places.provinces[town.province].name)}`
+    const entry = places.municipalities[m]
+    return `${municipalityName(entry.name)}, ${provinceName(places.provinces[entry.province].name)}`
   }
   switch (focus.kind) {
     case 'region':
@@ -132,10 +132,10 @@ export function focusPlaceName(
       }
     }
     case 'municipality': {
-      const town = places.municipalities[focus.index]
+      const entry = places.municipalities[focus.index]
       return {
-        primary: municipalityName(town.name),
-        secondary: provinceName(places.provinces[town.province].name),
+        primary: municipalityName(entry.name),
+        secondary: provinceName(places.provinces[entry.province].name),
         onLand: true,
       }
     }

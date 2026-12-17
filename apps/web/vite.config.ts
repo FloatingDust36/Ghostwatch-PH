@@ -87,5 +87,8 @@ export default defineConfig({
     // beforeAll, which can pass Vitest's 10 s default on a busy machine. Where the snapshot is
     // absent — a clean checkout, CI — those hooks return at once and their suites skip.
     hookTimeout: 30_000,
+    // The same snapshot makes single tests slow too (a card for a real project, a table of its
+    // sites): about a second when the machine is idle, past Vitest's 5 s default when it is busy.
+    testTimeout: 30_000,
   },
 })

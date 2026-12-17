@@ -30,8 +30,8 @@ export function placeText(places: Places, sites: Sites, project: number): string
   for (let row = sites.start[project]; row < sites.start[project + 1]; row++) {
     const m = sites.municipality[row]
     if (m !== NO_MUNICIPALITY) {
-      const town = places.municipalities[m]
-      return `${municipalityName(town.name)}, ${provinceName(places.provinces[town.province].name)}`
+      const entry = places.municipalities[m]
+      return `${municipalityName(entry.name)}, ${provinceName(places.provinces[entry.province].name)}`
     }
     if (sites.province[row] !== NO_PROVINCE) {
       return provinceName(places.provinces[sites.province[row]].name)

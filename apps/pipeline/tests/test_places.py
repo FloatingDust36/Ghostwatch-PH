@@ -67,7 +67,7 @@ def result(shapes, psgc, changes):
 
 
 def shape(shapes: list[Shape], name: str, town: str) -> int:
-    """The index of the one shape with this name in this town."""
+    """The index of the one shape with this name in this municipality."""
     (i,) = [i for i, s in enumerate(shapes) if s.name == name and town in s.town]
     return i
 
@@ -99,9 +99,9 @@ def test_reads_merges_divisions_and_renamings(changes):
         ("Anilao", "Malolos", "0301410001", "same code"),
         ("Maragondong", "Dagami", "0803717033", "same code, similar spelling (review)"),
         ("Agapito del Rosario", "Angeles City", "0330100001", "PSA correspondence or transfer"),
-        ("Barangay 714", "Manila", "1380610029", "same name, same town"),  # in Malate (SubMun)
-        ("Balacayon", "Pigkawayan", "1999905001", "town renamed or created, same name"),
-        # Two same-named barangays in one town, told apart by their exact names
+        ("Barangay 714", "Manila", "1380610029", "same name, same municipality"),  # in Malate (SubMun)
+        ("Balacayon", "Pigkawayan", "1999905001", "municipality renamed or created, same name"),
+        # Two same-named barangays in one municipality, told apart by their exact names
         ("Pagatin", "Shariff Saydona Mustapha", "1908821012", "exact same name, still unmatched"),
         ("Pagatin (Pagatin I)", "Shariff Saydona Mustapha", "1908821013",
          "exact same name, still unmatched"),
@@ -128,8 +128,8 @@ def test_counts_and_no_code_given_twice(result):
     assert result.reasons() == {
         "same code": 36_633,
         "PSA correspondence or transfer": 4_062,
-        "same name, same town": 1_207,
-        "town renamed or created, same name": 60,
+        "same name, same municipality": 1_207,
+        "municipality renamed or created, same name": 60,
         "merged (old shapes joined)": 45,
         "not a barangay": 21,
         "unmatched": 9,

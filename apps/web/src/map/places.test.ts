@@ -31,12 +31,12 @@ const municipality = (name: string) =>
 
 describe.skipIf(!hasRealData)('BarangayIndex, on the real borders', () => {
   it('finds the barangay that contains a point', () => {
-    for (const [name, town] of [
+    for (const [name, within] of [
       ['Cofradia', 'City of Malolos'],
       ['Atlag', 'City of Malolos'],
       ['Ihubok II', 'Basco'],
     ]) {
-      const b = barangay(name, town)
+      const b = barangay(name, within)
       expect(lookup.index!.find(...b.center)).toBe(b.index)
     }
   })
