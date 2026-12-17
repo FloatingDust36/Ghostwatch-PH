@@ -48,6 +48,9 @@ jobs:
       - name: Format
         run: uv run ruff format --check .
 
+      - name: Types
+        run: uv run mypy
+
       - name: Test
         run: uv run pytest packages/core/tests apps/pipeline/tests
 

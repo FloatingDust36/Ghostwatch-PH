@@ -9,6 +9,7 @@ the map's place files.
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pyogrio
@@ -91,7 +92,7 @@ class Geography:
         edge = keys[first[counts == 1]].reshape(-1, 2, 2)  # the coast, in every level
         segments = np.concatenate([shared, edge])
 
-        lines = {}
+        lines: dict[str, list] = {}
         for level in LEVELS:
             unit = self.unit_of(level)
             between = np.concatenate([unit[side_a] != unit[side_b], np.ones(len(edge), bool)])
@@ -133,11 +134,16 @@ def _merge_extent(areas: list[Area], children: list[Area]) -> None:
         if not kids:
             continue
         boxes = np.array([k.bbox for k in kids])
-        area.bbox = tuple(
-            round(float(v), 5) for v in (*boxes[:, :2].min(axis=0), *boxes[:, 2:].max(axis=0))
+        west, south = boxes[:, :2].min(axis=0)
+        east, north = boxes[:, 2:].max(axis=0)
+        area.bbox = (
+            round(float(west), 5),
+            round(float(south), 5),
+            round(float(east), 5),
+            round(float(north), 5),
         )
-        centers = np.array([k.center for k in kids])
-        area.center = tuple(round(float(v), 5) for v in centers.mean(axis=0))
+        x, y = np.array([k.center for k in kids]).mean(axis=0)
+        area.center = (round(float(x), 5), round(float(y), 5))
 
 
 def load(folder: Path) -> Geography:
@@ -156,11 +162,11 @@ def load(folder: Path) -> Geography:
             index[(level, key)] = len(target) - 1
         return index[(level, key)]
 
-    def order(f: dict) -> tuple:
+    def by_place(f: dict) -> tuple:
         p = f["properties"]
         return (p["town_psgc"], p["psgc"] or "~", p["name"])
 
-    for feature in sorted(features, key=order):
+    for feature in sorted(features, key=by_place):
         p = feature["properties"]
         if feature["geometry"] is None:
             continue
@@ -196,8 +202,8 @@ def load(folder: Path) -> Geography:
     order = sorted(range(len(regions)), key=lambda r: REGION_ORDER.index(regions[r].name))
     new_index = {old: new for new, old in enumerate(order)}
     regions = [regions[r] for r in order]
-    for province in provinces:
-        province.parent = new_index[province.parent]
+    for area in provinces:
+        area.parent = new_index[area.parent]
 
     _merge_extent(towns, barangays)
     _merge_extent(provinces, towns)
@@ -277,7 +283,7 @@ def map_places(geo: Geography) -> dict:
     def extent(area: Area) -> dict:
         return {"center": list(area.center), "bbox": list(area.bbox)}
 
-    places = {
+    places: dict[str, Any] = {
         "regions": [
             {"name": r.name, "label": REGION_LABELS[r.name], "psgc": r.psgc, **extent(r)}
             for r in geo.regions
@@ -319,7 +325,7 @@ def _municipality_outlines(geo: Geography) -> list[dict | None] | None:
     for b, barangay in enumerate(geo.barangays):
         members.setdefault(barangay.parent, []).append(b)
     detail = geo.barangay_detail
-    outlines = []
+    outlines: list[dict | None] = []
     for t, shape in enumerate(geo.town_shapes):
         if shape is None:
             outlines.append(None)

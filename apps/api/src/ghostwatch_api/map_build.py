@@ -127,7 +127,8 @@ def run(db: Supabase, base_read: Callable[[str], bytes], build_id: int, started_
     """A build, as the button runs it: its row says how it ended."""
     try:
         changed, files = build(db, base_read, started_at)
-    except Exception as error:  # noqa: BLE001  the row says what failed, for the admin screen
+    # The row says what failed, for the admin screen.
+    except Exception as error:
         db.rpc(
             "finish_map_build",
             {"p_id": build_id, "p_changed": None, "p_files": None, "p_error": str(error)[:500]},

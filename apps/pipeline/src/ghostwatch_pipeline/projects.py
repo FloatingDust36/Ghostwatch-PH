@@ -35,7 +35,10 @@ def fingerprints(raw: RawSnapshot) -> Iterator[list[dict]]:
     )
     while rows := cursor.fetchmany(FINGERPRINT_BATCH):
         yield [
-            {"contract_id": row[0], "fingerprint": fingerprint(dict(zip(RAW_COLUMNS, row)))}
+            {
+                "contract_id": row[0],
+                "fingerprint": fingerprint(dict(zip(RAW_COLUMNS, row, strict=True))),
+            }
             for row in rows
         ]
 

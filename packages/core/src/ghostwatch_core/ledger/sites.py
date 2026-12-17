@@ -22,6 +22,7 @@ import duckdb
 import numpy as np
 import shapely
 
+from ghostwatch_core.ledger.counting import count as count_rows
 from ghostwatch_core.ledger.placenames import PlaceNames
 from ghostwatch_core.places.psgc import Psgc
 
@@ -124,7 +125,7 @@ def place_components(
         lngs = np.array([rows[k][3] for k in pinned], dtype=float)
         shape[pinned], distance[pinned] = shapes.place(lngs, lats)
 
-    placed = []
+    placed: list[tuple] = []
     for k, (contract_id, position, _, _, province_label, region_label) in enumerate(rows):
         water_m = round(float(distance[k])) if shape[k] >= 0 and distance[k] > 0 else None
         if shape[k] >= 0 and distance[k] <= MUNICIPAL_WATERS_M:
@@ -188,7 +189,7 @@ def place_components(
     )
 
     def count(sql: str) -> int:
-        return con.execute(sql).fetchone()[0]
+        return count_rows(con, sql)
 
     with_coordinates = len(pinned)
     on_land = count("select count(*) from components where placed_by = 'coordinates'")

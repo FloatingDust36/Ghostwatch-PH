@@ -2,6 +2,8 @@
 
 import duckdb
 
+from ghostwatch_core.ledger.counting import count as count_rows
+
 
 def build_bidders(con: duckdb.DuckDBPyConnection) -> dict:
     """Create `bidders` from the `raw` and `provenance` views. Returns the build report's counts."""
@@ -26,7 +28,7 @@ def build_bidders(con: duckdb.DuckDBPyConnection) -> dict:
     )
 
     def count(sql: str) -> int:
-        return con.execute(sql).fetchone()[0]
+        return count_rows(con, sql)
 
     rows = count("select count(*) from bidders")
     with_pcab = count("select count(*) from bidders where pcab_id is not null")

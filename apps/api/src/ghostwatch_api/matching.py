@@ -206,7 +206,8 @@ def match(data: Projects, lat: float, lng: float, text: str, named: str | None) 
     seen: dict[int, float] = {}
     for site in order:
         seen.setdefault(int(data.site_project[site]), float(distances[site]))
-    seen.pop(named_project, None)
+    if named_project is not None:
+        seen.pop(named_project, None)
     scored = sorted(
         (_candidate(data, p, d, report_words) for p, d in seen.items()),
         key=lambda c: (-c.score, c.distance_km, c.contract_id),

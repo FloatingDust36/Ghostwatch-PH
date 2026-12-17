@@ -125,7 +125,7 @@ def _location_changes(ours: dict, theirs: dict) -> list[str]:
         said.append(f"location: {_point(ours)} → {_point(theirs)}")
     a, b = ours.get("components") or [], theirs.get("components") or []
     if len(a) == len(b):
-        moved = [i for i, (x, y) in enumerate(zip(_points(a), _points(b))) if x != y]
+        moved = [i for i, (x, y) in enumerate(zip(_points(a), _points(b), strict=True)) if x != y]
         if len(moved) == 1:
             was, now = (_points(c)[moved[0]] or {} for c in (a, b))
             if _point(was) != _point(now):

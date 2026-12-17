@@ -108,6 +108,7 @@ Checks that need no accounts:
 
 ```bash
 uv run ruff check .
+uv run mypy
 uv run pytest packages/core/tests apps/pipeline/tests
 pnpm --dir apps/web test
 pnpm --dir apps/web typecheck

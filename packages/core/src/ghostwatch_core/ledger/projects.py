@@ -7,6 +7,8 @@ anything that looks like a value but doesn't parse is counted, never silently dr
 
 import duckdb
 
+from ghostwatch_core.ledger.counting import count as count_rows
+
 
 class DuplicateContracts(Exception):
     """The source has the same contract ID more than once. A person must look; no rule picks."""
@@ -121,7 +123,7 @@ def _counts(con: duckdb.DuckDBPyConnection) -> dict:
     should have parsed but didn't (expected 0)."""
 
     def count(sql: str) -> int:
-        return con.execute(sql).fetchone()[0]
+        return count_rows(con, sql)
 
     placeholder = {}
     unparsed = {}

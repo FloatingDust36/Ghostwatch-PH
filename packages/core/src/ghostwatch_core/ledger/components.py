@@ -8,6 +8,8 @@ point: coordinates far from land are flagged later, never erased. The record's t
 
 import duckdb
 
+from ghostwatch_core.ledger.counting import count as count_rows
+
 
 def build_components(con: duckdb.DuckDBPyConnection) -> dict:
     """Create `components` from the `raw` and `provenance` views. Returns the build report's
@@ -39,7 +41,7 @@ def build_components(con: duckdb.DuckDBPyConnection) -> dict:
     )
 
     def count(sql: str) -> int:
-        return con.execute(sql).fetchone()[0]
+        return count_rows(con, sql)
 
     return {
         "components": count("select count(*) from components"),

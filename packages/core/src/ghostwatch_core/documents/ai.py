@@ -3,6 +3,7 @@ On a limit, an error, a time-out, or an answer that isn't the JSON asked for, th
 tried; when every one fails, the caller abstains. Any free model may answer, whoever serves it:
 Groq, then OpenRouter's free models."""
 
+import contextlib
 import json
 import time
 from dataclasses import dataclass, field
@@ -59,10 +60,8 @@ class Chain:
     ) -> None:
         wait = default
         if response is not None:
-            try:
+            with contextlib.suppress(ValueError):
                 wait = float(response.headers.get("retry-after", default))
-            except ValueError:
-                pass
         self.resting[model] = time.monotonic() + wait
 
     def ask(self, system: str, user: str) -> tuple[dict, str]:

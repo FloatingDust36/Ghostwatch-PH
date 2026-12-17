@@ -17,4 +17,4 @@ class Document:
 
 def fetchable(url: str | None) -> bool:
     """A PDF link on the one host documents are fetched from."""
-    return bool(url) and url.startswith(ALLOWED_HOST) and url.lower().endswith(".pdf")
+    return bool(url and url.startswith(ALLOWED_HOST) and url.lower().endswith(".pdf"))

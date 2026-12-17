@@ -73,7 +73,7 @@ def parts_of(path: Path, size: int = PART) -> Iterator[bytes]:
 def put_file(store: Store, source: Path, stored: str, packing: str, size: int = PART) -> dict:
     """Store a file in parts under `stored`; `packing` is "gzip" (compressed first) or "none".
     Returns its manifest entry: the SHA-256 of the file as it is when pulled."""
-    entry = {"sha256": sha256_of(source), "packing": packing, "parts": []}
+    entry: dict = {"sha256": sha256_of(source), "packing": packing, "parts": []}
     with tempfile.TemporaryDirectory() as folder:
         sent = source
         if packing == "gzip":

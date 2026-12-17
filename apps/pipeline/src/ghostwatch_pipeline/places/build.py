@@ -87,8 +87,7 @@ def build(out: Path = PLACES, tolerance: float = TOLERANCE) -> dict:
         entries.append((code, psgc.names[code], indexes))
     for i, (name, _) in result.divided.items():
         entries.append(("", name, [i]))
-    for i in result.unmatched:
-        entries.append(("", shapes[i].name, [i]))
+    entries.extend(("", shapes[i].name, [i]) for i in result.unmatched)
 
     # Towns, provinces, and regions come from PSA. A city outside any province (all of NCR, and
     # highly urbanized and independent cities) is placed in its geographic province, as people
@@ -235,7 +234,7 @@ def build(out: Path = PLACES, tolerance: float = TOLERANCE) -> dict:
         "codes": "PSA PSGC publication datafile and summary of changes",
         "codes_source": str(PSGC_DATAFILE.parent.relative_to(PLACES.parents[2])),
         "tolerance_degrees": tolerance,
-        "counts": {k: v for k, v in result.reasons().items()},
+        "counts": dict(result.reasons()),
         "no_shape": len(result.no_shape),
         "barangays_written": len(features),
         "built_at": time.strftime("%Y-%m-%d"),

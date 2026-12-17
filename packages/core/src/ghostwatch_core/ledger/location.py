@@ -13,6 +13,8 @@ handles the project, not where it is built.
 
 import duckdb
 
+from ghostwatch_core.ledger.counting import count as count_rows
+
 FROM_COORDINATES = ("coordinates", "municipal_waters")
 
 
@@ -47,7 +49,7 @@ def locate_projects(con: duckdb.DuckDBPyConnection) -> dict:
     )
 
     def count(sql: str) -> int:
-        return con.execute(sql).fetchone()[0]
+        return count_rows(con, sql)
 
     return {
         "location_method": dict(

@@ -13,6 +13,7 @@ from pathlib import Path
 import duckdb
 from ghostwatch_core.ledger.bidders import build_bidders
 from ghostwatch_core.ledger.components import build_components
+from ghostwatch_core.ledger.counting import count as count_rows
 from ghostwatch_core.ledger.location import locate_projects
 from ghostwatch_core.ledger.placenames import PlaceNames
 from ghostwatch_core.ledger.projects import build_projects
@@ -103,7 +104,7 @@ def write_snapshot(
             f"copy (select * from {table} order by {order}) to '{path.as_posix()}' "
             "(format parquet, compression zstd)"
         )
-        rows = con.execute(f"select count(*) from {table}").fetchone()[0]
+        rows = count_rows(con, f"select count(*) from {table}")
         tables[table] = {"file": path.name, "rows": rows, "sha256": sha256_of(path)}
     raw = inputs.raw
     manifest = {

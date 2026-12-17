@@ -95,7 +95,7 @@ def parse(color):
             hexa = "".join(ch * 2 for ch in hexa)
         r, g, b = (int(hexa[i : i + 2], 16) / 255 for i in (0, 2, 4))
         alpha = int(hexa[6:8], 16) / 255 if len(hexa) == 8 else 1.0
-        return colorsys.rgb_to_hls(r, g, b) + (alpha,)
+        return (*colorsys.rgb_to_hls(r, g, b), alpha)
     match = re.match(r"(rgba?|hsla?)\(([^)]*)\)", color)
     if not match:
         return None
@@ -103,7 +103,7 @@ def parse(color):
     alpha = float(parts[3]) if len(parts) == 4 else 1.0
     if kind.startswith("rgb"):
         r, g, b = (float(p) / 255 for p in parts[:3])
-        return colorsys.rgb_to_hls(r, g, b) + (alpha,)
+        return (*colorsys.rgb_to_hls(r, g, b), alpha)
     hue = float(parts[0]) / 360
     sat, lum = float(parts[1].rstrip("%")) / 100, float(parts[2].rstrip("%")) / 100
     return (hue, lum, sat, alpha)

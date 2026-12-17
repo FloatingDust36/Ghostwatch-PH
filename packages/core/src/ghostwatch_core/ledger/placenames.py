@@ -47,9 +47,16 @@ class Place:
     region: str
 
 
+def _first_word(pattern: str) -> str:
+    """The word an abbreviation's pattern begins with (after its leading \\b)."""
+    found = re.match(r"\\b(\w+)", pattern)
+    if found is None:
+        raise ValueError(f"No leading word in {pattern!r}")
+    return found.group(1)
+
+
 _ABBREVIATIONS = [
-    (re.match(r"\\b(\w+)", short).group(1), re.compile(short), full)
-    for short, full in ABBREVIATIONS.items()
+    (_first_word(short), re.compile(short), full) for short, full in ABBREVIATIONS.items()
 ]
 _TOKEN = re.compile(r"[a-z0-9]+")
 _BRACKET = re.compile(r"^(.*?)\s*\(([^)]*)\)\s*$")

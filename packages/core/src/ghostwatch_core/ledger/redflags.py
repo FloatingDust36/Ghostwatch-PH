@@ -16,6 +16,7 @@ the province field ("METROPOLITAN MANILA").
 import duckdb
 
 from ghostwatch_core.dpwh import FILLED, data_gaps
+from ghostwatch_core.ledger.counting import count as count_rows
 from ghostwatch_core.ledger.placenames import PlaceNames
 from ghostwatch_core.ledger.sites import MUNICIPAL_WATERS_M, PROVINCE_LABEL, REGION_LABEL, load
 
@@ -87,7 +88,7 @@ def component_flags(row: tuple, check: LabelCheck) -> list[tuple]:
         placed_by,
         water_m,
     ) = row
-    flags = []
+    flags: list[tuple] = []
     if latitude is None or longitude is None:
         flags.append((position, "no_coordinates", "components[].coordinates", None, None))
     elif water_m is not None and water_m > MUNICIPAL_WATERS_M:
@@ -238,7 +239,7 @@ def build_red_flags(con: duckdb.DuckDBPyConnection, check: LabelCheck) -> dict:
             "select field, count(*) from flag_rows where code = 'location_mismatch' group by field"
         ).fetchall()
     )
-    report["projects_with_red_flags"] = con.execute(
-        "select count(*) from projects where len(red_flags) > 0"
-    ).fetchone()[0]
+    report["projects_with_red_flags"] = count_rows(
+        con, "select count(*) from projects where len(red_flags) > 0"
+    )
     return report

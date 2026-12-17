@@ -161,7 +161,7 @@ def test_what_changed_names_every_difference_the_fingerprint_sees():
     ]
     # A value moves, a bidder is added and a document goes: each named.
     bidders = list(original["bidders"] or [])
-    more = bidders + [{"name": "NEW BIDDER", "pcabId": None, "participation": None, "isWinner": 0}]
+    more = [*bidders, {"name": "NEW BIDDER", "pcabId": None, "participation": None, "isWinner": 0}]
     now = "On-Going" if original["status"] != "On-Going" else "Completed"
     said = what_changed(original | {"status": now, "bidders": more, "noticeOfAward": ""}, "changed")
     assert any(line.startswith("status: ") and line.endswith(f" → {now}") for line in said)

@@ -397,6 +397,8 @@ class Runner:
             return path, {"url": run["work"]["record"].get(f"{doc_type}_url"),
                           "retrieved_at": item["uploaded_at"], "sha256": item["sha256"],
                           "read_from": "the PDF an administrator uploaded"}  # fmt: skip
+        if url is None:
+            raise Unavailable("the record has no link to this document")
         got = self.fetcher.get(Document(run["contract_id"], doc_type, url))
         return got.path, {"url": url, "retrieved_at": got.retrieved_at, "sha256": got.sha256,
                           "read_from": "its link"}  # fmt: skip
@@ -411,7 +413,7 @@ class Runner:
         (work.get("pending") or {}).pop(doc_type, None)
         name = DOCUMENT_NAMES[doc_type].split(" (")[0]
         self.record(run, f"Read the {name}", status, summary,
-                    detail if detail is not None else {k: v for k, v in (finding or {}).items()})  # fmt: skip
+                    detail if detail is not None else dict(finding or {}))  # fmt: skip
 
     def document(self, run: dict, doc_type: str) -> None:
         how, url = self._source(run, doc_type)
@@ -419,6 +421,7 @@ class Runner:
         if how == "none":
             return self._done(run, doc_type, None, "skipped", "No link in the record")
         if how == "blocked":
+            assert url is not None  # a link that is blocked is a link
             host = url.split("/")[2] if "://" in url else url
             if url.lower().split("?")[0].endswith(".zip"):
                 why = f"{host}'s link is a ZIP bundle, which GhostWatch doesn't fetch"
@@ -637,7 +640,8 @@ def add_run_routes(app: FastAPI, db: Supabase) -> None:
             action()
         except HTTPException:
             raise
-        except Exception as error:  # noqa: BLE001 (the run stops with its reason; the API goes on)
+        # The run stops with its reason; the API goes on.
+        except Exception as error:
             runner.stop(run, f"{type(error).__name__}: {error}")
             return {"step": "stopped"}
         return runner.next_step(runner.load(run["run_id"]))
@@ -736,7 +740,8 @@ def add_run_routes(app: FastAPI, db: Supabase) -> None:
             raise HTTPException(409, "The run has steps left.")
         try:
             runner.finish(run)
-        except Exception as error:  # noqa: BLE001 (the run stops with its reason)
+        # The run stops with its reason.
+        except Exception as error:
             runner.stop(run, f"{type(error).__name__}: {error}")
             return {"step": "stopped"}
         return {"step": "done"}
