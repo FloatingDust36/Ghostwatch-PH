@@ -30,7 +30,7 @@ def bundle() -> dict:
 
 def main() -> None:
     data = json.dumps(bundle(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    Supabase().upload(BUCKET, FILE, data, "application/json")
+    Supabase().upload(BUCKET, FILE, data, "application/json", upsert=True)
     print(f"Uploaded {BUCKET}/{FILE} ({len(data) / 1e6:.1f} MB)")
 
 

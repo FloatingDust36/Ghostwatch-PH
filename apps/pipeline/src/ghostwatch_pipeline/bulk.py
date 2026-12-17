@@ -49,7 +49,7 @@ class StorageStore:
         self.db = db or Supabase()
 
     def put(self, path: str, data: bytes) -> None:
-        self.db.upload(BUCKET, path, data, "application/octet-stream")
+        self.db.upload(BUCKET, path, data, "application/octet-stream", upsert=True)
 
     def get(self, path: str) -> bytes:
         return self.db.download(BUCKET, path)

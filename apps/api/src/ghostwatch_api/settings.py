@@ -4,12 +4,12 @@ Real environment variables win over .env, so a host can set them without a file.
 """
 
 import os
-import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
 from ghostwatch_core.documents.text import PAGE_BUDGET
+from ghostwatch_core.envfile import read_env_file
 
 ROOT = Path(__file__).resolve().parents[4]  # apps/api/src/ghostwatch_api -> repo root
 NAMES = (
@@ -31,14 +31,6 @@ class Settings:
 
     def __repr__(self) -> str:  # never print secrets by accident
         return f"Settings(supabase_url={self.supabase_url!r}, …)"
-
-
-def read_env_file(path: Path) -> dict[str, str]:
-    """NAME=value lines; comments and blank lines skipped. No quoting or expansion."""
-    if not path.exists():
-        return {}
-    text = path.read_text(encoding="utf-8")
-    return {k: v.strip() for k, v in re.findall(r"^([A-Z_][A-Z0-9_]*)=(.*)$", text, re.MULTILINE)}
 
 
 @cache

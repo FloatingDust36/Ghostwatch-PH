@@ -1,45 +1,25 @@
 """Supabase over HTTPS, with the secret key (the service_role): the database's functions through
-Supabase's API, and Storage. The developer's network drops direct database connections, so the
-API never opens one.
+Supabase's API, and Storage. What it shares with the pipeline's client is in
+`ghostwatch_core.supabase`; this adds the API's table reads and writes, and Auth accounts.
 """
 
 from typing import Any
 
-import httpx
+from ghostwatch_core.supabase import SupabaseClient, SupabaseError
 
 from ghostwatch_api.settings import Settings
 
-
-class SupabaseError(RuntimeError):
-    """Supabase answered with an error: the API turns it into a 502, never shows its details."""
+__all__ = ["EmailNotSent", "Supabase", "SupabaseError"]
 
 
 class EmailNotSent(RuntimeError):
     """Supabase couldn't send an email (its limit, or the address refused): say so plainly."""
 
 
-class Supabase:
+class Supabase(SupabaseClient):
     def __init__(self, settings: Settings, schema: str = "public") -> None:
         # The API's tests use the test schema; everything else uses public.
-        self.schema = schema
-        self.url = settings.supabase_url
-        key = settings.supabase_secret_key
-        self.client = httpx.Client(
-            headers={"apikey": key, "Authorization": f"Bearer {key}"}, timeout=20
-        )
-
-    def rpc(self, function: str, args: dict[str, Any]) -> Any:
-        """Call a database function; it runs as one transaction."""
-        response = self.client.post(
-            f"{self.url}/rest/v1/rpc/{function}",
-            json=args,
-            headers={"Content-Profile": self.schema, "Accept-Profile": self.schema},
-        )
-        if response.status_code == 204:  # a function that returns nothing
-            return None
-        if response.status_code != 200:
-            raise SupabaseError(f"{function}: {response.status_code} {response.text[:200]}")
-        return response.json()
+        super().__init__(settings.supabase_url, settings.supabase_secret_key, schema, timeout=20)
 
     def select(self, table: str, params: dict[str, str]) -> list[dict]:
         """Rows of a table (PostgREST filters, e.g. {"contract_id": "eq.X", "select": "record"})."""
@@ -78,23 +58,6 @@ class Supabase:
         )
         if response.status_code not in (200, 204):
             raise SupabaseError(f"{table}: {response.status_code} {response.text[:200]}")
-
-    def upload(
-        self, bucket: str, path: str, data: bytes, content_type: str, upsert: bool = False
-    ) -> None:
-        response = self.client.post(
-            f"{self.url}/storage/v1/object/{bucket}/{path}",
-            content=data,
-            headers={"Content-Type": content_type, "x-upsert": "true" if upsert else "false"},
-        )
-        if response.status_code != 200:
-            raise SupabaseError(f"upload {bucket}/{path}: {response.status_code}")
-
-    def download(self, bucket: str, path: str) -> bytes:
-        response = self.client.get(f"{self.url}/storage/v1/object/{bucket}/{path}")
-        if response.status_code != 200:
-            raise SupabaseError(f"download {bucket}/{path}: {response.status_code}")
-        return response.content
 
     def remove(self, bucket: str, paths: list[str]) -> None:
         if not paths:
