@@ -244,7 +244,7 @@ def _town_shapes(folder: Path, towns: list[Area]) -> list | None:
     return [by_psgc.get(town.psgc) for town in towns]
 
 
-def _country(folder: Path):
+def _country(folder: Path) -> Any:
     """The country's land (built with the places), to tell land from sea."""
     path = folder / "country.geojson"
     if not path.exists():

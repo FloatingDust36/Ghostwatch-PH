@@ -11,6 +11,7 @@ import hashlib
 import tempfile
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, HTTPException, Response
 from ghostwatch_core.documents.sources import DOC_TYPES
@@ -18,6 +19,9 @@ from ghostwatch_core.documents.text import Unreadable, page_picture
 from ghostwatch_core.dpwh import CONTRACT_ID
 
 from ghostwatch_api.supabase import Supabase, SupabaseError
+
+if TYPE_CHECKING:
+    from ghostwatch_api.runs import Runner
 
 BUCKET = "document-copies"
 # Supabase's free Storage, and how full it may get before copies stop.
@@ -30,7 +34,7 @@ def storage_state(db: Supabase) -> dict:
     return {"used": used, "limit": LIMIT, "full": used >= FULL * LIMIT, "share": used / LIMIT}
 
 
-def copy_documents(db: Supabase, runner, contract_id: str) -> dict:
+def copy_documents(db: Supabase, runner: "Runner", contract_id: str) -> dict:
     """Copy the documents the project's published findings rest on. A document that cannot be
     fetched again, or that no longer matches what was reviewed, is not copied: its finding keeps
     its link. Returns what was copied and what was left to its link."""

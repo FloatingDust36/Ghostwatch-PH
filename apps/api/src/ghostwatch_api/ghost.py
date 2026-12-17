@@ -12,7 +12,7 @@ import logging
 import re
 import time
 from collections import defaultdict, deque
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from ghostwatch_core.documents.ai import AllBusy, Chain
@@ -72,7 +72,7 @@ FILTERS = {
 }
 
 
-def _tool(tool: str, description: str, **properties) -> dict:
+def _tool(tool: str, description: str, **properties: dict[str, Any]) -> dict:
     required = [k for k, v in properties.items() if not v.pop("optional", False)]
     return {
         "type": "function",

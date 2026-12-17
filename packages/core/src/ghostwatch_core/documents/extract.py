@@ -159,7 +159,7 @@ def extract(chain: Chain, text: str, doc_type: str = "", description: str | None
     return Reading(facts, flags, reader)
 
 
-def _amount(value) -> float | None:
+def _amount(value: object) -> float | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, int | float):

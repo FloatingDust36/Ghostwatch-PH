@@ -12,6 +12,7 @@ import gzip
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -38,7 +39,13 @@ def _index(places: list[dict]) -> dict[str, int]:
 
 
 def _new_sites(
-    entry: dict, index: int, regions, provinces, towns, barangays, place_list: dict
+    entry: dict,
+    index: int,
+    regions: dict[str, int],
+    provinces: dict[str, int],
+    towns: dict[str, int],
+    barangays: dict[str, int],
+    place_list: dict,
 ) -> dict[str, np.ndarray]:
     """One project's site rows, with places looked up by PSA code as the web app does."""
     rows: dict[str, list] = {name: [] for name, _ in fmt.SITE_COLUMNS}
@@ -202,7 +209,13 @@ def _read_list(read: Callable[[str], bytes], name: str, gzipped: bool = False) -
     return json.loads(gzip.decompress(raw) if gzipped else raw)
 
 
-def _put(held: list, by_position: dict[int, Change], first: int, size: int, value) -> None:
+def _put(
+    held: list,
+    by_position: dict[int, Change],
+    first: int,
+    size: int,
+    value: Callable[[Change], Any],
+) -> None:
     """Set each changed project of the slot [first, first + size) in `held`, growing it to fit."""
     for i, change in by_position.items():
         if first <= i < first + size:
@@ -219,7 +232,7 @@ def point_rows(out: dict[str, bytes], changes: list[Change]) -> tuple[list[dict]
     projects = fmt.decode_table(out["projects.bin"], manifest, "projects")
     sites = fmt.decode_table(out["sites.bin"], manifest, "sites")
 
-    def number(value) -> float | None:
+    def number(value: float) -> float | None:
         return None if np.isnan(value) else float(value)
 
     project_rows, site_rows = [], []

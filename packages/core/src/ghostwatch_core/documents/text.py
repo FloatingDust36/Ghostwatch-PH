@@ -5,6 +5,7 @@ import ctypes
 import io
 import re
 from pathlib import Path
+from typing import Any
 
 import pypdfium2
 import pypdfium2.raw as pdfium
@@ -104,7 +105,7 @@ def page_lines(path: Path, pages: list[int]) -> list[list[dict]]:
         pdf.close()
 
 
-def _on_picture(page, one: tuple[float, float], other: tuple[float, float]) -> list[float]:
+def _on_picture(page: Any, one: tuple[float, float], other: tuple[float, float]) -> list[float]:
     """Two opposite corners in the PDF's own measure as a box on the page's picture, which may be
     turned or cropped."""
     xs, ys = [], []

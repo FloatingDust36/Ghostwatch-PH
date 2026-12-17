@@ -3,6 +3,7 @@ built by the map's export (apps/pipeline) and by the admin screen's runs (apps/a
 
 import datetime as dt
 import decimal
+from typing import Any
 
 CATEGORY_GROUPS = [
     "Buildings and Facilities",
@@ -35,7 +36,7 @@ SITE_FIELDS = (
 BIDDER_FIELDS = ("bidder_name", "pcab_id", "participation", "is_winner")
 
 
-def plain(value):
+def plain(value: Any) -> Any:
     """A ledger value as JSON: decimals as numbers, dates as YYYY-MM-DD, times in ISO form. The
     ledger's times are UTC without a zone, so they are marked UTC."""
     if isinstance(value, decimal.Decimal):

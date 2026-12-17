@@ -6,7 +6,9 @@ Groq, then OpenRouter's free models."""
 import contextlib
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 
@@ -131,7 +133,7 @@ class Chain:
             raise AllBusy(f"{model}: asked for tools when told to answer")
         return ChatReply(content=None if calls else content, tool_calls=calls, model=model)
 
-    def _first(self, request: dict, parse) -> tuple:
+    def _first(self, request: dict, parse: Callable[[dict], Any]) -> tuple[Any, str]:
         """Each model in turn, skipping resting ones, until one gives an answer `parse` accepts:
         (that answer, "provider/model"). AllBusy when none does, after waiting (up to
         `patience` seconds) for the first resting model that is free again soon enough."""
@@ -148,7 +150,7 @@ class Chain:
             time.sleep(max(wait, 0) + 0.2)
             return self._try_each(request, parse)
 
-    def _try_each(self, request: dict, parse) -> tuple:
+    def _try_each(self, request: dict, parse: Callable[[dict], Any]) -> tuple[Any, str]:
         why: list[str] = []  # what became of each model this time, for the AllBusy message
 
         def note(model: tuple[str, str], reason: str, started: float | None = None) -> None:

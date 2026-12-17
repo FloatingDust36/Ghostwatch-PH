@@ -18,6 +18,7 @@ import json
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pyogrio
@@ -38,7 +39,7 @@ def log(message: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {message}", flush=True)
 
 
-def read_layer(gdb: Path, layer: str, columns: list[str]):
+def read_layer(gdb: Path, layer: str, columns: list[str]) -> tuple[dict[str, Any], Any]:
     """A layer's attribute columns and shapes (shapely), straight from the geodatabase. Columns
     come back in the layer's own order, so they're matched up by name."""
     meta, _, wkb, fields = pyogrio.raw.read(gdb, layer=layer, columns=columns)

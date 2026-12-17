@@ -72,7 +72,7 @@ def place_index(places: dict) -> PlaceIndex:
     )
 
 
-def _as_date(value) -> date | None:
+def _as_date(value: object) -> date | None:
     if value is None or isinstance(value, date):
         return value
     try:
@@ -114,7 +114,7 @@ def record_from(project: dict, index: PlaceIndex) -> Record:
     )
 
 
-def _flag(code: str, field: str, value, found, quote: str | None) -> dict:
+def _flag(code: str, field: str, value: object, found: object, quote: str | None) -> dict:
     return {
         "code": code,
         "field": field,

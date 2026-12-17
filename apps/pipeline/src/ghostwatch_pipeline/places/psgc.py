@@ -32,7 +32,7 @@ def read_psgc(path: Path) -> Psgc:
     return psgc
 
 
-def _code(value) -> str | None:
+def _code(value: object) -> str | None:
     text = str(value or "").strip()
     return text if text.isdigit() and len(text) == 10 else None
 

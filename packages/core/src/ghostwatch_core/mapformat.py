@@ -10,6 +10,7 @@ import shutil
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -65,7 +66,7 @@ SITE_COLUMNS = [
 TABLES = {"projects": PROJECT_COLUMNS, "sites": SITE_COLUMNS}
 
 
-def red_flag_bits(codes) -> int:
+def red_flag_bits(codes: Iterable[str]) -> int:
     """The red_flags bitmask: one bit per kind of red flag, however often it is raised."""
     return sum(1 << RED_FLAGS.index(code) for code in set(codes))
 
@@ -95,11 +96,11 @@ class Snapshot:
     source_records: Callable[[], Iterable[str]] | None = None
 
 
-def outline(shape) -> dict:
+def outline(shape: Any) -> dict:
     """A barangay border in the barangay-outlines.json form, from a shapely (Multi)Polygon."""
     polygons = [shape] if shape.geom_type == "Polygon" else list(getattr(shape, "geoms", []))
 
-    def ring(coords) -> list[list[float]]:
+    def ring(coords: Iterable[tuple[float, float]]) -> list[list[float]]:
         return [[round(x, 5), round(y, 5)] for x, y in coords]
 
     return {
@@ -112,7 +113,7 @@ def outline(shape) -> dict:
     }
 
 
-def _dumps(value) -> str:
+def _dumps(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -137,9 +138,16 @@ def _one_line(text: str | None) -> str:
     return " ".join((text or "").split())
 
 
-def _blocks(table: str, values_by_name: dict[str, np.ndarray], rows: int):
+# A column in a table's file: its name, its type, where it starts, and its values.
+Block = tuple[str, str, int, np.ndarray]
+
+
+def _blocks(
+    table: str, values_by_name: dict[str, np.ndarray], rows: int
+) -> tuple[list[Block], int]:
     """The table's columns as little-endian blocks with their offsets, and the total size."""
-    blocks, offset = [], 0
+    blocks: list[Block] = []
+    offset = 0
     for name, dtype in TABLES[table]:
         values = np.asarray(values_by_name[name], dtype=np.dtype(dtype).newbyteorder("<"))
         if values.shape != (rows,):
@@ -149,7 +157,7 @@ def _blocks(table: str, values_by_name: dict[str, np.ndarray], rows: int):
     return blocks, offset
 
 
-def _table_bytes(blocks, size: int) -> bytes:
+def _table_bytes(blocks: list[Block], size: int) -> bytes:
     out = bytearray(size)
     for _, _, offset, values in blocks:
         out[offset : offset + values.nbytes] = values.tobytes()
@@ -162,7 +170,7 @@ def table_file(table: str, values_by_name: dict[str, np.ndarray], rows: int) -> 
     return _table_entry(table, blocks, size), _table_bytes(blocks, size)
 
 
-def _table_entry(table: str, blocks, size: int) -> dict:
+def _table_entry(table: str, blocks: list[Block], size: int) -> dict:
     return {
         "file": f"{table}.bin",
         "bytes": size,

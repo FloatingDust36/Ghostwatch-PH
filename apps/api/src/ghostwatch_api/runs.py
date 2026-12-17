@@ -20,7 +20,7 @@ import io
 import json
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Any
@@ -354,7 +354,7 @@ class Runner:
         )  # fmt: skip
 
     @staticmethod
-    def _card(con) -> dict:
+    def _card(con: duckdb.DuckDBPyConnection) -> dict:
         def rows(sql: str) -> list[dict]:
             cursor = con.execute(sql)
             names = [d[0] for d in cursor.description]
@@ -635,7 +635,7 @@ def add_run_routes(app: FastAPI, db: Supabase) -> None:
     runner = Runner(db)
     app.state.runner = runner  # tests swap in a stand-in AI model and fetcher
 
-    def guarded(run: dict, action) -> dict:
+    def guarded(run: dict, action: Callable[[], object]) -> dict:
         try:
             action()
         except HTTPException:

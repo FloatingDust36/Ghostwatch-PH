@@ -150,7 +150,9 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
             "match": suggest_project(report_id, latitude, longitude, text, contract_id),
         }
 
-    def suggest_project(report_id, latitude, longitude, text, contract_id) -> dict | None:
+    def suggest_project(
+        report_id: int, latitude: float, longitude: float, text: str, contract_id: str | None
+    ) -> dict | None:
         """Which project the report seems to be about, stored for the reviewer and told
         to the reporter. A failure here never loses the report: a reviewer then picks."""
         try:
