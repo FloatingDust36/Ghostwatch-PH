@@ -53,14 +53,7 @@ test-results/
 playwright-report/
 playwright/.cache/
 
-# ── Agent setup & project docs (kept local, not committed) ─────────
-# Agent instructions, settings, and the design docs they point into.
-# Not tracked by git — back these up separately.
-CLAUDE.md
-CLAUDE.local.md
-AGENTS.md
-.claude/
-skills-lock.json
+# ── Private notes (kept local, not committed) ──────────────────────
 docs/
 
 # ── OS / editor ─────────────────────────────────────────────────────
