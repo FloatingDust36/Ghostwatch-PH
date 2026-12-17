@@ -18,6 +18,7 @@ from ghostwatch_core.documents.sources import DOC_TYPES
 from ghostwatch_core.documents.text import Unreadable, page_picture
 from ghostwatch_core.dpwh import CONTRACT_ID
 
+from ghostwatch_api.runs.support import jpeg  # the one place page pictures are made
 from ghostwatch_api.supabase import Supabase, SupabaseError
 
 if TYPE_CHECKING:
@@ -83,12 +84,10 @@ def copy_documents(db: Supabase, runner: "Runner", contract_id: str) -> dict:
 
 @lru_cache(maxsize=64)
 def _page(pdf: bytes, index: int) -> bytes:
-    from ghostwatch_api.runs import _jpeg  # the one place page pictures are made
-
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "copy.pdf"
         path.write_bytes(pdf)
-        return _jpeg(page_picture(path, index))
+        return jpeg(page_picture(path, index))
 
 
 def add_copy_routes(app: FastAPI, db: Supabase) -> None:

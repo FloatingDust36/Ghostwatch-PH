@@ -1,7 +1,7 @@
 """Admin screen endpoints for importing, running, reviewing, and publishing projects. Administrators
 run, upload documents, review,
 and publish projects (fetched by the browser tool: fetching.py). Every action is audited by the
-database function that performs it. Runs are driven by an administrator's open page (runs.py).
+database function that performs it. Runs are driven by an administrator's open page (the runs package).
 """
 
 import datetime as dt
