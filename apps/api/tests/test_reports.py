@@ -78,6 +78,12 @@ def test_a_browser_checks_all_its_codes_at_once(client):
     first, second = answer.json()
     assert first["code"] == sent and first["report"]["status"] == "received"
     assert second == {"code": unknown, "report": None}
+    # Typed loosely, repeated, or not a code at all: each is answered in the order given.
+    loose = sent.lower().replace("-", " ")
+    mixed = client.post("/track", json={"codes": [loose, "not-a-code", sent, loose]}).json()
+    assert [m["code"] for m in mixed] == [loose, "not-a-code", sent, loose]
+    assert [m["report"] is not None for m in mixed] == [True, False, True, True]
+    assert client.post("/track", json={"codes": []}).json() == []
     too_many = client.post("/track", json={"codes": [sent] * 51})
     assert too_many.status_code == 422
 
@@ -132,9 +138,13 @@ def test_the_public_can_read_published_reports_only(db):
     for table in ("reports", "report_photos", "report_events", "staff", "audit_log"):
         assert httpx.get(f"{db.url}/rest/v1/{table}", headers=public).status_code == 401
     assert httpx.get(f"{db.url}/rest/v1/published_reports", headers=public).status_code == 200
-    call = httpx.post(
-        f"{db.url}/rest/v1/rpc/track_report",
-        headers={**public, "Content-Profile": "test"},
-        json={"p_code_hash": "x"},
-    )
-    assert call.status_code == 401
+    for function, arguments in (
+        ("track_report", {"p_code_hash": "x"}),
+        ("track_reports", {"p_code_hashes": ["x"]}),
+    ):
+        call = httpx.post(
+            f"{db.url}/rest/v1/rpc/{function}",
+            headers={**public, "Content-Profile": "test"},
+            json=arguments,
+        )
+        assert call.status_code == 401

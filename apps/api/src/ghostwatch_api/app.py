@@ -190,6 +190,16 @@ def create_app(supabase: Supabase | None = None) -> FastAPI:
     @app.post("/track")
     def track_several(body: TrackCodes) -> list[dict]:
         """The codes a browser keeps (My reports), each with its report or null if none has it."""
-        return [{"code": code, "report": tracked(code)} for code in body.codes]
+        hashes = {
+            code: codes.code_hash(pepper, canonical)
+            for code in body.codes
+            if (canonical := codes.normalize(code))
+        }
+        found = (
+            db.rpc("track_reports", {"p_code_hashes": sorted(set(hashes.values()))})
+            if hashes
+            else {}
+        )
+        return [{"code": code, "report": found.get(hashes.get(code, ""))} for code in body.codes]
 
     return app
